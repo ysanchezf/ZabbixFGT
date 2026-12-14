@@ -130,6 +130,7 @@ API::$handlers['Item'] = function ($q) use ($items, &$queries) {
 	$rows = [$items[0] + ['hostid' => $id, 'lastclock' => 1, 'state' => 0, 'lastvalue' => 30]];
 	if ($q['output'] === ['itemid', 'key_']) {
 		$rows[] = ['itemid' => '12', 'key_' => 'fgate.netif.get_data[wan1]'];
+		$rows[] = ['itemid' => '13', 'key_' => 'zfg.ike.raw'];
 	}
 	return $rows;
 };

@@ -11,3 +11,4 @@ php tests/backend.php
 node --test tests/widget.test.cjs
 python3 scripts/package.py
 python3 tests/repair.py
+python3 tests/observations.py

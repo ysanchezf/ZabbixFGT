@@ -203,6 +203,7 @@ class ZabbixFgtOps {
 			['Sede', host.config?.site || host.inventory?.site_city],
 			['Modelo', d.model],
 			['FortiOS', d.firmware],
+			['Versiones disponibles', String(d.firmwareUpdates ?? '—')],
 			['Serial', d.serial],
 			['Uptime', v._uptime(uptime)],
 			['Último inicio estimado', uptime === null ? null : ts(d.uptime.lastclock - uptime)],

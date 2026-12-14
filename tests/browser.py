@@ -257,6 +257,20 @@ with sync_playwright() as tool:
     }''')
     expect(page.locator('.zfg-wan-head strong')).to_have_text(['wan1','wan2'])
     page.locator('[data-if-filter="down"]').click()
+    page.locator('[data-tab="audit"]').click()
+    expect(page.locator('.zfg-audit')).to_contain_text('Compatibilidad por claves')
+    page.locator('[data-port]').select_option('port7')
+    page.locator('[data-isp]').fill('Proveedor Norte')
+    page.locator('[data-download]').fill('250')
+    page.locator('[data-role]').select_option('Respaldo')
+    page.evaluate('refresh()')
+    expect(page.locator('[data-isp]')).to_have_value('Proveedor Norte')
+    assert '{$FGT.WAN.DOWNLOAD:"port7"} = 250M' in page.locator('.zfg-assist textarea').input_value()
+    page.locator('[data-local]').click()
+    expect(page.locator('.zfg-assist [role=status]')).to_contain_text('Guardado')
+    page.locator('[data-tab="overview"]').click()
+    expect(page.locator('.zfg-wan-head strong')).to_have_text(['wan1','wan2','port7'])
+    page.evaluate('widget._clearHostWanSet("1");refresh()')
     page.locator('[data-tab="inventory"]').click()
     expect(page.locator('.zfg-content')).to_contain_text("FortiCare")
     page.locator('[data-tab="events"]').click()
@@ -272,6 +286,7 @@ with sync_playwright() as tool:
         window.beforeVPN=rows.slice();
         const extra = (key_,lastvalue,name=key_)=>rows.push({itemid:String(rows.length+1),
             key_,lastvalue,name,state:0,lastclock:widget._now()});
+        extra('zfg.ike.status["Central"]',1);
         extra('zfg.vpn.phase[1]','Central');
         extra('zfg.vpn.phase[2]','Central');
         extra('vpn.tunnel.status[fgVpnTunEntStatus.2]',1,'VPN Backup: Tunnel Status');
@@ -280,6 +295,10 @@ with sync_playwright() as tool:
     group = page.locator('.zfg-vpn-group')
     expect(group).to_have_count(1)
     expect(group.locator('summary')).to_contain_text('Parcial')
+    expect(group.locator('summary')).to_contain_text('IKE · UP')
+    page.locator('[data-analysis="VPN"]').click()
+    expect(page.locator('[data-scope]')).to_have_value("VPN")
+    page.keyboard.press("Escape")
     expect(group.locator('tbody tr')).to_have_count(0)
     expect(page.locator('[data-tab="vpn"] b')).to_have_text('1')
     group.locator('summary').click()
@@ -301,6 +320,7 @@ with sync_playwright() as tool:
     page.locator('[data-run]').click()
     expect(page.locator('[data-result] tbody tr')).to_have_count(6)
     expect(page.locator('[data-progress]')).to_contain_text('6 / 6')
+    expect(page.locator('[data-insights]')).to_contain_text('Disponibilidad por proveedor')
     page.locator('[data-rank]').select_option('bytes')
     expect(page.locator('[data-result] tbody tr')).to_have_count(4)
     with page.expect_download() as downloaded:
@@ -341,8 +361,29 @@ with sync_playwright() as tool:
     page.evaluate("refresh()")
     expect(page.locator(".zfg-fleet tbody tr")).to_have_count(1)
     page.locator('[data-reset]').click()
+    page.evaluate('''() => {
+        const host=widget._payload.hosts[0];
+        window.originalExecutive=host.items.slice();
+        for (const [key_,lastvalue] of [['zfg.vpn.phase[1]','Central'],['zfg.ike.status["Central"]',1],['fgate.device.firmwares_avail',2]]){
+          host.items.push({itemid:String(host.items.length+1),key_,lastvalue,name:key_,state:0,lastclock:widget._now()});
+        }
+        host.config.links.wan2={isp:"Metro Sur"};
+        refresh();
+    }''')
+    page.locator('[data-executive]').click()
+    expect(page.locator('.zfg-exec-grid strong')).to_have_count(7)
+    expect(page.locator('[data-window]')).to_have_value('0')
+    page.locator('[data-run]').click()
+    expect(page.locator('[data-insights]')).to_contain_text('Disponibilidad ICMP ponderada')
+    if '--screenshot22' in sys.argv:
+        page.locator('.zfg-modal-card').screenshot(path='docs/ejecutivo-2.2.png')
+    page.keyboard.press("Escape")
+    expect(page.locator('.zfg-modal')).to_have_count(0)
+    page.evaluate('widget._payload.hosts[0].items=originalExecutive;refresh()')
     page.locator('[data-noc]').click()
     expect(page.locator('.zfg-noc')).to_have_count(1)
+    expect(page.locator('.zfg-noc tbody tr').first).to_be_visible()
+    expect(page.locator('.zfg-noc .zfg-filters')).to_be_hidden()
     expect(page.locator('.zfg-sidebar')).to_be_hidden()
     page.locator('[data-noc]').click()
     expect(page.locator('.zfg-sidebar')).to_be_visible()
@@ -378,6 +419,8 @@ with sync_playwright() as tool:
     page.locator(".zfg-search input").fill("")
     page.locator(".zfg-fleet-button").click()
     page.locator('[data-layout]').click()
+    page.locator('[data-card-size]').fill('185')
+    expect(page.locator('.zfg-summary button').first).to_have_css('flex-basis','185px')
     page.locator('[data-hide][value="4"]').uncheck()
     expect(page.locator('[data-sort="4"]')).to_have_count(0)
     page.locator('[data-defaults]').click()

@@ -27,7 +27,8 @@ class ZabbixFgtFleet {
 		const traffic = wan.map((r) => ZabbixFgtOps.capacity(v, r).util).filter((x) => x !== null);
 		const peak = traffic.length ? Math.max(...traffic) : null;
 		const vpn = data.vpnGroups.map((g) => g.state);
-		const vpnFault = vpn.includes('down') || vpn.includes('partial');
+		const ikeFault = data.vpnGroups.some((g) => g.ikeState === 'down');
+		const vpnFault = ikeFault || vpn.includes('down') || vpn.includes('partial');
 		const sla = data.sdwan.map((r) => ZabbixFgtOps.sla(v, r, settings).level);
 		const sync = data.ha.map((r) => {
 			const state = v._num(r.sync);
@@ -63,6 +64,7 @@ class ZabbixFgtFleet {
 		];
 		const flags = [];
 		if (down) flags.push('wan');
+		if (data.firmwareUpdates > 0) flags.push('firmware');
 		if (vpnFault) flags.push('vpn');
 		if (bad) flags.push('sla');
 		if (badSync) flags.push('ha');
@@ -82,9 +84,11 @@ class ZabbixFgtFleet {
 					label: down
 						? 'WAN caída'
 						: vpnFault
-							? vpn.includes('down')
-								? 'VPN caída'
-								: 'VPN parcial'
+							? ikeFault
+								? 'IKE caído'
+								: vpn.includes('down')
+									? 'VPN caída'
+									: 'VPN parcial'
 							: badSync
 								? 'HA sin sincronizar'
 								: bad
@@ -187,6 +191,7 @@ class ZabbixFgtFleet {
 			['offline', 'ICMP caído'],
 			['wan', 'WAN caída'],
 			['vpn', 'VPN con fallos'],
+			['firmware', 'FortiOS disponible'],
 			['sla', 'Fuera de SLA'],
 			['ha', 'Sin sincronizar'],
 			['license', 'Licencias en aviso'],
@@ -198,7 +203,7 @@ class ZabbixFgtFleet {
 		main.innerHTML = `<div class="zfg-header"><div class="zfg-title"><h2>${state.noc ? 'NOC' : 'Todos los firewalls'}</h2>
   <span class="zfg-chip">${hosts.length}</span></div><div class="zfg-toolbar">
     <button data-noc>${state.noc ? 'Salir de NOC' : 'NOC'}</button><button data-map>${state.map ? 'Tabla' : 'Mapa'}</button>
-    <button data-layout>Vista</button><button data-renewals>Calendario</button><button data-global-report>Informes</button>${ZabbixFgtExport.controls()}</div></div>
+    <button data-executive>Ejecutivo</button><button data-layout>Vista</button><button data-renewals>Calendario</button><button data-global-report>Informes</button>${ZabbixFgtExport.controls()}</div></div>
     <div class="zfg-toolbar zfg-filters">${select('filter', 'Todos los estados', conditions)}
     ${select(
 		'group',
@@ -225,6 +230,7 @@ class ZabbixFgtFleet {
 		const redraw = () => this.render(v, main, hosts);
 		let filtered = [];
 		const paint = () => {
+			main.style.setProperty('--zfg-card-width', (ZabbixFgtEnterprise.prefs(v).cardSize || 135) + 'px');
 			main.querySelector('.zfg-summary').innerHTML = ZabbixFgtEnterprise.summary(v, all, state);
 			const matches = all.filter(
 				(r) =>
@@ -347,6 +353,12 @@ class ZabbixFgtFleet {
 			}
 			redraw();
 		};
+		main.querySelector('[data-executive]').onclick = () =>
+			ZabbixFgtReports.open(
+				v,
+				filtered.map((r) => r.host),
+				'Executive'
+			);
 		main.querySelector('[data-global-report]').onclick = () =>
 			ZabbixFgtReports.open(
 				v,
@@ -412,8 +424,8 @@ class ZabbixFgtFleet {
 							);
 							if (peers.length !== 1) return '';
 							const dest = peers[0],
-								state = t.state;
-							return `<line class="${state}" x1="${source.x}" y1="${source.y}" x2="${dest.x}" y2="${dest.y}"><title>${v._e(t.name)} · ${state}</title></line>`;
+								state = t.ikeState === 'down' ? 'down' : t.state;
+							return `<line class="${state}" x1="${source.x}" y1="${source.y}" x2="${dest.x}" y2="${dest.y}"><title>${v._e(t.name)} · ${state} · IKE ${t.ikeState}</title></line>`;
 						})
 						.join('')
 				)

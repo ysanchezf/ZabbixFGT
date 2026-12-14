@@ -2,7 +2,7 @@
 class ZabbixFgtVpn {
 	static labels = { up: 'UP', down: 'DOWN', partial: 'Parcial', unknown: 'Sin datos' };
 
-	static prepare(v, rows, exact, config = {}) {
+	static prepare(v, rows, exact, config = {}, hostid) {
 		const parents = new Map(),
 			groups = [];
 		const text = (item) => {
@@ -34,9 +34,52 @@ class ZabbixFgtVpn {
 			group.rows.push(row);
 			group[row.state]++;
 		}
+		// IKE states are explicit observations and use 1=up, 0=down.
+		for (const [key, item] of Object.entries(exact)) {
+			const m = key.match(/^zfg\.ike\.status\[(?:"([^"]+)"|([^\]"]+))\]$/);
+			if (!m) continue;
+			const phase = (m[1] || m[2]).trim();
+			if (!phase) continue;
+			let g = parents.get(phase);
+			if (!g) {
+				g = { name: phase, phase, rows: [], up: 0, down: 0, unknown: 0 };
+				groups.push(g);
+				parents.set(phase, g);
+			}
+			g.ike = item;
+		}
+		const addresses = new Map();
+		for (const host of v._payload.hosts || []) {
+			for (const it of host.interfaces_meta || []) {
+				if (String(it.useip) === '0') continue;
+				const ip = String(it.ip || '').trim();
+				if (!ip || ['0.0.0.0', '::', '127.0.0.1', '::1'].includes(ip)) continue;
+				if (!addresses.has(ip)) addresses.set(ip, host);
+				else if (addresses.get(ip) !== host) addresses.set(ip, null);
+			}
+		}
+		for (const r of rows)
+			if (!r.site && addresses.get(r.peer) && addresses.get(r.peer).hostid !== hostid)
+				r.site = addresses.get(r.peer).name;
 		for (const g of groups) {
-			g.state = g.down === g.rows.length ? 'down' : g.down ? 'partial' : g.unknown ? 'unknown' : 'up';
+			const value = ZabbixFgtMetrics.fresh(g.ike, v._now(), v._payload.settings.stale_minutes)
+				? v._num(g.ike)
+				: null;
+			g.ikeState = value === 1 ? 'up' : value === 0 ? 'down' : 'unknown';
+			g.state = !g.rows.length
+				? 'unknown'
+				: g.down === g.rows.length
+					? 'down'
+					: g.down
+						? 'partial'
+						: g.unknown
+							? 'unknown'
+							: 'up';
 			g.sites = [...new Set(g.rows.map((r) => r.site).filter(Boolean))];
+			if (!g.sites.length && g.phase) {
+				const site = lookup(config.vpn, g.phase.toLowerCase());
+				if (site) g.sites.push(site);
+			}
 		}
 		return groups;
 	}
@@ -59,6 +102,7 @@ class ZabbixFgtVpn {
 
 	static summary(v, g, i) {
 		const speed = (key) => {
+			if (!g.rows.length) return '—';
 			const values = g.rows.map((r) => v._num(r[key]));
 			return values.includes(null) ? '—' : v._bits(values.reduce((a, b) => a + b, 0));
 		};
@@ -69,14 +113,14 @@ class ZabbixFgtVpn {
 		return `<details class="zfg-vpn-group" data-vpn-group="${i}"><summary>
 			<span class="zfg-vpn-name"><strong>${v._e(g.name)}</strong>${destination ? `<small>${v._e(destination)}</small>` : ''}</span>
 			${this.badge(g.state)}
-			<span class="zfg-vpn-count"><b>${g.up}/${g.rows.length}</b> UP${g.down ? ` · ${g.down} DOWN` : ''}${g.unknown ? ` · ${g.unknown} sin datos` : ''}</span>
+			<span class="zfg-vpn-count"><small>IKE · ${this.labels[g.ikeState]}</small><b>${g.up}/${g.rows.length}</b> UP${g.down ? ` · ${g.down} DOWN` : ''}${g.unknown ? ` · ${g.unknown} sin datos` : ''}</span>
 			<span class="zfg-vpn-rate">↓ ${speed('in')}</span><span class="zfg-vpn-rate">↑ ${speed('out')}</span>
 			</summary></details>`;
 	}
 
 	static render(v, d) {
 		const cards = `<div class="zfg-kpis zfg-vpn-cards">${v._numberCard('IPsec activos', v._num(d.vpn_active), d.vpn_active, 'Contador FortiGate')}${v._numberCard('Usuarios SSL-VPN', v._num(d.vpn_users), d.vpn_users, 'Sesiones actuales')}</div>`;
-		if (!d.vpns.length)
+		if (!d.vpnGroups.length)
 			return (
 				cards +
 				v._empty(
@@ -90,9 +134,9 @@ class ZabbixFgtVpn {
 			cards +
 			`<article class="zfg-panel zfg-wide zfg-vpn">
 			<div class="zfg-panel-title"><div><h3>IPsec por fase 1</h3>
-			<p>El estado resume las fases 2 descubiertas. Para confirmar la sesión IKE, consulta el FortiGate.</p></div></div>
+			<p>La insignia resume las fases 2. IKE requiere una medición independiente.</p></div></div>
 			<div class="zfg-toolbar zfg-vpn-tools">
-				<strong>Fase 1 · ${groups.length}</strong><span>Fase 2 · ${d.vpns.length}</span>
+				<button data-analysis="VPN">Histórico por fase 1</button><strong>Fase 1 · ${groups.length}</strong><span>Fase 2 · ${d.vpns.length}</span>
 				<span>${d.vpns.filter((r) => r.state === 'up').length} UP</span>
 				<span>${d.vpns.filter((r) => r.state === 'down').length} DOWN</span>
 				<span>${d.vpns.filter((r) => r.state === 'unknown').length} sin datos</span>
@@ -123,7 +167,10 @@ class ZabbixFgtVpn {
 			const g = groups[el.dataset.vpnGroup];
 			const populate = () => {
 				if (el.open && el.childElementCount === 1) {
-					el.insertAdjacentHTML('beforeend', this.table(v, g.rows));
+					el.insertAdjacentHTML(
+						'beforeend',
+						g.rows.length ? this.table(v, g.rows) : '<p>Sin fases 2 asociadas</p>'
+					);
 					v._translate(el);
 				}
 			};
@@ -143,7 +190,9 @@ class ZabbixFgtVpn {
 			const matches = (r) => [r.phase, r.name, r.site, r.peer].some((x) => x.toLowerCase().includes(q));
 			let found = false;
 			for (const el of details) {
-				el.hidden = !groups[el.dataset.vpnGroup].rows.some(matches);
+				el.hidden =
+					!groups[el.dataset.vpnGroup].rows.some(matches) &&
+					!groups[el.dataset.vpnGroup].name.toLowerCase().includes(q);
 				if (!el.hidden) found = true;
 			}
 			if (loose) {

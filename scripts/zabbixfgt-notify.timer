@@ -1,0 +1,10 @@
+[Unit]
+Description=Comprobar diariamente si hay una actualización de ZabbixFGT
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=30m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -36,6 +36,7 @@ class ZabbixFgtEnterprise {
 		return (v._prefs = {
 			hide: Array.isArray(current.hide) ? current.hide : [],
 			widths: current.widths || {},
+			cardSize: Math.min(230, Math.max(100, Number(current.cardSize) || 135)),
 			cards: Array.isArray(current.cards) ? current.cards : [],
 			accent: /^#[a-f0-9]{6}$/i.test(current.accent) ? current.accent : ''
 		});
@@ -149,10 +150,11 @@ class ZabbixFgtEnterprise {
 				v,
 				main,
 				`<h3>Personalizar vista</h3><div class="zfg-options"><label>Color <input type="color" value="${prefs.accent || '#087453'}"></label>
-   <h4>Indicadores</h4>${fields(this.cards, 'cards')}<h4>Columnas</h4>${fields(ZabbixFgtFleet.columns.map((c, i) => [i, c]).slice(2), 'hide')}</div>
+   <label>Ancho de tarjetas <input type="range" data-card-size min="100" max="230" value="${prefs.cardSize || 135}"></label><h4>Indicadores</h4>${fields(this.cards, 'cards')}<h4>Columnas</h4>${fields(ZabbixFgtFleet.columns.map((c, i) => [i, c]).slice(2), 'hide')}</div>
    <div class="zfg-toolbar"><button data-defaults>Restablecer</button></div>`
 			);
 			panel.onchange = () => {
+				prefs.cardSize = +panel.querySelector('[data-card-size]').value;
 				prefs.accent = panel.querySelector('[type=color]').value;
 				for (const k of ['cards', 'hide'])
 					prefs[k] = [...panel.querySelectorAll(`[data-${k}]:not(:checked)`)].map((c) =>
@@ -277,7 +279,7 @@ class ZabbixFgtEnterprise {
 					: '';
 			})
 			.join('');
-		return `<div class="zfg-panel zfg-section"><h3>Ruta activa · ${v._e(active || 'Sin datos')}</h3><div class="zfg-toolbar">${graphs}</div>
+		return `<div class="zfg-panel zfg-section"><div class="zfg-toolbar"><button data-analysis="SD-WAN">Cambios de ruta</button></div><h3>Ruta activa · ${v._e(active || 'Sin datos')}</h3><div class="zfg-toolbar">${graphs}</div>
   ${d.sdwan
 		.map((row) => {
 			const score = this.score(v, row, settings);

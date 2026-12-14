@@ -51,6 +51,18 @@
             "value_type": "TEXT",
             "history": "0",
             "trends": "0"
+          },
+          {
+            "uuid": "75e23bc6f6ee4de7bd13a69e99e6a492",
+            "name": "IKE · sesiones por fase 1",
+            "type": "TRAP",
+            "key": "zfg.ike.raw",
+            "value_type": "TEXT",
+            "status": "DISABLED",
+            "history": "0",
+            "trends": "0",
+            "allowed_hosts": "127.0.0.1",
+            "description": "Entrada opcional. Lista JSON de objetos con phase y up (0 o 1). Nunca envíe secretos ni salidas completas de diagnóstico."
           }
         ],
         "discovery_rules": [
@@ -265,6 +277,59 @@
                 "trends": "0",
                 "allowed_hosts": "127.0.0.1",
                 "history": "90d"
+              }
+            ]
+          },
+          {
+            "uuid": "d95c5c0094ee4d4787b39fc633304263",
+            "name": "IKE · descubrimiento",
+            "key": "zfg.ike.discovery",
+            "type": "DEPENDENT",
+            "master_item": {
+              "key": "zfg.ike.raw"
+            },
+            "lld_macro_paths": [
+              {
+                "lld_macro": "{#PHASE}",
+                "path": "$.phase"
+              }
+            ],
+            "filter": {
+              "conditions": [
+                {
+                  "macro": "{#PHASE}",
+                  "value": "^[A-Za-z0-9_ .:/@+-]{1,80}$",
+                  "formulaid": "A"
+                }
+              ]
+            },
+            "item_prototypes": [
+              {
+                "uuid": "bbdb7e62e8c04288a65fd28661364a30",
+                "name": "IKE {#PHASE} · estado de fase 1",
+                "type": "DEPENDENT",
+                "key": "zfg.ike.status[\"{#PHASE}\"]",
+                "value_type": "UNSIGNED",
+                "history": "90d",
+                "trends": "0",
+                "master_item": {
+                  "key": "zfg.ike.raw"
+                },
+                "preprocessing": [
+                  {
+                    "type": "JSONPATH",
+                    "parameters": [
+                      "$[?(@.phase == \"{#PHASE}\")].up.first()"
+                    ]
+                  },
+                  {
+                    "type": "IN_RANGE",
+                    "parameters": [
+                      "0",
+                      "1"
+                    ]
+                  }
+                ]
               }
             ]
           }

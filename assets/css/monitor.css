@@ -1,0 +1,153 @@
+.zfg-audit,
+.zfg-exec-grid,
+.zfg-insights {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+	gap: 12px;
+	overflow-wrap: anywhere;
+}
+.zfg-audit h3,
+.zfg-insights h4 {
+	font-size: 14px;
+	color: var(--zfg-text);
+	margin: 0 0 8px;
+}
+.zfg-audit p,
+.zfg-audit small,
+.zfg-exec-grid small {
+	color: var(--zfg-muted);
+	font-size: 11px;
+	line-height: 1.5;
+}
+.zfg-check,
+.zfg-finding {
+	padding: 10px 0;
+	border-top: 1px solid var(--zfg-border);
+	font-size: 12px;
+	line-height: 1.55;
+}
+.zfg-check,
+.zfg-fields {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px;
+}
+.zfg-check small,
+.zfg-total,
+.zfg-phase-report,
+.zfg-assist {
+	grid-column: 1/-1;
+}
+.zfg-assist :is(input, select, textarea) {
+	display: block;
+	box-sizing: border-box;
+	max-width: 100%;
+	width: 100%;
+	min-width: 0;
+	margin: 4px 0;
+	padding: 6px;
+	background: var(--zfg-panel-soft);
+	border: 1px solid var(--zfg-border);
+	border-radius: 5px;
+	color: var(--zfg-text);
+	font-size: 12px;
+}
+.zfg-assist textarea {
+	min-height: 110px;
+}
+.zfg-fields {
+	grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+	font-size: 12px;
+}
+.zfg-release {
+	padding: 6px;
+	border: 1px solid var(--zfg-green);
+	border-radius: 5px;
+	color: var(--zfg-text);
+	font-size: 11px;
+}
+.is-sidebar-collapsed .zfg-release {
+	display: none;
+}
+.zfg-insights,
+.zfg-exec-grid {
+	margin: 12px 0;
+}
+.zfg-exec-grid {
+	grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+}
+.zfg-exec-grid > div,
+.zfg-insights > section,
+.zfg-total {
+	background: var(--zfg-panel-soft);
+	border: 1px solid var(--zfg-border);
+	border-radius: 8px;
+	padding: 12px;
+	min-width: 0;
+}
+.zfg-exec-grid strong {
+	display: block;
+	color: var(--zfg-green);
+	font-size: 22px;
+	margin-top: 6px;
+}
+.zfg-bar {
+	display: grid;
+	align-items: center;
+	grid-template-columns: minmax(0, 1fr) minmax(30px, 1fr) auto;
+	gap: 10px;
+	font-size: 12px;
+	padding: 6px 0;
+}
+.zfg-bar span:nth-child(2) {
+	background: var(--zfg-border);
+	height: 7px;
+	border-radius: 8px;
+}
+.zfg-bar i {
+	display: block;
+	height: 100%;
+	background: var(--zfg-green);
+	border-radius: 8px;
+}
+.zfg-vpn-count small {
+	display: block;
+	font-size: 11px;
+	margin-bottom: 3px;
+}
+.zfg-main .zfg-summary button {
+	flex: 1 0 var(--zfg-card-width, 135px);
+}
+.zfg-main.zfg-noc {
+	grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.zfg-noc .zfg-filters,
+.zfg-noc .zfg-header .zfg-toolbar > :not([data-noc]),
+.zfg-noc .zfg-fleet .zfg-summary {
+	display: none;
+}
+.zfg-noc .zfg-fleet .zfg-table :is(th, td, button, .zfg-health) {
+	font-size: clamp(13px, 1.1vw, 25px);
+	line-height: 1.4;
+}
+.zfg-noc .zfg-fleet .zfg-table td {
+	padding: clamp(6px, 1.1vh, 17px) 9px;
+}
+.zfg-noc .zfg-fleet .zfg-table tbody tr:nth-child(even) {
+	background: var(--zfg-panel-soft);
+}
+.zfg-noc .zfg-fleet .zfg-table [data-info] {
+	display: none;
+}
+
+.zfg-insights {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 445px), 1fr));
+}
+.zfg-exec-grid > div {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+}
+.zfg-audit .zfg-check small {
+	word-break: break-word;
+}

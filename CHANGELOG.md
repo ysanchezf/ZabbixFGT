@@ -1,5 +1,13 @@
 # Cambios
 
+## 2.2.0
+
+- Añade el panel ejecutivo, la vista de diagnóstico por equipo, la comprobación de claves y un asistente para configurar enlaces.
+- Identifica proveedores y roles etiquetados, muestra el tráfico por dirección y compara la disponibilidad entre proveedores y enlaces. Detecta episodios sostenidos y clasifica los cambios de ruta observados.
+- Añade historial por fase 1, recuperaciones, inestabilidad y volumen. Incluye descubrimiento IKE opcional, adaptador local y coincidencia de sedes por IP única.
+- Amplía las opciones de periodo, personalización, modo NOC y disponibilidad de versiones de FortiOS.
+- Incorpora avisos opcionales de actualización con systemd y validación con restauración automática ante fallos de instalación.
+
 ## 2.1.2
 
 - Corrige los indicadores WAN cuando el nombre del puerto o su alias no coincide con la expresión WAN. Reconoce los miembros SD-WAN por equipo, incluido el caso de varias sondas por puerto.

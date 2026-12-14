@@ -41,6 +41,18 @@ Buscar VPN|Search VPNs|Pesquisar VPN
 Fase 1, fase 2, sede o IP|Phase 1, phase 2, site or IP|Fase 1, fase 2, local ou IP
 VPN con fallos|VPN issues|VPN com falhas
 VPN parcial|Partial VPN outage|VPN parcial
+Diagnóstico|Diagnostics|Diagnóstico
+Ejecutivo|Executive|Executivo
+Panel ejecutivo|Executive dashboard|Painel executivo
+Histórico WAN|WAN history|Histórico WAN
+Histórico VPN|VPN history|Histórico VPN
+Histórico por fase 1|Phase 1 history|Histórico por fase 1
+Cambios de ruta|Route changes|Mudanças de rota
+Rutas y sondas|Routes and probes|Rotas e sondas
+Hoy|Today|Hoje
+Mes en curso|Current month|Mês atual
+Última hora|Last hour|Última hora
+Agregar a mis WAN|Add to my WANs|Adicionar às minhas WANs
 VPN caída|VPN down|VPN inativa
 Sin sincronizar|Out of sync|Sem sincronização
 Fuera de SLA|SLA missed|Fora do SLA

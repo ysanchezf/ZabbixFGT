@@ -127,6 +127,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 				<div class="zfg-sidebar" role="navigation" aria-label="Firewalls">
 					<div class="zfg-sidebar-top"><div class="zfg-brand">${ZabbixFgtEnterprise.logo(this, config.logo) || this._brandMark()}<div><strong>${this._e(config.brand || 'ZabbixFGT')}</strong><small>FortiGate Overview</small></div></div><button class="zfg-sidebar-toggle" title="${this._sidebar_collapsed ? 'Ampliar menú' : 'Plegar menú'}">${this._sidebar_collapsed ? '›' : '‹'}</button></div>
 					<label class="zfg-search"><span>⌕</span><input type="search" placeholder="Buscar firewall…"></label>
+					${this._payload.update ? `<span class="zfg-release">Actualización · ${this._e(this._payload.update)}</span>` : ''}
 					<button class="zfg-fleet-button ${this._fleet ? 'is-active' : ''}" title="Todos los firewalls">▦ <span>Todos los firewalls</span></button>
 					<div class="zfg-host-list">${hosts.map((host) => this._hostButton(host)).join('')}</div>
 					<select data-lang aria-label="Idioma">${['es', 'en', 'pt'].map((lang) => `<option ${lang === this._language ? 'selected' : ''} value="${lang}">${lang.toUpperCase()}</option>`).join('')}</select>
@@ -294,6 +295,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 				});
 			})
 		);
+		ZabbixFgtMonitor.bind(this, container, data, host);
 		this._bindWanEditor(container, host, data);
 		this._bindInterfaceEditor(container, host);
 		if (this._selected_tab === 'vpn') ZabbixFgtVpn.bind(this, container, data, host.hostid);
@@ -312,7 +314,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			tabs.push({ id: 'interfaces', label: 'Interfaces', icon: '⇄', count: data.interfaces.length });
 		if (settings.show_sdwan && data.sdwan.length)
 			tabs.push({ id: 'sdwan', label: 'SD-WAN', icon: '⌁', count: data.sdwan.length });
-		if (settings.show_vpn && (data.vpns.length || data.vpn_active || data.vpn_users))
+		if (settings.show_vpn && (data.vpnGroups.length || data.vpn_active || data.vpn_users))
 			tabs.push({ id: 'vpn', label: 'VPN', icon: '◇', count: data.vpnGroups.length || null });
 		if (settings.show_security && data.security.length)
 			tabs.push({ id: 'security', label: 'Seguridad', icon: '⬡', count: null });
@@ -323,6 +325,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		if (settings.show_vdom && data.vdom.length)
 			tabs.push({ id: 'vdom', label: 'VDOM', icon: '▦', count: data.vdom.length });
 		tabs.push(
+			{ id: 'audit', label: 'Diagnóstico', icon: '◎', count: null },
 			{ id: 'inventory', label: 'Inventario', icon: '▤', count: data.licenses.length || null },
 			{ id: 'events', label: 'Problemas', icon: '!', count: null }
 		);
@@ -331,6 +334,8 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 
 	_tabContent(tab, data, host, settings) {
 		switch (tab) {
+			case 'audit':
+				return ZabbixFgtMonitor.diagnostics(this, data, host);
 			case 'inventory':
 				return ZabbixFgtEnterprise.calendar(this, [host]) + ZabbixFgtOps.inventory(this, data, host);
 			case 'events':
@@ -395,7 +400,12 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			);
 		if (settings.show_vpn && data.vpn_active)
 			kpis.push(
-				this._numberCard('VPN IPsec', this._num(data.vpn_active), data.vpn_active, 'Activos según FortiGate')
+				this._numberCard(
+					'VPN IPsec',
+					this._num(data.vpn_active),
+					data.vpn_active,
+					'Activos según FortiGate'
+				)
 			);
 		if (settings.show_vpn && data.vpn_users)
 			kpis.push(
@@ -410,7 +420,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			<div class="zfg-kpis">${kpis.join('')}</div>
 			${settings.show_interface_map && data.interfaces.length ? this._interfaceMap(data, settings) : ''}
 			<div class="zfg-two-columns ${wan.length ? '' : 'no-wan'}">
-				<article class="zfg-panel zfg-wan-panel"><div class="zfg-panel-title"><div><h3>Consumo de interfaces WAN</h3><p>Entrada y salida durante la última hora · clic para ampliar</p></div><div class="zfg-panel-actions"><span class="zfg-chip">${wan.length} WAN</span><button class="zfg-config-button" data-wan-editor-toggle title="Personalizar las interfaces WAN únicamente para ${this._e(host.name)}">⚙ Configurar WAN</button></div></div>
+				<article class="zfg-panel zfg-wan-panel"><div class="zfg-panel-title"><div><h3>Consumo de interfaces WAN</h3><p>Entrada y salida durante la última hora · clic para ampliar</p></div><div class="zfg-panel-actions"><span class="zfg-chip">${wan.length} WAN</span><button class="zfg-config-button" data-analysis="WAN">Disponibilidad</button><button class="zfg-config-button" data-wan-editor-toggle title="Personalizar las interfaces WAN únicamente para ${this._e(host.name)}">⚙ Configurar WAN</button></div></div>
 					<div class="zfg-wan-editor" hidden><label>Interfaces adicionales de <strong>${this._e(host.name)}</strong><input type="text" data-wan-editor-input value="${this._e([...this._hostWanSet(host.hostid)].join(', '))}" placeholder="port1, port12, x4"></label><small>Separe los nombres con comas. Esta selección sólo afecta a este firewall y se conserva al recargar.</small><div><button data-wan-editor-save>Guardar</button><button data-wan-editor-clear>Limpiar</button><button data-wan-editor-cancel>Cancelar</button></div></div>
 					${data.wan_excluded.length ? `<p class="zfg-wan-note">SD-WAN excluidas por {$FGT.EXCLUDE} · ${this._e(data.wan_excluded.join(', '))}</p>` : ''}
 					${data.wan_hidden.length ? `<p class="zfg-wan-note">SD-WAN ocultas por el filtro local de Interfaces · ${this._e(data.wan_hidden.join(', '))}</p>` : ''}
@@ -557,9 +567,9 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		const ids = [row.in?.itemid, row.out?.itemid].filter(Boolean);
 		const state = this._interfaceStatus(row.status, row);
 		return `<div class="zfg-wan ${level}" ${ids.length ? `data-chart-items="${ids.join(',')}" data-chart-title="WAN ${this._e(row.name)}" data-chart-units="bps"` : ''}>
-			<div class="zfg-wan-head"><div>${ZabbixFgtEnterprise.logo(this, row.contract?.logo)}<strong>${this._e(row.name)}</strong><small>${row.is_sdwan ? 'SD-WAN · ' : ''}${this._e(row.contract?.isp || row.alias || 'Interfaz WAN')}</small></div><span class="zfg-state ${state.class}" title="${this._e(state.detail)}">${this._e(state.label)}</span></div>
+			<div class="zfg-wan-head"><div>${ZabbixFgtEnterprise.logo(this, row.contract?.logo)}<strong>${this._e(row.name)}</strong><small>${row.is_sdwan ? 'SD-WAN · ' : ''}${this._e(row.contract?.isp || row.alias || 'Interfaz WAN')}</small><small>${this._e([row.contract?.role, row.active ? 'Ruta activa' : '', row.flow].filter(Boolean).join(' · '))}</small></div><span class="zfg-state ${state.class}" title="${this._e(state.detail)}">${this._e(state.label)}</span></div>
 			<div class="zfg-traffic-values"><span>↓ ${this._bits(input)}</span><span>↑ ${this._bits(output)}</span><b>${util === null ? '—' : this._fmt(util) + '%'}</b></div>
-			${ids.length ? `<canvas class="zfg-chart" data-series="${ids.join(',')}"></canvas>` : '<p>Sin ítems de tráfico de interfaz</p>'}<p>↓ ${this._bits(down)} (${pct(incoming)}) · ↑ ${this._bits(up)} (${pct(outgoing)})</p>
+			${ids.length ? `<canvas class="zfg-chart" data-series="${ids.join(',')}"></canvas>` : '<p>Sin ítems de tráfico de interfaz</p>'}<p>↓ ${this._bits(down)} (${pct(incoming)}) ${row.contract?.download ? 'contrato' : 'puerto'} · ↑ ${this._bits(up)} (${pct(outgoing)}) ${row.contract?.upload ? 'contrato' : 'puerto'}</p>
 		</div>`;
 	}
 
@@ -799,6 +809,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 						wanRegex.test(identity),
 					is_wan_manual: isManualWan,
 					is_sdwan: !!member,
+					probes: member?.probes,
 					is_physical:
 						/physical|ethernet|gigabit|fastether|^0$/.test(typeValue) ||
 						(!row.type && /^(port|wan|lan|dmz|x)\d+$/i.test(row.name)),
@@ -850,7 +861,8 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		}));
 		d.active = exact['zfg.sdwan.active'];
 		d.ha = Object.values(groups.ha).map((r) => ({ ...r, synced: exact[`zfg.ha.synced[${r.id}]`] }));
-		d.vpnGroups = ZabbixFgtVpn.prepare(this, d.vpns, exact, host.config);
+		d.vpnGroups = ZabbixFgtVpn.prepare(this, d.vpns, exact, host.config, host.hostid);
+		ZabbixFgtMonitor.classify(this, d, exact);
 		d.sensors = Object.values(groups.sensors);
 		d.vdom = Object.values(groups.vdom);
 		return d;

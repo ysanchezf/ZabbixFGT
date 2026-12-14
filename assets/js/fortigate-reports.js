@@ -2,6 +2,8 @@
 class ZabbixFgtReports {
 	static jobs(v, hosts, scope) {
 		const jobs = [];
+		const executive = scope === 'Executive';
+		if (executive) scope = '';
 		for (const host of hosts) {
 			const d = v._prepare(host, true);
 			const add = (group, name, metric, item, provider = '', limit = null, extra = {}) => {
@@ -32,7 +34,9 @@ class ZabbixFgtReports {
 						target: key === 'status' ? row.contract?.sla : null
 					});
 			}
-			add('SD-WAN', 'Ruta', 'Activo', d.active);
+			add('SD-WAN', 'Ruta', 'Activo', d.active, '', null, {
+				roles: d.wan.map((r) => [r.name, r.contract?.role])
+			});
 			for (const row of d.sdwan) {
 				const name = row.interface + ' · ' + row.health;
 				add('SD-WAN', name, 'Estado', row.state, row.contract?.isp);
@@ -46,13 +50,23 @@ class ZabbixFgtReports {
 						target
 					);
 			}
+			for (const group of d.vpnGroups)
+				if (group.ike) add('VPN', group.name, 'IKE', group.ike, '', null, { phase: group.phase });
 			for (const row of d.vpns) {
 				for (const [key, label] of [
 					['status', 'Estado'],
 					['in', '↓ bps'],
 					['out', '↑ bps']
 				])
-					add('VPN', `${row.phase ? row.phase + ' › ' : ''}${row.name} #${row.index}`, label, row[key]);
+					add(
+						'VPN',
+						`${row.phase ? row.phase + ' › ' : ''}${row.name} #${row.index}`,
+						label,
+						row[key],
+						'',
+						null,
+						{ phase: row.phase }
+					);
 			}
 			for (const row of d.ha) {
 				const name = row.hostname?.lastvalue || row.id;
@@ -60,16 +74,24 @@ class ZabbixFgtReports {
 				add('HA', name, 'Primario', row.primary);
 			}
 		}
-		return jobs;
+		return executive ? jobs.filter((j) => ['WAN', 'ICMP'].includes(j.group) && j.metric === 'Estado') : jobs;
 	}
 	static range(until, days) {
+		if (days === -3) return [until - 3600, until];
+		if (days === -1 || days === -2) {
+			const start = new Date(until * 1000);
+			start.setHours(0, 0, 0, 0);
+			if (days === -2) start.setDate(1);
+			return [start.getTime() / 1000, until];
+		}
 		if (days) return [until - days * 86400, until];
 		const date = new Date(until * 1000),
 			y = date.getFullYear(),
 			m = date.getMonth();
 		return [new Date(y, m - 1, 1).getTime() / 1000, new Date(y, m, 1).getTime() / 1000];
 	}
-	static open(v, hosts) {
+	static open(v, hosts, initial = '') {
+		const executive = initial === 'Executive';
 		v._closeModal();
 		v._reportHosts = hosts.map((h) => h.hostid);
 		v._previousFocus = document.activeElement;
@@ -82,11 +104,12 @@ class ZabbixFgtReports {
 		for (const key of style)
 			if (key.startsWith('--zfg-')) modal.style.setProperty(key, style.getPropertyValue(key));
 		modal.innerHTML = `<div class="zfg-modal-card">
-   <div class="zfg-modal-title"><h3>Informes</h3><button class="zfg-modal-close" aria-label="Cerrar">×</button></div>
+   <div class="zfg-modal-title"><h3>${executive ? 'Panel ejecutivo' : 'Informes'}</h3><button class="zfg-modal-close" aria-label="Cerrar">×</button></div>
+   ${executive ? ZabbixFgtMonitor.executive(v, hosts) : ''}
    <div class="zfg-toolbar">
-   <select data-window aria-label="Periodo"><option value="1">24 h</option><option value="7">7 d</option>
-    <option value="30">30 d</option><option value="0">Mes anterior</option><option value="365">365 d</option></select>
-   <select data-scope aria-label="Métrica"><option value="">Todas</option>${['ICMP', 'WAN', 'SD-WAN', 'VPN', 'HA'].map((x) => `<option>${x}</option>`).join('')}</select>
+   <select data-window aria-label="Periodo"><option value="1">24 h</option><option value="-3">Última hora</option><option value="7">7 d</option>
+    <option value="30">30 d</option><option value="0">Mes anterior</option><option value="-1">Hoy</option><option value="-2">Mes en curso</option><option value="365">365 d</option></select>
+   <select data-scope aria-label="Métrica">${executive ? '<option value="Executive">Disponibilidad ICMP y WAN</option>' : ''}<option value="">Todas</option>${['ICMP', 'WAN', 'SD-WAN', 'VPN', 'HA'].map((x) => `<option>${x}</option>`).join('')}</select>
    <label><input type="checkbox" data-compare> Comparar los dos últimos meses completos</label><button data-run>Generar</button><button data-stop hidden>Cancelar</button>
    <span data-progress role="status"></span></div>
    <p>Disponibilidad y SLA sobre tiempo observado. Cobertura según muestras y límite de antigüedad. El volumen es estimado.</p>
@@ -100,6 +123,8 @@ class ZabbixFgtReports {
 			scope = find('[data-scope]'),
 			progress = find('[data-progress]'),
 			result = find('[data-result]');
+		scope.value = initial;
+		if (executive) duration.value = '0';
 		close.onclick = () => v._closeModal();
 		close.focus();
 		modal.onclick = (e) => {
@@ -141,9 +166,14 @@ class ZabbixFgtReports {
 			const [from, until] = compare.checked
 				? ZabbixFgtAnalytics.calendar(now, 3)
 				: this.range(now, Number(duration.value));
+			if (until <= from) {
+				progress.textContent = 'Periodo aún sin observaciones';
+				return;
+			}
 			const ctrl = (v._chartRequest = new AbortController());
 			run.disabled = duration.disabled = scope.disabled = compare.disabled = true;
 			stop.hidden = false;
+			stop.focus();
 			result.replaceChildren();
 			try {
 				const query = (a, b, label) =>
@@ -163,6 +193,11 @@ class ZabbixFgtReports {
 			} finally {
 				run.disabled = scope.disabled = compare.disabled = false;
 				duration.disabled = compare.checked;
+				if (
+					modal.isConnected &&
+					(document.activeElement === stop || document.activeElement === document.body)
+				)
+					run.focus();
 				stop.hidden = true;
 			}
 		};
@@ -187,7 +222,7 @@ class ZabbixFgtReports {
 		el.innerHTML = `<div class="zfg-toolbar"><strong>${e(period)}</strong>${select('site')}${select('provider')}
     <select data-rank aria-label="Orden"><option value="">Todo</option><option value="bytes">Top 10 WAN · GB</option>
     <option value="outages">Top 10 · Caídas</option><option value="p95">Top 10 WAN · P95</option></select>
-    ${ZabbixFgtExport.controls()}</div><div class="zfg-table-wrap"></div>`;
+    ${ZabbixFgtExport.controls()}</div><div data-insights></div><div class="zfg-table-wrap"></div>`;
 		el.insertAdjacentHTML('beforeend', '<div class="zfg-consolidated"></div>');
 		const before = new Map(past.map((r) => [r.item.itemid, r]));
 		const header = [
@@ -211,6 +246,7 @@ class ZabbixFgtReports {
 			'Muestras',
 			'SLA',
 			'Saturación s',
+			'Máx. continuo s',
 			'MTTR s',
 			'MTBF s',
 			'Recuperaciones',
@@ -259,6 +295,7 @@ class ZabbixFgtReports {
 			r.count,
 			r.contract,
 			r.saturation,
+			r.longest,
 			round(r.mttr),
 			round(r.mtbf),
 			r.connections,
@@ -289,6 +326,13 @@ class ZabbixFgtReports {
 			const rank = el.querySelector('[data-rank]').value;
 			visible = rows.filter((r) =>
 				Array.from(el.querySelectorAll('[data-by]')).every((s) => !s.value || r[s.dataset.by] === s.value)
+			);
+			el.querySelector('[data-insights]').innerHTML = ZabbixFgtInsights.render(
+				v,
+				visible,
+				from,
+				until,
+				past
 			);
 			el.querySelector('.zfg-consolidated').innerHTML = ZabbixFgtAnalytics.summary(
 				v,

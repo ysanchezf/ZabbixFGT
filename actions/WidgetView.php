@@ -65,7 +65,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 		'vm.memory.util[memoryUsedPercentage.0]', 'fgate.memory.util',
 		'system.uptime[fgSysUpTime.0]', 'fgate.uptime', 'net.ipv4.sessions[fgSysSesCount.0]',
 		'system.hw.model', 'fgate.device.model', 'system.hw.firmware', 'fgate.device.firmware',
-		'vpn.tunnel.active[fgVpnTunnelUpCount.0]'
+		'vpn.tunnel.active[fgVpnTunnelUpCount.0]', 'fgate.device.firmwares_avail'
 	];
 
 	protected function init(): void {
@@ -112,7 +112,8 @@ class WidgetView extends CControllerDashboardWidgetView {
 				'settings' => $settings,
 				'hosts' => $hostids ? $this->hosts($hostids, $selected) : [],
 				'generated_at' => $now,
-				'dashboard' => $dashboard
+				'dashboard' => $dashboard,
+				'update' => $this->availableVersion()
 			];
 		}
 		elseif (!in_array($selected, $hostids, true)) {
@@ -142,6 +143,16 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'payload' => $payload,
 			'user' => ['debug_mode' => $this->getDebugMode()]
 		]));
+	}
+
+	// Optional marker written by the local CLI. No network access during dashboard refresh.
+	private function availableVersion(): ?string {
+		$file = '/var/lib/zabbixfgt/available';
+		if (!@is_readable($file)) {
+			return null;
+		}
+		$value = trim((string) @file_get_contents($file, false, null, 0, 64));
+		return preg_match('/^\d+\.\d+\.\d+$/D', $value) && version_compare($value, '2.2.0', '>') ? $value : null;
 	}
 
 	private function hosts(array $ids, string $selected): array {
@@ -174,7 +185,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 				'fgate.netif.status[', 'fgate.netif.in[', 'fgate.netif.out[', 'fgate.netif.speed[',
 				'vpn.tunnel.status[', 'vpn.tunnel.in[', 'vpn.tunnel.out[', 'ha.primary.serialnumber[',
 				'ha.hostname[', 'ha.sync.status[', 'ha.serialnumber[', 'zfg.sdwan.active',
-				'zfg.vpn.peer[', 'zfg.vpn.phase[', 'zfg.ha.synced[', 'fgate.service.expire[', 'fgate.service.license[',
+				'zfg.ike.status[', 'zfg.vpn.peer[', 'zfg.vpn.phase[', 'zfg.ha.synced[', 'fgate.service.expire[', 'fgate.service.license[',
 				'sdwan_health.state[', 'fgate.sdwan_health.status['
 			];
 			foreach (['latency', 'jitter', 'loss'] as $metric) {
@@ -241,7 +252,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 		$ids = [];
 		foreach (is_array($rows) ? $rows : [] as $row) {
 			$key = $row['key_'];
-			if (str_contains($key, '.walk') || str_contains($key, '.get_data')) {
+			if (str_contains($key, '.walk') || str_contains($key, '.get_data') || $key === 'zfg.ike.raw') {
 				continue;
 			}
 			if (in_array($key, self::SUMMARY_KEYS, true)

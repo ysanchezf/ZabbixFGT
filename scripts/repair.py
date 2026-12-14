@@ -52,7 +52,7 @@ def plan(root, package, laka_only):
         print("LAKA 2.0 no detectado. Se omite.")
     if not laka_only:
         version = installed(root, ZFG, ZFG)
-        if version in ("1.4", "1.5.0", "1.5.1", "1.6.0", "2.1.0", "2.1.1"):
+        if version in ("1.4", "1.5.0", "1.5.1", "1.6.0", "2.1.0", "2.1.1", "2.1.2"):
             for name in package.namelist():
                 if name.startswith(ZFG + "/"):
                     path = checked(root, name)
@@ -91,7 +91,7 @@ def relabel(root, names):
         subprocess.run(["restorecon", *paths], check=True)
 
 
-def apply(root, backups, updates, owners=None):
+def apply(root, backups, updates, owners=None, validate=None):
     if not updates:
         print("No se necesitan cambios.")
         return None
@@ -121,6 +121,8 @@ def apply(root, backups, updates, owners=None):
             if data is not None and (root / name).read_bytes() != data:
                 raise RuntimeError(f"Error de verificación: {name}")
         relabel(root, changed)
+        if validate:
+            validate()
     except BaseException:
         print("Error de instalación. Restaurando archivos anteriores.", file=sys.stderr)
         for name in reversed(changed):
@@ -199,8 +201,12 @@ def main():
                     if CSS in updates:
                         print("Se aplicará el ajuste de diseño de LAKA 2.0.")
                     if any(name.startswith(ZFG + "/") for name in updates):
-                        print("Se actualizará ZabbixFGT a la versión 2.1.2.")
-                    backup = apply(root, BACKUPS, updates)
+                        print("Se actualizará ZabbixFGT a la versión 2.2.0.")
+                    verify = None
+                    if any(name.startswith(ZFG + "/") for name in updates):
+                        source = manage.embedded(package, ZFG)
+                        verify = lambda: manage.verify(root, ZFG, source, checked)
+                    backup = apply(root, BACKUPS, updates, validate=verify)
                     if backup:
                         print(f"Para revertir, ejecute el mismo instalador con --restore {backup.name}")
                     if args.install_cli:

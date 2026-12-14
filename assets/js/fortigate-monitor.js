@@ -1,0 +1,303 @@
+/* ZabbixFGT · local evidence and operator tools */
+class ZabbixFgtMonitor {
+	static metadata(alias) {
+		const raw = String(alias || '');
+		const isp = raw
+			.match(/(?:^|[\s|;,])(?:ISP|proveedor|carrier)\s*[:=-]\s*([^|;,]+)/i)?.[1]
+			?.split(/\s+(?:role|rol)\s*[:=-]/i)[0]
+			.trim();
+		const role = raw.match(/\b(principal|primario|primary|backup|respaldo|secundario|secondary)\b/i)?.[1];
+		return { isp, role: role && (/^(primary|primario|principal)$/i.test(role) ? 'Principal' : 'Respaldo') };
+	}
+
+	static classify(v, d, exact) {
+		const fw = exact['fgate.device.firmwares_avail'];
+		// The official template can discard unchanged values for twelve hours.
+		d.firmwareUpdates = ZabbixFgtMetrics.fresh(fw, v._now(), 780) ? v._num(fw) : null;
+		const active = d.active;
+		d.route =
+			active &&
+			!Number(active.state) &&
+			active.lastclock > 0 &&
+			v._now() - active.lastclock <= 60 * v._payload.settings.stale_minutes
+				? String(active.lastvalue).trim()
+				: '';
+		const byProbe = new Map();
+		for (const r of d.wan) {
+			r.contract = { ...this.metadata(r.alias), ...r.contract };
+			const rates = [v._num(r.in), v._num(r.out)];
+			r.flow = rates.some((x) => x > 0)
+				? 'Con tráfico'
+				: rates.every((x) => x === 0)
+					? 'Sin tráfico'
+					: 'Tráfico sin datos';
+			r.active = !!d.route && d.route.toLowerCase() === r.name.trim().toLowerCase();
+			for (const probe of r.probes || []) byProbe.set(probe.id, r);
+		}
+		for (const probe of d.sdwan) {
+			const wan = byProbe.get(probe.id);
+			if (wan) probe.contract = { ...wan.contract, ...probe.contract };
+		}
+	}
+
+	static issues(v, d, host) {
+		const notes = [],
+			settings = v._settings(host);
+		if (!d.interfaces.length)
+			notes.push('Sin interfaces visibles. Revise el descubrimiento de puertos y las exclusiones.');
+		else if (!d.wan.length) notes.push('Sin enlaces WAN identificados. Seleccione el puerto en el asistente.');
+		for (const r of d.wan) {
+			if (r.sdwan_only) {
+				notes.push(
+					`${r.name} · Solo SD-WAN. Compruebe el nombre o alias y el descubrimiento de la interfaz.`
+				);
+				continue;
+			}
+			const status = v._interfaceStatus(r.status, r);
+			const absent = [
+				['status', 'estado'],
+				['in', 'entrada'],
+				['out', 'salida']
+			].filter(([k]) => v._num(r[k]) === null);
+			if (absent.length)
+				notes.push(
+					`${r.name} · Sin lectura válida de ${absent.map(([, n]) => n).join(', ')}. Revise Últimos datos.`
+				);
+			if (['down', 'lower-down', 'not-present'].includes(status.class))
+				notes.push(
+					`${r.name} · ${status.label}. Revise el puerto y el circuito antes de atribuir la falla al proveedor.`
+				);
+			const util = ZabbixFgtOps.capacity(v, r).util;
+			if (util !== null && util >= settings.bandwidth_warn)
+				notes.push(
+					`${r.name} · Uso actual ${v._fmt(util)} %. Consulte el histórico para comprobar la duración.`
+				);
+		}
+		const sla = d.sdwan.map((p) => ({ p, s: ZabbixFgtOps.sla(v, p, settings) }));
+		for (const { p, s } of sla) {
+			const bad = s.values.filter((x) => x.failed || x.warning);
+			const info = bad.map((x) => `${x.key} ${v._fmt(x.value)}${x.key === 'loss' ? '%' : ' ms'}`);
+			if (s.state !== 'alive') info.push(`sonda ${s.state}`);
+			if (s.values.some((x) => x.value === null)) info.push('métricas incompletas');
+			if (!info.length) continue;
+			const peer = sla.find(
+				(x) =>
+					x.p.interface !== p.interface && x.p.health === p.health && x.s.level === 'ok' && !x.s.warning
+			);
+			notes.push(
+				`${p.interface} · ${p.health} · ${info.join(', ')}. ${peer ? peer.p.interface + ' cumple la misma prueba. Revise el trayecto de este enlace.' : 'Revise el enlace y el destino de la sonda.'}`
+			);
+		}
+		for (const group of d.vpnGroups) {
+			if (group.ikeState === 'down') notes.push(`${group.name} · IKE caído según la última medición.`);
+			if (group.down) notes.push(`${group.name} · ${group.down} de ${group.rows.length} fases 2 caídas.`);
+		}
+		if (d.firmwareUpdates > 0)
+			notes.push(
+				`FortiOS · ${d.firmwareUpdates} versiones disponibles. Compruebe la ruta de actualización para este modelo.`
+			);
+		if (d.wan_hidden.length) notes.push('Filtro local de interfaces · ' + d.wan_hidden.join(', '));
+		if (d.wan_excluded.length) notes.push('Exclusión del equipo · ' + d.wan_excluded.join(', '));
+		return notes;
+	}
+
+	static diagnostics(v, d, h) {
+		const e = (x) => v._e(x),
+			items = h.items || [],
+			notes = this.issues(v, d, h);
+		const families = [
+			[
+				'FortiGate by SNMP',
+				['system.cpu.util[fgSysCpuUsage.0]', 'net.if.status[', 'net.if.in[', 'net.if.out[']
+			],
+			[
+				'FortiGate by HTTP',
+				[
+					'fgate.api.status',
+					'fgate.cpu.util',
+					'fgate.netif.status[',
+					'fgate.netif.in[',
+					'fgate.netif.out['
+				]
+			],
+			[
+				'SD-WAN',
+				[
+					'sdwan_health.state[|fgate.sdwan_health.status[',
+					'sdwan_health.latency[|fgate.sdwan_health.latency[',
+					'sdwan_health.loss[|fgate.sdwan_health.loss[',
+					'sdwan_health.jitter[|fgate.sdwan_health.jitter['
+				]
+			],
+			[
+				'IPsec · SNMP y Advanced',
+				['vpn.tunnel.status[', 'zfg.vpn.phase[', 'vpn.tunnel.in[', 'vpn.tunnel.out[']
+			],
+			['Opcional · observaciones externas', ['zfg.sdwan.active', 'zfg.ike.status[']]
+		];
+		const checks = families
+			.map(([label, keys]) => {
+				const missing = [],
+					invalid = [];
+				for (const key of keys) {
+					const found = items.filter((it) => key.split('|').some((k) => it.key_.startsWith(k)));
+					if (!found.length) missing.push(key);
+					else if (!found.some((it) => Number(it.lastclock) > 0 && !Number(it.state))) invalid.push(key);
+				}
+				const count = keys.length - missing.length - invalid.length;
+				return `<div class="zfg-check"><b>${label}</b><span>${count}/${keys.length} con lectura</span>
+			<small>${missing.length === keys.length ? 'Sin claves detectadas' : e([missing.length ? 'Ausentes · ' + missing.join(', ') : '', invalid.length ? 'Sin lectura · ' + invalid.join(', ') : ''].filter(Boolean).join(' · ') || 'Claves compatibles')}</small></div>`;
+			})
+			.join('');
+		const choices = [...new Set(d.all_interfaces.map((r) => r.name))].sort();
+		return `<div class="zfg-audit">
+		<section class="zfg-panel"><h3>Diagnóstico · ${e(h.name)}</h3>
+		${v._payload.update ? `<p>ZabbixFGT ${e(v._payload.update)} disponible. Actualice desde el servidor web.</p>` : ''}
+		<div class="zfg-toolbar"><button data-analysis="WAN">Histórico WAN</button><button data-analysis="SD-WAN">Rutas y sondas</button><button data-analysis="VPN">Histórico VPN</button></div>
+		${notes.map((t) => `<div class="zfg-finding">${e(t)}</div>`).join('') || '<p>Sin incidencias identificadas en las mediciones disponibles.</p>'}
+		</section>
+		<section class="zfg-panel"><h3>Compatibilidad por claves</h3><p>Comprueba los ítems visibles del equipo. HTTP y SNMP son alternativas. Los complementos son opcionales.</p>${checks}</section>
+		<section class="zfg-panel zfg-assist"><h3>Asistente de enlaces</h3>
+		<p>1. Seleccione un puerto descubierto. 2. Revise los datos. 3. Aplique la selección local o copie las macros de texto en el equipo.</p>
+		${
+			choices.length
+				? `<div class="zfg-fields">
+		<label>Interfaz<select data-port>${choices.map((x) => `<option value="${e(x)}">${e(x)}</option>`).join('')}</select></label>
+		<label>Proveedor<input data-isp maxlength="100"></label>
+		<label>Rol<select data-role><option value="">Sin definir</option><option>Principal</option><option>Respaldo</option></select></label>
+		<label>Descarga · Mbps<input type="number" min="0" step="any" data-download></label>
+		<label>Subida · Mbps<input type="number" min="0" step="any" data-upload></label></div>
+		<div class="zfg-toolbar"><button data-local>Agregar a mis WAN</button><span role="status"></span></div>
+		<textarea readonly aria-label="Macros de texto"></textarea>
+		<p>Agregar guarda el puerto en este navegador. Las macros se aplican en Recopilación de datos → Equipos → Macros. Conserve los nombres existentes en {$FGT.WAN}.</p>`
+				: '<p>Espere al descubrimiento antes de configurar enlaces.</p>'
+		}
+		</section></div>`;
+	}
+	static bind(v, container, d, h) {
+		container
+			.querySelectorAll('[data-analysis]')
+			.forEach((b) => (b.onclick = () => ZabbixFgtReports.open(v, [h], b.dataset.analysis)));
+		const form = container.querySelector('.zfg-assist');
+		if (!form?.querySelector('[data-port]')) return;
+		const field = (k) => form.querySelector(`[data-${k}]`),
+			port = field('port'),
+			out = form.querySelector('textarea');
+		const keys = ['isp', 'role', 'download', 'upload'];
+		const show = () => {
+			const name = port.value,
+				values = Object.fromEntries(keys.map((k) => [k, field(k).value.trim()]));
+			v._assistant = { hostid: h.hostid, name, values };
+			if (
+				/[",;{}\\\n]/.test(name) ||
+				['download', 'upload'].some((k) => values[k] && !(+values[k] > 0 && +values[k] <= 1e9))
+			) {
+				out.value = 'Revise el nombre del puerto y las capacidades positivas.';
+				return;
+			}
+			const names = v._nameSet(h.config?.wan);
+			names.add(name.toLowerCase());
+			out.value = [
+				'{$FGT.WAN} = ' + [...names].join(', '),
+				...keys
+					.filter((k) => values[k])
+					.map(
+						(k) =>
+							`{$FGT.WAN.${k.toUpperCase()}:"${name}"} = ${values[k]}${['download', 'upload'].includes(k) ? 'M' : ''}`
+					)
+			].join('\n');
+		};
+		const fill = () => {
+			const r = d.all_interfaces.find((x) => x.name === port.value);
+			const info = { ...this.metadata(r.alias), ...r.contract };
+			for (const k of keys)
+				field(k).value = ['download', 'upload'].includes(k)
+					? info[k]
+						? info[k] / 1e6
+						: ''
+					: info[k] || '';
+			show();
+		};
+		const prior = v._assistant;
+		if (prior?.hostid === h.hostid && d.all_interfaces.some((x) => x.name === prior.name)) {
+			port.value = prior.name;
+			for (const k of keys) field(k).value = prior.values[k];
+			show();
+		} else fill();
+		port.onchange = fill;
+		for (const k of keys) field(k).oninput = show;
+		field('local').onclick = () => {
+			if (out.value.startsWith('Revise')) return;
+			const names = v._hostWanSet(h.hostid);
+			names.add(port.value);
+			const success = v._saveHostWanSet(h.hostid, [...names].join(','));
+			form.querySelector('[role=status]').textContent = success
+				? 'Guardado en este navegador'
+				: 'No se pudo guardar';
+		};
+	}
+
+	static executive(v, hosts) {
+		let measured = 0,
+			renewKnown = 0,
+			withPing = 0;
+		let wan = 0,
+			up = 0,
+			over = 0,
+			phases = 0,
+			good = 0,
+			ike = 0,
+			ikeUp = 0,
+			fw = 0,
+			checked = 0,
+			renew = 0,
+			operating = 0,
+			unknown = 0;
+		for (const host of hosts) {
+			const d = v._prepare(host, true),
+				s = v._settings(host);
+			if (d.ping) withPing++;
+			if (d.licenses.some((l) => l.days !== null)) renewKnown++;
+			if (
+				host.enabled &&
+				(host.items || []).some((it) => ZabbixFgtMetrics.collectors.includes(it.key_) && v._num(it) === 1)
+			)
+				operating++;
+			for (const r of d.wan.filter((x) => !x.expected_down)) {
+				wan++;
+				const state = v._interfaceStatus(r.status, r).class;
+				if (state.startsWith('up')) up++;
+				if (state === 'unknown') unknown++;
+				const util = ZabbixFgtOps.capacity(v, r).util;
+				if (util !== null) measured++;
+				if (util !== null && util >= s.bandwidth_warn) over++;
+			}
+			for (const g of d.vpnGroups.filter((g) => g.phase)) {
+				if (g.rows.length) phases++;
+				if (g.state === 'up') good++;
+				if (g.ikeState !== 'unknown') {
+					ike++;
+					if (g.ikeState === 'up') ikeUp++;
+				}
+			}
+			if (d.firmwareUpdates !== null) {
+				checked++;
+				if (d.firmwareUpdates > 0) fw++;
+			}
+			renew += d.licenses.filter(
+				(l) => l.days !== null && l.days >= 0 && l.days <= (s.renew_days || 90)
+			).length;
+		}
+		const ratio = (a, b) => (b ? `${a}/${b}` : '—');
+		const cards = [
+			['Equipos con colector activo', ratio(operating, hosts.length)],
+			['WAN activas', ratio(up, wan) + (unknown ? ` · ${unknown} ?` : '')],
+			['WAN sobre umbral / medidas', ratio(over, measured)],
+			['VPN · todas las fases 2 UP', ratio(good, phases)],
+			['IKE · activas / medidas', ratio(ikeUp, ike)],
+			['FortiOS · con versiones / medidos', ratio(fw, checked)],
+			['Renovaciones próximas', renewKnown ? renew : '—']
+		];
+		return `<p>Lecturas actuales · ${hosts.length} equipos · ${withPing} con ítem ICMP · ${renewKnown} con fechas de renovación</p><div class="zfg-exec-grid">${cards.map(([name, n]) => `<div><small>${name}</small><strong>${n}</strong></div>`).join('')}</div>`;
+	}
+}

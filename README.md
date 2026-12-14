@@ -2,7 +2,9 @@
 
 Widget para **Zabbix 8.0** que reúne varios FortiGate en un dashboard. Usa las plantillas oficiales **FortiGate by HTTP** y **FortiGate by SNMP**. Lee los datos desde Zabbix con los permisos de la sesión del usuario.
 
-**[Descargar módulo 2.1.2](https://github.com/ysanchezf/ZabbixFGT/raw/refs/heads/main/dist/ZabbixFGT-2.1.2.zip)** · [SHA-256](dist/ZabbixFGT-2.1.2.zip.sha256) · [Cambios](CHANGELOG.md)
+**[Descargar módulo 2.2.0](https://github.com/ysanchezf/ZabbixFGT/raw/refs/heads/main/dist/ZabbixFGT-2.2.0.zip)** · [SHA-256](dist/ZabbixFGT-2.2.0.zip.sha256) · [Cambios](CHANGELOG.md)
+
+**Novedades de la versión 2.2** · [Panel ejecutivo y diagnóstico](#panel-ejecutivo-y-diagnóstico) · [Medición de IKE y rutas](#medición-de-ike-y-rutas) · [Avisos de actualización](#avisos-de-actualización)
 
 ![Vista de varias sedes con filtros, estado de enlaces y problemas](docs/fleet-2.1.png)
 
@@ -18,16 +20,16 @@ Para instalaciones existentes en `/usr/share/zabbix/ui/modules/`, `/usr/share/za
 
 ```bash
 cd "$(mktemp -d)" &&
-curl -fsSLO https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/repair-rocky-2.1.2.pyz &&
-echo 'adf17c1162b7296495898d51f6bc54837d46977c0a2ae7b81303b5ff5e615465  repair-rocky-2.1.2.pyz' | sha256sum -c - &&
-sudo python3 -I repair-rocky-2.1.2.pyz
+curl -fsSLO https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/repair-rocky-2.2.0.pyz &&
+echo 'b62fdbb5e080a342c85a344cd5a29134b26929b16c3315d6b07fd23b6c8ef7c7  repair-rocky-2.2.0.pyz' | sha256sum -c - &&
+sudo python3 -I repair-rocky-2.2.0.pyz
 ```
 
 Después, abre **Administración → General → Módulos**, pulsa **Escanear directorio**, comprueba que **ZabbixFGT · FortiGate Overview** esté activo y recarga el dashboard con **Ctrl + F5**. Si tu panel usa LAKA, añade ZabbixFGT como widget para ver las funciones nuevas. La corrección visual de LAKA mantiene ese widget independiente. El [instalador](scripts/repair.py) funciona sin conexión una vez descargado. Comprueba el ID y la versión de cada módulo y omite los que no están instalados.
 
 - Para **LAKA 2.0** (`FortiGateOverview`), añade un [bloque de estilos](scripts/laka-zabbix8.css) a `assets/css/widget.css` una sola vez. Solo afecta a su contenedor. Para limitar la reparación a este módulo, añade `--laka-only` al comando de Python. Una actualización del proveedor puede sustituir el CSS.
-- Para **ZabbixFGT 1.5.0, 1.5.1, 1.6.0, 2.1.0, 2.1.1 u Obsernia 1.4** (`obsernia_fortigate_overview`), actualiza los archivos del módulo a 2.1.2. Si personalizaste el código, revisa los cambios antes de instalar.
-- El instalador guarda los archivos afectados en `/var/backups/zabbixfgt/layout-…` y ejecuta `restorecon` cuando está disponible. No reinicia servicios ni edita la base de datos. Para deshacer la reparación, usa `sudo python3 -I repair-rocky-2.1.2.pyz --restore layout-XXXXXXXX` con el nombre exacto impreso al instalar. Si los archivos cambiaron después, se cancela la restauración para no sobrescribir esos cambios.
+- Para **ZabbixFGT 1.5.0, 1.5.1, 1.6.0, 2.1.0, 2.1.1, 2.1.2 u Obsernia 1.4** (`obsernia_fortigate_overview`), actualiza los archivos del módulo a 2.2.0. Si personalizaste el código, revisa los cambios antes de instalar.
+- El instalador guarda los archivos afectados en `/var/backups/zabbixfgt/layout-…` y ejecuta `restorecon` cuando está disponible. No reinicia servicios ni edita la base de datos. Para deshacer la reparación, usa `sudo python3 -I repair-rocky-2.2.0.pyz --restore layout-XXXXXXXX` con el nombre exacto impreso al instalar. Si los archivos cambiaron después, se cancela la restauración para no sobrescribir esos cambios.
 
 [Ver la prueba de LAKA 2.0 con el tema oscuro de Zabbix 8 y datos simulados](docs/laka-zabbix8.png). El widget [LAKA FortiGate Overview](https://github.com/lab24com/FortiGate-Overview) es de LAKA Soluciones Tecnológicas y se distribuye por separado. La corrección se limita a la presentación visual.
 
@@ -35,15 +37,15 @@ Si la detección encuentra varias instalaciones, especifica la ruta con `--modul
 
 ## Instalación nueva
 
-En Rocky Linux puedes usar la descarga verificada anterior con `sudo python3 -I repair-rocky-2.1.2.pyz install` para crear el módulo en una carpeta vacía. Para añadir la CLI ejecuta después el mismo archivo con `--install-cli`. También puedes instalar el ZIP.
+En Rocky Linux puedes usar la descarga verificada anterior con `sudo python3 -I repair-rocky-2.2.0.pyz install` para crear el módulo en una carpeta vacía. Para añadir la CLI ejecuta después el mismo archivo con `--install-cli`. También puedes instalar el ZIP.
 
 1. Comprueba que el frontend cumple los requisitos de Zabbix 8.0 y que los hosts ya reciben datos. El módulo no instala plantillas ni necesita credenciales de FortiGate.
 2. Descarga el ZIP y el archivo `.sha256` de `dist/`. El ZIP general que genera GitHub al pulsar **Code** contiene el repositorio entero y una carpeta con otro nombre.
 3. Desde el directorio de descarga, verifica el paquete y extráelo en el directorio de módulos del frontend con una cuenta que pueda escribir allí. Ajusta la ruta según tu instalación.
 
 ```bash
-sha256sum -c ZabbixFGT-2.1.2.zip.sha256
-unzip ZabbixFGT-2.1.2.zip -d /usr/share/zabbix/ui/modules/
+sha256sum -c ZabbixFGT-2.2.0.zip.sha256
+unzip ZabbixFGT-2.2.0.zip -d /usr/share/zabbix/ui/modules/
 ```
 
 4. Confirma que el servidor web puede leer `modules/obsernia_fortigate_overview/manifest.json`. En algunos paquetes, el directorio base es `/usr/share/zabbix/modules/`.
@@ -70,6 +72,17 @@ Se conservan el ID `obsernia_fortigate_overview`, el espacio de nombres y la cla
 
 El buscador filtra la lista de equipos y la tabla global. La rotación automática es opcional y se pausa en la vista conjunta, al buscar y al abrir una gráfica. Las preferencias manuales de WAN y los filtros de interfaces se guardan por widget, host y navegador mediante `localStorage`. Las expresiones WAN y de enlaces que pueden estar caídos se configuran en el widget.
 
+## Panel ejecutivo y diagnóstico
+
+En **Todos los firewalls → Ejecutivo**, los indicadores representan la selección actual. Incluyen equipos habilitados con colector disponible, WAN activas y sobre umbral, grupos IPsec con todas sus fases 2 operativas, sesiones IKE medidas, equipos con versiones de FortiOS disponibles y próximas renovaciones. La disponibilidad histórica solo se solicita al pulsar **Generar** y por defecto cubre el mes anterior. Comprueba la cobertura y el número de equipos con ICMP antes de interpretar el porcentaje. Los filtros del informe afectan a las series, mientras las tarjetas conservan la selección inicial.
+
+![Ejecutivo con datos simulados y mes anterior](docs/ejecutivo-2.2.png)
+
+- **Vista** permite ajustar el ancho de las tarjetas globales, color, indicadores y columnas. El modo **NOC** utiliza pantalla completa cuando el navegador lo permite, oculta controles secundarios y rota la tabla. Configura la marca, el color y la ruta local del logotipo en el formulario del widget.
+- **Diagnóstico** analiza las claves visibles de las plantillas, las lecturas de interfaces, las sondas comparables y las VPN. Las causas sugeridas son hipótesis para investigar. Una clave ausente puede deberse a los permisos o a un filtro de descubrimiento. Los equipos con la plantilla HTTP muestran el contador de versiones disponibles de `fgate.device.firmwares_avail` si tiene hasta 13 horas. Ese contador no determina si una versión concreta es obligatoria.
+- **Asistente de enlaces** permite añadir localmente una WAN y preparar macros de texto para compartir proveedor, rol y capacidades. Revisa las macros existentes antes de aplicar los cambios en el host. El widget mantiene los permisos de lectura de la sesión.
+- **Identificación del proveedor** reconoce etiquetas explícitas en el alias, por ejemplo `ISP: Fibra Norte | Principal` o `Carrier=Metro Sur | Backup`. Las macros de Zabbix tienen prioridad. El tráfico reciente, la ruta seleccionada y el rol previsto se muestran por separado.
+
 ## Panel y sedes
 
 Abre **Todos los firewalls → Vista** para elegir tarjetas, columnas y color. Arrastra el separador de una cabecera o usa las flechas izquierda y derecha encima del separador para ajustar su ancho mínimo. El botón **⋯** abre el detalle lateral. La gráfica pequeña de CPU aparece a partir de dos lecturas distintas y conserva las últimas veinte muestras de la sesión. La flecha compara la última con la primera.
@@ -95,11 +108,11 @@ En **VPN**, cada fase 1 aparece cerrada. Pulsa su nombre para consultar las fase
 
 ![Ejemplo simulado de cuatro fases 1 y catorce fases 2](docs/vpn-2.1.1.png)
 
-1. Conserva **FortiGate by SNMP** y vincula [ZabbixFGT Advanced](#plantilla-complementaria-opcional) al mismo equipo. Si ya usas la plantilla de 2.1.0, no necesitas importarla de nuevo.
+1. Conserva **FortiGate by SNMP** y vincula [ZabbixFGT Advanced](#plantilla-complementaria-opcional) al mismo equipo. La plantilla 2.1 sigue permitiendo agrupar. Para descubrir las nuevas lecturas IKE, actualiza la plantilla Advanced a 2.2.
 2. En **Monitorización → Últimos datos**, filtra por el equipo y busca «Fase 1». El widget relaciona `zfg.vpn.phase[índice]` con `vpn.tunnel.status[fgVpnTunEntStatus.índice]` y agrupa los nombres exactos por equipo. Si hay varios VDOM con nombres de fase 1 idénticos en un mismo host, aparecerán juntos. Las sesiones con varios extremos bajo el mismo nombre comparten grupo.
 3. Si falta el nombre, la lectura no es válida o ha caducado, puedes usar la macro de texto de la tabla siguiente. Sin esa información, la fila queda en **Sin fase 1**. No se deducen relaciones a partir de IP o prefijos similares.
 
-El estado resume las fases 2 descubiertas. **UP** indica que todas están activas y **DOWN** que todas están caídas. **Parcial** indica que hay alguna caída junto a estados activos o desconocidos. **Sin datos** indica que falta alguna lectura y no hay caídas confirmadas. Para confirmar el estado IKE de la fase 1, consulta el FortiGate. Cada sentido del tráfico se suma solo si hay lecturas válidas para todo el grupo.
+El estado resume las fases 2 descubiertas. **UP** indica que todas están activas y **DOWN** que todas están caídas. **Parcial** indica que hay alguna caída junto a estados activos o desconocidos. **Sin datos** indica que falta alguna lectura y no hay caídas confirmadas. El indicador IKE muestra exclusivamente mediciones directas. Una IP remota con una sola coincidencia entre las interfaces IP de los equipos visibles permite identificar la sede y dibujar el enlace en el mapa. La macro de sede tiene prioridad. Cada sentido del tráfico se suma solo si hay lecturas válidas para todo el grupo.
 
 La pestaña cuenta una entrada por grupo y una por cada fase 2 sin agrupar. La tabla global usa ese mismo criterio para la proporción de entradas completamente activas. La tarjeta **IPsec activos** conserva el contador nativo del FortiGate, que puede diferir. Los informes mantienen las series individuales de fase 2, identificadas por fase 1 cuando se conoce e índice SNMP.
 
@@ -139,18 +152,49 @@ Descarga [ZabbixFGT Advanced para Zabbix 8.0](templates/ZabbixFGT-Advanced.json)
 
 - Los recorridos SNMP de solo lectura reúnen contadores IPsec por túnel, nombre de fase 1, extremo remoto y fecha de última sincronización HA correcta. La plantilla convierte los contadores en bps. Espera al descubrimiento y al menos dos lecturas. Comprueba **Últimos datos** y los ítems no soportados. Depende de la MIB y de los permisos de lectura del equipo.
 - El campo DateAndTime de HA debe llegar como octetos hexadecimales. Si el agente omite la zona horaria, configura `{$ZFG.UTC.MINUTES}` con el desplazamiento local en minutos. Por ejemplo, `-240` para UTC−4. Si no hay una fecha válida el panel muestra «Sin datos».
-- Dos entradas de tipo trapper están desactivadas y restringidas a localhost de forma predeterminada. Solo habilítalas si dispones de un recolector autorizado. `zfg.sdwan.active` acepta el nombre de la interfaz elegida por la política observada. Envía su valor periódicamente, incluso si no cambia. `ha.firmware[fgHaStatsFirmware.1]` acepta la versión del miembro de índice 1. Adapta el índice a cada miembro. El tiempo activo individual admite el ítem opcional `ha.uptime[fgHaStatsUptime.1]` en segundos.
+- Tres entradas de tipo trapper están desactivadas y restringidas a localhost de forma predeterminada. Solo habilítalas si dispones de un recolector autorizado. `zfg.sdwan.active` acepta el nombre de la interfaz elegida por la política observada. Envía su valor periódicamente, incluso si no cambia. `ha.firmware[fgHaStatsFirmware.1]` acepta la versión del miembro de índice 1. Adapta el índice a cada miembro. El tiempo activo individual admite el ítem opcional `ha.uptime[fgHaStatsUptime.1]` en segundos.
 - El campo «Rol» refleja el diseño configurado. Los cambios de ruta proceden exclusivamente del ítem de ruta activa. La prueba de salud de un enlace por sí sola no confirma una conmutación. El primario HA es el indicado en la última sincronización informada.
 - La puntuación SD-WAN parte de 100 y descuenta 25 multiplicado por la suma de las razones de latencia, jitter y pérdida respecto a sus límites, con pesos de 30 %, 20 % y 50 %. El mínimo es cero. Una sonda caída recibe cero. Las mediciones incompletas quedan sin calificar. Los botones de comparación muestran hasta doce series por gráfica.
 
+## Medición de IKE y rutas
+
+Estas entradas son opcionales. El instalador de Rocky no cambia los equipos de Zabbix. Para usarlas en Zabbix 8.0, importa [ZabbixFGT Advanced](templates/ZabbixFGT-Advanced.json) con creación de objetos nuevos y actualización de los existentes. Revisa el resumen, conserva las personalizaciones y vincula la plantilla al equipo. Habilita solo los ítems con fuente disponible.
+
+| Ítem | Fuente y significado |
+|---|---|
+| `zfg.ike.raw` | Lista JSON de fases observadas. Cada elemento contiene `phase` con el nombre exacto y `up` con 1 si existe una sesión IKE establecida o 0 si se confirmó su ausencia. El descubrimiento crea `zfg.ike.status["Central"]` y equivalentes. |
+| `zfg.sdwan.active` | Nombre del enlace que la política monitorizada seleccionó. Informa cambios entre lecturas continuas. Los roles Principal y Respaldo permiten distinguir una conmutación de un retorno. Para políticas con balanceo simultáneo evita elegir una sola ruta arbitrariamente. |
+
+El [adaptador](scripts/observations.py) acepta lecturas locales de un recolector existente. Ejemplo de validación con datos ficticios, sin enviarlos a Zabbix.
+
+```bash
+printf '%s\n' '{"ike":{"Central":1,"Sucursal":0},"active":"port7"}' | python3 scripts/observations.py
+```
+
+En el servidor o proxy que recibe los datos por localhost, instala `zabbix_sender` y ejecuta desde el repositorio con una fuente real. Usa el nombre técnico del host. El siguiente ejemplo presupone un archivo actualizado por tu recolector.
+
+```bash
+python3 scripts/observations.py --send-local 'FG-Madrid' < /ruta/a/observaciones-actuales.json
+```
+
+También se admite `--ike-counts` para líneas ya filtradas de resumen de FortiOS. Prueba el formato local sin envío.
+
+```bash
+printf '%s\n' 'name: Central' 'IKE SA: created 1/1 established 1/1' | python3 scripts/observations.py --ike-counts
+```
+
+Envía observaciones nuevas, por ejemplo cada minuto, incluso si no cambia el estado. Espera al descubrimiento y envía otra lectura. Nunca reenvíes un archivo obsoleto como si fuera actual. Limita los nombres del adaptador a 80 caracteres ASCII entre letras, números, espacios y `_ . : / @ + -`. Envía únicamente los campos indicados, nunca credenciales ni volcados completos. Una fase omitida deja de actualizarse y acabará sin datos. Verifica el resultado en **Últimos datos**. El adaptador no se conecta al FortiGate y no presupone un formato universal para todas las versiones de FortiOS.
+
 ## Informes e interpretación
 
-Abre **Informes** desde un equipo o desde la lista filtrada. Elige 24 horas, 7 días, 30 días, el mes anterior o 365 días. Para comparar los dos últimos meses naturales completos marca la casilla de comparación. Se usa la zona horaria del navegador que genera el informe. Filtra por sede o ISP y descarga CSV, Excel con filtros y encabezados inmovilizados, o imprime para guardar como PDF.
+Abre **Informes** desde un equipo o desde la lista filtrada. Elige última hora, hoy, 24 horas, 7 días, 30 días, mes en curso, mes anterior o 365 días. Para comparar los dos últimos meses naturales completos marca la casilla de comparación. Se usa la zona horaria del navegador que genera el informe. Filtra por sede o ISP y descarga CSV, Excel con filtros y encabezados inmovilizados, o imprime para guardar como PDF.
 
 - El cliente agrupa hasta doce series por host, con hasta dos lotes concurrentes. Cada petición usa ventanas de hasta 32 días, páginas de hasta 24.000 filas entre tipos y resolución de un segundo. Continúa desde el límite de la página anterior. Un año puede requerir muchas solicitudes. La retención real de históricos determina los datos disponibles. Acota las sedes y métricas en flotas grandes.
 - Cada muestra se mantiene como máximo hasta la siguiente o hasta el límite de antigüedad. No se contabilizan los huecos como tiempo correcto. Para la serie de primario HA se toleran seis horas y cinco minutos por el intervalo de la plantilla. Con menos cobertura que el mínimo del widget (95 % inicial), se oculta el porcentaje de disponibilidad y se excluye la serie del ranking y el SLA. Una cobertura suficiente no garantiza que los intervalos sin muestras hayan estado disponibles.
 - La disponibilidad por sede se pondera por segundos observados de ICMP y la del proveedor por segundos de estado WAN. El informe señala las series sin evaluar. La diferencia entre periodos se expresa en puntos porcentuales. Los umbrales actuales se aplican a todo el periodo.
 - Una caída requiere transición observada. MTTR promedia la duración de los cortes observados desde su inicio hasta su recuperación, sin huecos intermedios. MTBF estima el tiempo operativo observado dividido por las caídas. Tres o más caídas en la ventana marcan inestabilidad. La tabla conserva los 100 últimos cambios de cada serie y cuenta el total.
+- **VPN** calcula la disponibilidad por fase 1 a partir de la serie IKE si existe. Cuando no existe, muestra la disponibilidad conjunta de los selectores actuales, contando solo los segundos con observaciones de todos ellos. No se computan reconexiones a través de huecos. Los volúmenes por dirección requieren series suficientes para cada selector. Los cambios previos de topología o de índices pueden afectar a las estimaciones. Usa **Hoy** o **Mes en curso** para los acumulados.
+- **WAN** y **SD-WAN** identifican periodos continuos de saturación o degradación de al menos 15 minutos con intervalos entre muestras de hasta tres minutos o el límite de antigüedad si es inferior. El umbral de saturación se aplica a la capacidad contratada por dirección o, en su defecto, a la velocidad del puerto. Las barras y flechas comparan disponibilidad, no velocidad garantizada por el ISP.
 - La saturación mide segundos por encima o al nivel del umbral de uso por dirección. GB y TB son integrales estimadas de bps. P95 usa rango más próximo hasta 100.000 muestras por serie. Por encima de ese tamaño se identifica la estimación mediante intervalos logarítmicos de factor 1,005.
 - Con cobertura suficiente y al menos siete días con datos, la tendencia se calcula mediante regresión lineal de medias diarias. La proyección indica días hasta alcanzar la capacidad media por dirección, si la pendiente es positiva y el horizonte no supera 365 días. Es una estimación sin ajuste por estacionalidad. Los cambios de contrato requieren revisar el resultado.
 
@@ -163,7 +207,7 @@ Abre **Informes** desde un equipo o desde la lista filtrada. Elige 24 horas, 7 d
 
 ## Gestión en Rocky Linux
 
-Para instalar también el comando `/usr/local/sbin/zabbixfgt`, añade `--install-cli` a la última línea del bloque de reparación. Puedes usar los mismos subcomandos con `sudo python3 -I repair-rocky-2.1.2.pyz` sin instalar el comando.
+Para instalar también el comando `/usr/local/sbin/zabbixfgt`, añade `--install-cli` a la última línea del bloque de reparación. Puedes usar los mismos subcomandos con `sudo python3 -I repair-rocky-2.2.0.pyz` sin instalar el comando.
 
 | Comando | Operación |
 |---|---|
@@ -185,6 +229,18 @@ Para instalar también el comando `/usr/local/sbin/zabbixfgt`, añade `--install
 Para volver a una copia manual pasa su identificador `snapshot-…` a `rollback`. Sobrescribe los archivos incluidos con sus versiones guardadas y conserva los añadidos después. Para deshacer una actualización concreta usa su copia `layout-…`. Los comandos de actualización requieren HTTPS a GitHub. Comprueba el hash de la versión por un canal de confianza. La actualización del ZIP conserva la herramienta local y el CSS de LAKA.
 
 El modo `--auto` confía en el repositorio y en GitHub Actions. No sustituye la verificación independiente del hash. No instala tareas periódicas. Tras cambiar de versión actualiza también la CLI con el nuevo instalador verificado. Las actualizaciones descargadas por la CLI se guardan en el directorio de respaldos para permitir la validación y reparación posteriores. Las comprobaciones locales no garantizan que los permisos de PHP-FPM, SELinux o la sesión web admitan todas las operaciones.
+
+### Avisos de actualización
+
+Actualiza también la herramienta local con `--install-cli`. Para comprobar una versión validada desde el servidor web, ejecuta `sudo /usr/local/sbin/zabbixfgt notify`. El aviso se guarda en `/var/lib/zabbixfgt/available`. Si PHP puede leerlo, muestra la versión posterior en la barra lateral y en Diagnóstico. El frontend no realiza peticiones a GitHub. Para recibir avisos diarios, instala las dos unidades opcionales desde la raíz del repositorio.
+
+```bash
+sudo install -m 0644 scripts/zabbixfgt-notify.service scripts/zabbixfgt-notify.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now zabbixfgt-notify.timer
+```
+
+Este temporizador solo consulta versiones. Para desactivarlo, ejecuta `sudo systemctl disable --now zabbixfgt-notify.timer`. La CLI 2.2 valida la integridad y los permisos tras instalar, actualizar o reparar. Comprueba sintaxis PHP y JavaScript si los respectivos intérpretes están disponibles. Si falla una comprobación durante la operación, restaura los archivos afectados. La validación no cubre problemas posteriores de la sesión web.
 
 ## Interpretación y límites
 

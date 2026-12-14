@@ -224,10 +224,10 @@ test('fleet ordering and NOC priority across 10, 50 and 100 simulated hosts', ()
 	}
 });
 
-const { Series, Analytics, Enterprise } = new Function(
+const { Series, Analytics, Enterprise, Insights, Monitor } = new Function(
 	'CWidget',
 	scripts.join('\n') +
-		'\nreturn {Series:ZabbixFgtSeries,Analytics:ZabbixFgtAnalytics,Enterprise:ZabbixFgtEnterprise}'
+		'\nreturn {Series:ZabbixFgtSeries,Analytics:ZabbixFgtAnalytics,Enterprise:ZabbixFgtEnterprise,Insights:ZabbixFgtInsights,Monitor:ZabbixFgtMonitor}'
 )(class {});
 test('operational impact even without open trigger events, session-independent scope', () => {
 	const v = widget(),
@@ -473,4 +473,138 @@ test('only unique aliases resolve SD-WAN names, exact port names always win', ()
 		['Carrier']
 	);
 	assert.equal(v._prepare(h).wan[0].is_sdwan, true);
+});
+
+test('IKE evidence is independent of selectors, stale readings, ambiguous peers and raw dumps', () => {
+	const v = widget();
+	const h = {
+		...host,
+		items: [
+			item(api),
+			item('zfg.ike.status["Office"]', 0),
+			item('zfg.vpn.phase[1]', 'Office'),
+			item('zfg.vpn.peer[1]', '192.0.2.1'),
+			item('vpn.tunnel.status[fgVpnTunEntStatus.1]', 2, 'VPN LAN: Status')
+		]
+	};
+	v._payload.hosts = [h, { hostid: '2', name: 'Remote', interfaces_meta: [{ ip: '192.0.2.1' }] }];
+	const g = v._prepare(h).vpnGroups[0];
+	assert.equal(g.ikeState, 'down');
+	assert.equal(g.state, 'up');
+	assert.equal(Fleet.row(v, h).health.label, 'IKE caído');
+	assert.deepEqual(g.sites, ['Remote']);
+	assert.equal(Reports.jobs(v, [h], 'VPN').length, 2);
+	v._payload.hosts.push({ name: 'Other', interfaces_meta: [{ ip: '192.0.2.1' }] });
+	h.items[1].lastclock = now - 901;
+	assert.equal(v._prepare(h).vpnGroups[0].ikeState, 'unknown');
+	assert.deepEqual(v._prepare(h).vpnGroups[0].sites, []);
+	const only = v._prepare({ ...host, items: [item('zfg.ike.status["Branch"]', 1)] });
+	assert.equal(only.vpnGroups[0].ikeState, 'up');
+	assert.equal(only.vpnGroups[0].state, 'unknown');
+});
+test('phase availability is the intersection of observed periods without reconnecting across gaps', () => {
+	const rows = [
+		{
+			spans: [
+				[0, 20, true],
+				[20, 40, false],
+				[40, 90, true]
+			]
+		},
+		{
+			spans: [
+				[0, 30, true],
+				[30, 45, false],
+				[45, 80, true],
+				[85, 100, false]
+			]
+		}
+	];
+	const status = Insights.grouped(rows, 0, 100, 95);
+	assert.equal(status.coverage, 85);
+	assert.equal(status.sufficient, false);
+	assert.equal(status.connections, 1);
+	assert.equal(status.outages, 1);
+	assert.equal(status.last_down, 20);
+	assert.ok(Math.abs(status.percent - (100 * 55) / 85) < 0.001);
+	assert.equal(Insights.grouped([...rows, { error: true }], 0, 100, 90), null);
+	const series = new Series({ phase: 'A', item: item('vpn.tunnel.status[1]') }, settings, 0, 100);
+	[0, 10, 40].forEach((t) => series.record(t, 2));
+	series.record(60, 1);
+	assert.deepEqual(series.finish().spans, [
+		[0, 60, true],
+		[60, 100, false]
+	]);
+	const phases = Insights.phases(
+		widget(),
+		[
+			{ host, phase: 'A', metric: 'IKE', percent: 75, sufficient: true },
+			{ host, phase: 'A', metric: 'Estado', spans: [[0, 100, true]] },
+			{ host, phase: 'A', metric: '↓ bps', sufficient: true, bytes: 1250 }
+		],
+		0,
+		100
+	);
+	assert.equal(phases[0].status.percent, 75);
+	assert.equal(phases[0].rx, 1250);
+	assert.equal(phases[0].tx, null);
+});
+test('sustained saturation requires contiguous readings and explicit route transitions use known roles', () => {
+	const series = new Series({ item: item('net.if.in[1]'), capacity: 100, warn: 80 }, settings, 0, 2000);
+	for (let t = 0; t <= 900; t += 60) series.record(t, 85);
+	series.record(1400, 85);
+	series.record(1460, 85);
+	assert.equal(series.finish().longest, 900);
+	const route = new Series(
+		{
+			item: item('zfg.sdwan.active'),
+			roles: [
+				['a', 'Principal'],
+				['b', 'Respaldo']
+			]
+		},
+		{ stale_minutes: 1 },
+		0,
+		500
+	);
+	route.record(0, 'a');
+	route.record(30, 'b');
+	route.record(60, 'a');
+	route.record(300, 'b');
+	assert.deepEqual(
+		Insights.route(route.finish()).map((x) => x.label),
+		['Conmutación a respaldo', 'Retorno al principal']
+	);
+});
+test('provider metadata uses labelled aliases, macros take precedence and firmware expires', () => {
+	const v = widget(),
+		h = {
+			...host,
+			items: [
+				item('net.if.in[ifHCInOctets.7]', 88, 'Interface wan1(ISP: Fiber | backup): In'),
+				item('zfg.sdwan.active', 'wan1'),
+				item('fgate.device.firmwares_avail', 2)
+			]
+		};
+	const d = v._prepare(h);
+	assert.equal(d.wan[0].contract.isp, 'Fiber');
+	assert.equal(d.wan[0].contract.role, 'Respaldo');
+	assert.equal(d.wan[0].flow, 'Con tráfico');
+	assert.equal(d.wan[0].active, true);
+	assert.equal(d.firmwareUpdates, 2);
+	h.config = { links: { wan1: { isp: 'Explicit' } } };
+	h.items[2].lastclock = now - 86400;
+	assert.equal(v._prepare(h).firmwareUpdates, null);
+	assert.equal(Reports.jobs(v, [h], 'WAN')[0].provider, 'Explicit');
+	assert.equal(Monitor.metadata('LAN A').isp, undefined);
+});
+
+test('sustained probe degradation, real time windows and no inference on missing metadata', () => {
+	const series = new Series({ item: item('sdwan_health.loss[1]'), limit: 5 }, settings, 0, 1200);
+	for (let t = 0; t <= 900; t += 60) series.record(t, 12);
+	series.record(960, 0);
+	assert.equal(series.finish().longest, 900);
+	assert.deepEqual(Reports.range(now, -3), [now - 3600, now]);
+	assert.equal(new Date(Reports.range(now, -2)[0] * 1000).getDate(), 1);
+	assert.equal(new Date(Reports.range(now, -1)[0] * 1000).getHours(), 0);
 });

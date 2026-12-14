@@ -66,7 +66,7 @@ final class ReportService {
 		return match (true) {
 			$key === 'icmpping' => 'ping',
 			str_starts_with($key, 'net.if.status[') => 'snmp',
-			str_starts_with($key, 'fgate.netif.status[') => 'link',
+			str_starts_with($key, 'fgate.netif.status[') || str_starts_with($key, 'zfg.ike.status[') => 'link',
 			str_starts_with($key, 'vpn.tunnel.status[') => 'vpn',
 			str_starts_with($key, 'ha.primary.serialnumber[') || $key === 'zfg.sdwan.active' => 'primary',
 			str_starts_with($key, 'ha.sync.status[') => 'sync',

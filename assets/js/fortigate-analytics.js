@@ -24,6 +24,8 @@ class ZabbixFgtSeries {
 				0;
 		this.last = this.state = this.begin = this.up = this.down = null;
 		this.events = [];
+		this.spans = job.phase && this.key.startsWith('vpn.tunnel.status[') ? [] : null;
+		this.streak = this.longest = 0;
 		this.values = [];
 		this.histogram = null;
 		this.days = new Map();
@@ -42,6 +44,11 @@ class ZabbixFgtSeries {
 		if (this.state === null) return;
 		const dt = Math.min(this.gap, end - this.last);
 		this.seen += dt;
+		if (this.spans && dt > 0) {
+			const last = this.spans.at(-1);
+			if (last && last[1] === this.last && last[2] === this.state) last[1] += dt;
+			else this.spans.push([this.last, this.last + dt, this.state]);
+		}
 		if (this.state === false) this.bad += dt;
 		if (this.traffic) {
 			this.bytes += (this.state * dt) / 8;
@@ -57,6 +64,12 @@ class ZabbixFgtSeries {
 		if (this.last !== null && t <= this.last) return;
 		const state = this.decode(x);
 		this.hold(t);
+		if (this.saturation !== null || this.job.limit != null) {
+			const high = (x) => (this.job.limit != null ? x === false : x !== null && x >= this.saturation);
+			const dt = t - this.last;
+			this.streak = high(state) && high(this.state) && dt <= Math.min(180, this.gap) ? this.streak + dt : 0;
+			this.longest = Math.max(this.longest, this.streak);
+		}
 		if (this.last === null || t - this.last > this.gap || state === null || this.state === null)
 			this.begin = null;
 		else if (!this.traffic && state !== this.state) {
@@ -76,7 +89,7 @@ class ZabbixFgtSeries {
 				}
 				this.begin = null;
 			}
-			this.events.push([t, state, length]);
+			this.events.push([t, state, length, this.state]);
 			if (this.events.length > 100) this.events.shift();
 		}
 		if (state !== null && (this.traffic || this.job.limit != null)) {
@@ -124,6 +137,8 @@ class ZabbixFgtSeries {
 			last_up: this.up,
 			last_down: this.down,
 			events: this.events,
+			spans: this.spans,
+			longest: (this.saturation === null && this.job.limit == null) || !this.seen ? null : this.longest,
 			bytes: this.traffic && this.seen ? this.bytes : null,
 			p95: this.p95(),
 			estimated: !!this.histogram,

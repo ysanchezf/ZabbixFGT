@@ -13,7 +13,23 @@ from zipfile import ZipFile
 REPO = "ysanchezf/ZabbixFGT"
 COMMAND = Path("/usr/local/sbin/zabbixfgt")
 HEADER = b"#!/usr/bin/python3 -I\n"
-COMMANDS = ["install", "uninstall", "repair", "validate", "logs", "config", "health", "status", "diagnose", "backup", "rollback", "check-update", "update"]
+COMMANDS = ["install", "uninstall", "repair", "validate", "logs", "config", "health", "status", "diagnose", "backup", "rollback", "check-update", "update", "notify"]
+
+
+def notify(version, folder=Path("/var/lib/zabbixfgt")):
+    """Publish only a validated version string to the frontend, never a URL or command."""
+    number(version)
+    folder.mkdir(mode=0o755, exist_ok=True)
+    if folder.is_symlink() or folder.stat().st_uid != os.geteuid() or folder.stat().st_mode & 0o022:
+        raise ValueError("Directorio de avisos no seguro")
+    fd, tmp = tempfile.mkstemp(dir=folder)
+    try:
+        with os.fdopen(fd, "w") as out:
+            out.write(version + "\n")
+            os.fchmod(out.fileno(), 0o644)
+        os.replace(tmp, folder / "available")
+    finally:
+        Path(tmp).unlink(missing_ok=True)
 
 
 def install(script, replace):
@@ -154,6 +170,12 @@ def run(args, root, backups, module, laka, css, marker, installed, checked, dige
     if cmd == "backup":
         return snapshot(root, backups, module, css, checked, digest)
     version, url, checksum = latest(module)
+    if cmd == "notify":
+        if not auto_allowed(url, checksum):
+            raise SystemExit("La revisión aún no tiene una validación correcta.")
+        notify(version)
+        print("Actualización disponible." if local and number(version) > number(local) else "Sin versión posterior.")
+        return
     if not local or number(version) <= number(local):
         print("Sin actualización aplicable.")
         return
@@ -172,7 +194,10 @@ def run(args, root, backups, module, laka, css, marker, installed, checked, dige
     cache = backups / f"module-{version}.zip"
     cache.write_bytes(data)
     cache.with_suffix(".sha256").write_text(checksum)
-    return apply(root, backups, updates)
+    with ZipFile(io.BytesIO(data)) as archive:
+        source = embedded(archive, module)
+    return apply(root, backups, updates, validate=lambda: verify(root, module, source, checked))
+
 
 def auto_allowed(url, checksum):
     """Auto mode trusts the project's main branch only after CI succeeds for the pinned revision."""
@@ -207,6 +232,9 @@ def verify(root, module, source, checked, lint=True):
             continue
         if not path.stat().st_mode & 0o004 or path.stat().st_mode & 0o002:
             problems.append(f"Revisar permisos de lectura o escritura: {name}")
+        if lint and name.endswith(".js") and shutil.which("node"):
+            if subprocess.run(["node", "--check", str(path)], capture_output=True).returncode:
+                problems.append(f"JavaScript no válido: {name}")
         if lint and name.endswith(".php") and shutil.which("php"):
             if subprocess.run(["php", "-n", "-l", str(path)], capture_output=True).returncode:
                 problems.append(f"PHP no válido: {name}")
@@ -254,7 +282,7 @@ def local_action(args, root, backups, package, module, installed, checked, apply
         path = checked(root, module)
         if path.exists() and any(p.is_file() or p.is_symlink() for p in path.rglob("*")):
             raise SystemExit("La carpeta de destino no está vacía.")
-        return apply(root, backups, source)
+        return apply(root, backups, source, validate=lambda: verify(root, module, source, checked))
     if current != version:
         if not current and cmd == "repair" and args.yes:
             if not any(checked(root, n).is_file() and checked(root, n).read_bytes() == b
@@ -274,7 +302,7 @@ def local_action(args, root, backups, package, module, installed, checked, apply
             path = checked(root, name)
             if not path.is_file() or path.read_bytes() != data:
                 changes[name] = data
-        return apply(root, backups, changes)
+        return apply(root, backups, changes, validate=lambda: verify(root, module, source, checked))
     if cmd == "uninstall":
         if not args.yes:
             raise SystemExit("Desactive el widget y confirme con uninstall --yes. Se guardará un respaldo.")
