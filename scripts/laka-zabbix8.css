@@ -1,0 +1,60 @@
+/* ZabbixFGT: LAKA 2.0 / Zabbix 8 layout fix v1 */
+.dashboard-widget-laka_fortigate_overview .laka-fortigate-root {
+	min-width: 0;
+	height: 100%;
+	container-type: inline-size;
+	container-name: fgroot;
+}
+.laka-fortigate-root .fg-shell {
+	grid-template-rows: minmax(0, 1fr);
+	min-width: 0;
+}
+.laka-fortigate-root .fg-shell > aside.fg-sidebar {
+	grid-area: auto;
+}
+.laka-fortigate-root .fg-shell > main.fg-main {
+	grid-area: auto;
+	grid-template-columns: minmax(0, 1fr);
+	min-inline-size: 0;
+	padding: 0;
+}
+.laka-fortigate-root .fg-main > header.fg-header {
+	grid-area: auto;
+	position: static;
+	z-index: auto;
+	height: auto;
+	box-shadow: none;
+}
+.laka-fortigate-root .fg-main > footer.fg-footer {
+	min-inline-size: 0;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+.laka-fortigate-root .fg-main > section.fg-content {
+	min-width: 0;
+	border: 0;
+	background: transparent;
+}
+.laka-fortigate-root .fg-tabs button,
+.laka-fortigate-root .fg-kpi,
+.laka-fortigate-root .fg-chips button {
+	height: auto;
+	line-height: 1.35;
+}
+.laka-fortigate-root .fg-kpis-fleet {
+	grid-template-columns: repeat(auto-fit, minmax(min(118px, 100%), 1fr));
+}
+.laka-fortigate-root .fg-main .fg-panel-title { flex-wrap: wrap; }
+@container fgroot (max-width: 760px) {
+	.laka-fortigate-root .fg-shell,
+	.laka-fortigate-root .fg-shell.is-sidebar-collapsed {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: auto minmax(0, 1fr);
+	}
+	.laka-fortigate-root .fg-host-list { min-width: 0; }
+	.laka-fortigate-root .fg-header-actions { flex-shrink: 1; }
+	.laka-fortigate-root .fg-kpis:not(.fg-kpis-fleet),
+	.laka-fortigate-root .fg-two-columns,
+	.laka-fortigate-root .fg-sdwan-grid,
+	.laka-fortigate-root .fg-ha-grid { grid-template-columns: minmax(0, 1fr); }
+}

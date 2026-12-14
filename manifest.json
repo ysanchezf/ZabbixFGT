@@ -4,7 +4,7 @@
   "type": "widget",
   "name": "ZabbixFGT · FortiGate Overview",
   "namespace": "ObserniaFortiGateOverview",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "author": "Pablo Lisaso (Obsernia) · ZabbixFGT",
   "url": "https://github.com/ysanchezf/ZabbixFGT",
   "copyright": "© 2026 Pablo Lisaso — Obsernia",

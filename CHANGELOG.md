@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.5.1
+
+- Evita que las reglas de página de Zabbix 8 desplacen el menú, el contenido y el pie del widget.
+- Aísla los estilos y variables de ZabbixFGT con el prefijo `zfg-`.
+- Adapta las columnas al espacio de cada celda y redibuja las gráficas cuando cambia su ancho.
+- Incluye una herramienta opcional para Rocky Linux con respaldo y restauración. Corrige también la presentación de LAKA 2.0 cuando está instalado.
+- Añade pruebas de distribución, cambio de tamaño y recuperación ante errores de instalación.
+
 ## 1.5.0
 
 - Añade una vista de todos los firewalls con búsqueda y orden de prioridad.

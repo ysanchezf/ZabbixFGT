@@ -35,5 +35,6 @@ jobs:
           name: ZabbixFGT
           path: |
             dist/*.zip
+            dist/*.pyz
             dist/*.sha256
           if-no-files-found: error

@@ -79,6 +79,54 @@ def respond(route):
     route.fulfill(json={"fortigate": result})
 
 
+def check_layout(page):
+    page.add_style_tag(path="scripts/laka-zabbix8.css")
+    page.evaluate("""() => {
+        const other = document.createElement('div');
+        other.className = 'dashboard-widget-laka_fortigate_overview';
+        other.style.cssText = 'height:460px;position:fixed;top:0;left:0';
+        other.innerHTML = '<div class="laka-fortigate-root"><div class="fg-shell">' +
+            '<aside class="fg-sidebar">LAKA</aside><main class="fg-main is-fleet">' +
+            '<header class="fg-header">Lista</header><section class="fg-content">Datos</section>' +
+            '<footer class="fg-footer">Pie</footer></main></div></div>';
+        document.body.appendChild(other);
+    }""")
+    for width in (1800, 810, 460, 320, 1280):
+        page.evaluate("""width => {
+            document.documentElement.setAttribute('theme', width === 1280 ? 'blue-theme' : 'dark-theme');
+            document.querySelectorAll('[class^="dashboard-widget-"]').forEach(el => {
+                el.style.width = width + 'px';
+            });
+        }""", width)
+        # Allow the sidebar transition and ResizeObserver to finish without a window resize.
+        page.wait_for_function("""() => {
+            const canvas = document.querySelector('.zfg-chart');
+            return canvas.width === Math.floor(canvas.getBoundingClientRect().width * devicePixelRatio)
+                && !document.querySelector('.zfg-shell').getAnimations().length;
+        }""")
+        for prefix in ('zfg', 'fg'):
+            bounds = page.evaluate("""prefix => {
+                const get = name => document.querySelector('.' + prefix + '-' + name);
+                const box = name => get(name).getBoundingClientRect();
+                return [box('shell').width, box('sidebar').x, box('sidebar').y,
+                    box('main').width, box('header').top, box('content').height,
+                    box('footer').bottom - box('shell').bottom,
+                    get('main').scrollWidth - get('main').clientWidth];
+            }""", prefix)
+            w, x, y, main, top, height, bottom, overflow = bounds
+            assert w == width and x == y == 0 and main > width / 2, (prefix, bounds)
+            assert height > 50 and top < 150 and abs(bottom) < 1 and overflow <= 1, (prefix, bounds)
+    page.evaluate("document.querySelector('.dashboard-widget-laka_fortigate_overview').remove()")
+    page.locator('.zfg-sidebar-toggle').click()
+    page.wait_for_function("""() => {
+        const canvas = document.querySelector('.zfg-chart');
+        return canvas.width === Math.floor(canvas.getBoundingClientRect().width * devicePixelRatio)
+            && document.querySelector('.zfg-sidebar').clientWidth <= 58;
+    }""")
+    page.locator('.zfg-sidebar-toggle').click()
+    print("OK: Zabbix 8 grid rules, LAKA coexistence, resize and canvas redraw")
+
+
 with sync_playwright() as tool:
     browser = tool.chromium.launch(executable_path=shutil.which("chromium"), headless=True)
     page = browser.new_page(viewport={"width": 1280, "height": 800})
@@ -87,9 +135,25 @@ with sync_playwright() as tool:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.route("**/zabbix.php?*", respond)
     page.route("https://demo.invalid/", lambda r: r.fulfill(content_type="text/html", body="""
-        <style>body{margin:0;font:14px Arial}button{font:inherit} h2,h3,p{margin:0}</style>
+        <style>
+            body { margin:0; font:14px Arial }
+            button { font:inherit; height:24px; line-height:22px }
+            h2,h3,p { margin:0 }
+            /* Zabbix 8 assigns dashboard page regions to all semantic elements. */
+            aside { grid-area:sidebar }
+            header { grid-area:header; height:45px }
+            main { min-inline-size:1200px; padding:10px }
+            footer { min-width:1200px; margin-top:auto }
+            .dashboard-grid-widget-body { display:contents }
+            /* Unrelated widget styles must not affect ZabbixFGT. */
+            .fg-shell { display:grid; grid-template-columns:230px minmax(0,1fr); height:100% }
+            .fg-main { display:grid; grid-template-rows:auto minmax(0,1fr) auto; min-width:0 }
+            .fg-content { overflow:auto }
+            .fg-footer { line-height:20px }
+            .laka-fortigate-root * { box-sizing:border-box }
+        </style>
         <div class="dashboard-widget-obsernia_fortigate_overview" style="height:100vh">
-        <div class="dashboard-widget-contents"></div></div>
+        <div class="dashboard-grid-widget-body"></div></div>
         <script>class CWidget {
             onInitialize() {} onDeactivate() {} onResize() {} onClearContents() {}
             getUpdateRequestData() {return {fields:{hostids:['1','2','3','4','5','6']}}}
@@ -103,35 +167,36 @@ with sync_playwright() as tool:
     page.evaluate("""payload => {
         window.widget = new WidgetObserniaFortiGateOverview();
         widget._type = 'obsernia_fortigate_overview';
-        widget._body = document.querySelector('.dashboard-widget-contents');
+        widget._body = document.querySelector('.dashboard-grid-widget-body');
         widget.onInitialize();
         widget.setContents({body:'<div class="obsernia-fortigate-root"></div>',fortigate:payload});
     }""", dict(hosts=hosts, settings=settings, generated_at=now))
     page.wait_for_function("widget._compactHistory?.until > 0")
     assert len(calls) == 1 and len(calls[0]["fg_items"]) == 4
     expect(page.locator('[data-tab="ha"]')).to_have_count(0)
-    expect(page.locator(".fg-port:visible")).to_have_count(9)
-    expect(page.locator(".fg-problems a")).to_have_attribute("href", "tr_events.php?triggerid=14&eventid=91")
+    expect(page.locator(".zfg-port:visible")).to_have_count(9)
+    expect(page.locator(".zfg-problems a")).to_have_attribute("href", "tr_events.php?triggerid=14&eventid=91")
     Path("docs").mkdir(exist_ok=True)
     if "--screenshot" in sys.argv:
         page.screenshot(path="docs/overview.png")
+    check_layout(page)
     page.locator('[data-if-filter="down"]').click()
-    expect(page.locator(".fg-port:visible")).to_have_count(1)
-    page.locator(".fg-port:visible").click()
+    expect(page.locator(".zfg-port:visible")).to_have_count(1)
+    page.locator(".zfg-port:visible").click()
     page.locator('[data-hours="12"]').click()
     expect(page.locator("[data-history-status]")).to_contain_text("12 h")
     assert calls[-1]["fg_hours"] == 12
     page.keyboard.press("Escape")
-    expect(page.locator(".fg-modal")).to_have_count(0)
+    expect(page.locator(".zfg-modal")).to_have_count(0)
     page.locator('[data-tab="sdwan"]').click()
-    expect(page.locator(".fg-sdwan")).to_have_count(1)
-    page.locator(".fg-fleet-button").click()
-    expect(page.locator(".fg-fleet tbody tr")).to_have_count(6)
-    expect(page.locator(".fg-fleet tbody tr").first).to_contain_text("Sevilla")
-    page.locator(".fg-search input").fill("Barc")
-    expect(page.locator(".fg-fleet tbody tr:visible")).to_have_count(1)
+    expect(page.locator(".zfg-sdwan")).to_have_count(1)
+    page.locator(".zfg-fleet-button").click()
+    expect(page.locator(".zfg-fleet tbody tr")).to_have_count(6)
+    expect(page.locator(".zfg-fleet tbody tr").first).to_contain_text("Sevilla")
+    page.locator(".zfg-search input").fill("Barc")
+    expect(page.locator(".zfg-fleet tbody tr:visible")).to_have_count(1)
     page.locator('[data-select="2"]').click()
-    expect(page.locator(".fg-title h2")).to_have_text("FG-Barcelona")
+    expect(page.locator(".zfg-title h2")).to_have_text("FG-Barcelona")
     assert any(c["fg_mode"] == "detail" and c["fg_hostid"] == "2" for c in calls)
     page.evaluate("widget.onDeactivate()")
     assert not errors, errors
