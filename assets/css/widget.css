@@ -237,6 +237,10 @@ div.dashboard-widget-obsernia_fortigate_overview .obsernia-fortigate-root {
 .zfg-map-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--zfg-border); color: var(--zfg-muted); font-size: 8px; }
 
 .zfg-wan { padding: 8px 0; border-top: 1px solid var(--zfg-border); cursor: pointer; }
+.zfg-wan:not([data-chart-items]) { cursor: default; }
+.zfg-wan-panel .zfg-wan-note, .zfg-wan-panel .zfg-wan-missing p { color: var(--zfg-muted); font-size: 10px; margin: 5px 0; overflow-wrap: anywhere; }
+.zfg-wan-panel .zfg-wan-head { gap: 6px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.zfg-wan-panel .zfg-wan-head > div { min-width: 0; }
 .zfg-wan:first-of-type { border-top: 0; }
 .zfg-wan-head { display: flex; align-items: center; justify-content: space-between; }
 .zfg-wan-head > div { display: flex; flex-direction: column; }

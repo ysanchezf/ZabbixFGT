@@ -390,3 +390,87 @@ test('IPsec groups selectors by exact per-host phase 1, keeping reports and fail
 	h.items[3] = phase('1.2', '<script>');
 	assert.match(v._tabContent('vpn', v._prepare(h), h, settings), /&lt;script&gt;/);
 });
+
+test('SD-WAN adds named interfaces once to WAN indicators and reports, including VLAN and multiple probes', () => {
+	const v = widget();
+	const h = {
+		...host,
+		items: [
+			item(api),
+			item('net.if.status[ifOperStatus.7]', 1, 'Interface port7(Fibra): Operational status'),
+			item('net.if.in[ifHCInOctets.7]', 500, 'Interface port7(Fibra): Bits received'),
+			item('net.if.status[ifOperStatus.70]', 1, 'Interface port70(Fibra): Operational status'),
+			item('fgate.netif.status[8]', 0, 'Interface [VLAN200(Datos)]: Link status'),
+			item('fgate.sdwan_health.status["1.8"]', 1, 'SD-WAN [Office]:[VLAN200]: Interface status'),
+			item('sdwan_health.state[fgVWLHealthCheckLinkState.1.7]', 0, 'SD-WAN [Office]:[port7]: State'),
+			item('sdwan_health.state[fgVWLHealthCheckLinkState.2.7]', 0, 'SD-WAN [Internet]:[ PORT7 ]: State')
+		]
+	};
+	const d = v._prepare(h);
+	assert.deepEqual(
+		d.interfaces.filter((r) => r.is_wan).map((r) => r.name),
+		['port7', 'VLAN200']
+	);
+	assert.deepEqual(
+		d.wan.map((r) => r.name),
+		['port7', 'VLAN200']
+	);
+	assert.equal(d.sdwan.length, 3);
+	assert.equal(Fleet.row(v, h).values[7], '1/2');
+	assert.equal(Reports.jobs(v, [h], 'WAN').length, 3);
+	assert.equal(Reports.jobs(v, [h], 'SD-WAN').length, 3);
+	assert.equal(v._prepare({ ...h, items: h.items.slice(0, 5) }).wan.length, 0);
+	v._interfacePreferences = () => ({ exclude_regex: '^port7 ', deduplicate: true });
+	assert.deepEqual(
+		v._prepare(h).wan.map((r) => r.name),
+		['VLAN200']
+	);
+	assert.equal(Fleet.row(v, h).values[7], '1/2');
+	h.config = { exclude: 'VLAN200' };
+	assert.equal(v._prepare(h).wan.length, 0);
+	assert.equal(Fleet.row(v, h).values[7], '1/1');
+});
+
+test('SD-WAN-only rows expose missing interface telemetry without inferring link state or duplicating reports', () => {
+	const v = widget();
+	const h = {
+		...host,
+		items: [
+			item(api),
+			item('sdwan_health.state[fgVWLHealthCheckLinkState.11]', 0, 'SD-WAN [Probe]:[LTE]: State'),
+			item('fgate.sdwan_health.status["2.3"]', 1, 'SD-WAN [Backup]:[lte]: Interface status'),
+			item('sdwan_health.latency[fgVWLHealthCheckLinkLatency.10]', 12, 'No name')
+		]
+	};
+	const d = v._prepare(h);
+	assert.equal(d.interfaces.length, 0);
+	assert.equal(d.wan.length, 1);
+	assert.equal(d.wan[0].name, 'LTE');
+	assert.equal(d.wan[0].probes.length, 2);
+	assert.equal(Fleet.row(v, h).values[7], '0/1 ?');
+	assert.equal(Reports.jobs(v, [h], 'WAN').length, 0);
+	assert.equal(v._prepare({ ...h, config: { exclude: 'lte' } }).wan.length, 0);
+});
+
+test('only unique aliases resolve SD-WAN names, exact port names always win', () => {
+	const v = widget();
+	const h = {
+		...host,
+		items: [
+			item('net.if.status[ifOperStatus.1]', 1, 'Interface port1(Carrier): Status'),
+			item('sdwan_health.state[fgVWLHealthCheckLinkState.1]', 0, 'SD-WAN [Remote]: [Carrier]: State')
+		]
+	};
+	assert.deepEqual(
+		v._prepare(h).wan.map((r) => r.name),
+		['port1']
+	);
+	h.items.push(item('net.if.status[ifOperStatus.2]', 1, 'Interface port2(Carrier): Status'));
+	assert.equal(v._prepare(h).wan[0].sdwan_only, true);
+	h.items.push(item('net.if.status[ifOperStatus.3]', 1, 'Interface Carrier(): Status'));
+	assert.deepEqual(
+		v._prepare(h).wan.map((r) => r.name),
+		['Carrier']
+	);
+	assert.equal(v._prepare(h).wan[0].is_sdwan, true);
+});

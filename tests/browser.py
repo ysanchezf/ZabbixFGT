@@ -229,6 +229,34 @@ with sync_playwright() as tool:
     expect(page.locator('[data-wan-editor-input]')).to_be_focused()
     expect(page.locator(".zfg-port:visible")).to_have_count(1)
     page.locator('[data-wan-editor-cancel]').click()
+    page.evaluate('''() => {
+        const h=widget._payload.hosts[0];
+        window.beforeWan=h.items.slice();
+        for(const [index,port] of ['port7','PORT7','LTE'].entries()){
+            h.items.push({itemid:String(900+index),name:'SD-WAN [Probe'+index+']:['+port+']: Health check state',
+                key_:'sdwan_health.state[fgVWLHealthCheckLinkState.9.'+index+']',
+                lastvalue:0,state:0,lastclock:widget._now()});
+        }
+        refresh();
+    }''')
+    expect(page.locator('.zfg-wan-head strong')).to_have_text(['wan1', 'wan2', 'port7', 'LTE'])
+    expect(page.locator('.zfg-wan').filter(has_text="port7").locator('canvas')).to_have_count(1)
+    expect(page.locator('.zfg-wan-missing')).to_contain_text('Sondas activas 1/1')
+    expect(page.locator('.zfg-wan-missing')).to_contain_text('Sin datos de interfaz')
+    expect(page.locator('.zfg-wan-missing canvas')).to_have_count(0)
+    page.locator('[data-if-filter="wan"]').click()
+    expect(page.locator(".zfg-port:visible")).to_have_count(3)
+    page.evaluate('widget._payload.hosts[0].config.exclude="port7"; refresh()')
+    expect(page.locator('.zfg-wan-head strong')).to_have_text(['wan1','wan2','LTE'])
+    expect(page.locator('.zfg-wan-note')).to_contain_text('port7')
+    page.evaluate('''() => {
+        const h=widget._payload.hosts[0];
+        delete h.config.exclude;
+        h.items=beforeWan;
+        refresh();
+    }''')
+    expect(page.locator('.zfg-wan-head strong')).to_have_text(['wan1','wan2'])
+    page.locator('[data-if-filter="down"]').click()
     page.locator('[data-tab="inventory"]').click()
     expect(page.locator('.zfg-content')).to_contain_text("FortiCare")
     page.locator('[data-tab="events"]').click()

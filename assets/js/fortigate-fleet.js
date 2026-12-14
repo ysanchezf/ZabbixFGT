@@ -21,7 +21,7 @@ class ZabbixFgtFleet {
 		const data = v._prepare(host, true),
 			health = ZabbixFgtMetrics.health(host, v._now(), v._payload.settings.stale_minutes),
 			settings = v._settings(host);
-		const wan = data.interfaces.filter((r) => r.is_wan && !r.expected_down);
+		const wan = data.wan.filter((r) => !r.expected_down);
 		const levels = wan.map((r) => v._interfaceStatus(r.status, r).class.split(' ')[0]);
 		const down = levels.filter((s) => ['down', 'not-present', 'lower-down'].includes(s)).length;
 		const traffic = wan.map((r) => ZabbixFgtOps.capacity(v, r).util).filter((x) => x !== null);

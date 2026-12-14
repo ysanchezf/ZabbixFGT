@@ -365,7 +365,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		const memoryUsed =
 			this._num(data.memory_used) ??
 			(memoryTotal !== null && memory !== null ? (memoryTotal * memory) / 100 : null);
-		const wan = data.interfaces.filter((row) => row.is_wan);
+		const wan = data.wan;
 		const kpis = [
 			this._metricCard('CPU', cpu, '%', settings.cpu_warn, settings.cpu_crit, data.cpu, 'Uso de CPU'),
 			this._metricCard(
@@ -412,7 +412,9 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			<div class="zfg-two-columns ${wan.length ? '' : 'no-wan'}">
 				<article class="zfg-panel zfg-wan-panel"><div class="zfg-panel-title"><div><h3>Consumo de interfaces WAN</h3><p>Entrada y salida durante la última hora · clic para ampliar</p></div><div class="zfg-panel-actions"><span class="zfg-chip">${wan.length} WAN</span><button class="zfg-config-button" data-wan-editor-toggle title="Personalizar las interfaces WAN únicamente para ${this._e(host.name)}">⚙ Configurar WAN</button></div></div>
 					<div class="zfg-wan-editor" hidden><label>Interfaces adicionales de <strong>${this._e(host.name)}</strong><input type="text" data-wan-editor-input value="${this._e([...this._hostWanSet(host.hostid)].join(', '))}" placeholder="port1, port12, x4"></label><small>Separe los nombres con comas. Esta selección sólo afecta a este firewall y se conserva al recargar.</small><div><button data-wan-editor-save>Guardar</button><button data-wan-editor-clear>Limpiar</button><button data-wan-editor-cancel>Cancelar</button></div></div>
-					${wan.length ? wan.map((row) => this._wanCard(row, settings)).join('') : this._empty('No se identificaron interfaces WAN', 'Agregue sus nombres o ajuste la expresión WAN en la configuración del widget.')}
+					${data.wan_excluded.length ? `<p class="zfg-wan-note">SD-WAN excluidas por {$FGT.EXCLUDE} · ${this._e(data.wan_excluded.join(', '))}</p>` : ''}
+					${data.wan_hidden.length ? `<p class="zfg-wan-note">SD-WAN ocultas por el filtro local de Interfaces · ${this._e(data.wan_hidden.join(', '))}</p>` : ''}
+					${wan.length ? wan.map((row) => this._wanCard(row, settings)).join('') : this._empty('No se identificaron interfaces WAN', 'Revise las exclusiones o añada nombres en Configurar WAN.')}
 				</article>
 				<article class="zfg-panel"><div class="zfg-panel-title"><div><h3>Estado operativo</h3><p>Disponibilidad, plataforma y eventos</p></div></div>
 					<div class="zfg-facts">
@@ -510,7 +512,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		const title = `${row.name}${row.alias ? ` · ${row.alias}` : ''}${row.duplicate_count > 1 ? `\n${row.duplicate_count} índices SNMP agrupados` : ''}\n${state.label} · ${state.detail}\n↓ ${this._bits(input)} · ↑ ${this._bits(output)}\nVelocidad ${this._bits(speed)} · Utilización ${util === null ? '—' : this._fmt(util) + '%'}\nErrores ${this._compact(errors)}`;
 		const badges = [
 			row.duplicate_count > 1 ? `<em>×${row.duplicate_count}</em>` : '',
-			row.is_wan ? '<b>WAN</b>' : row.is_sdwan ? '<b>SD</b>' : ''
+			row.is_sdwan ? '<b>SD</b>' : row.is_wan ? '<b>WAN</b>' : ''
 		]
 			.filter(Boolean)
 			.join('');
@@ -537,6 +539,16 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 	}
 
 	_wanCard(row, settings) {
+		if (row.sdwan_only) {
+			const states = row.probes.map((probe) => this._sdwanState(probe.state));
+			const active = states.filter((s) => s === 'alive').length;
+			const unknown = states.filter((s) => s === 'unknown').length;
+			return `<div class="zfg-wan nodata zfg-wan-missing">
+				<div class="zfg-wan-head"><div><strong>${this._e(row.name)}</strong><small>Solo SD-WAN · Sondas activas ${active}/${states.length}${unknown ? ` · ${unknown} sin datos` : ''}</small></div>
+				<span class="zfg-state unknown">Sin datos de interfaz</span></div>
+				<p>Revise el descubrimiento de interfaces y los ítems de estado y tráfico en Últimos datos.</p>
+			</div>`;
+		}
 		const input = this._num(row.in),
 			output = this._num(row.out);
 		const { down, up, util, incoming, outgoing } = ZabbixFgtOps.capacity(this, row);
@@ -545,9 +557,9 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		const ids = [row.in?.itemid, row.out?.itemid].filter(Boolean);
 		const state = this._interfaceStatus(row.status, row);
 		return `<div class="zfg-wan ${level}" ${ids.length ? `data-chart-items="${ids.join(',')}" data-chart-title="WAN ${this._e(row.name)}" data-chart-units="bps"` : ''}>
-			<div class="zfg-wan-head"><div>${ZabbixFgtEnterprise.logo(this, row.contract?.logo)}<strong>${this._e(row.name)}</strong><small>${this._e(row.contract?.isp || row.alias || 'Interfaz WAN')}</small></div><span class="zfg-state ${state.class}" title="${this._e(state.detail)}">${this._e(state.label)}</span></div>
+			<div class="zfg-wan-head"><div>${ZabbixFgtEnterprise.logo(this, row.contract?.logo)}<strong>${this._e(row.name)}</strong><small>${row.is_sdwan ? 'SD-WAN · ' : ''}${this._e(row.contract?.isp || row.alias || 'Interfaz WAN')}</small></div><span class="zfg-state ${state.class}" title="${this._e(state.detail)}">${this._e(state.label)}</span></div>
 			<div class="zfg-traffic-values"><span>↓ ${this._bits(input)}</span><span>↑ ${this._bits(output)}</span><b>${util === null ? '—' : this._fmt(util) + '%'}</b></div>
-			<canvas class="zfg-chart" data-series="${ids.join(',')}"></canvas><p>↓ ${this._bits(down)} (${pct(incoming)}) · ↑ ${this._bits(up)} (${pct(outgoing)})</p>
+			${ids.length ? `<canvas class="zfg-chart" data-series="${ids.join(',')}"></canvas>` : '<p>Sin ítems de tráfico de interfaz</p>'}<p>↓ ${this._bits(down)} (${pct(incoming)}) · ↑ ${this._bits(up)} (${pct(outgoing)})</p>
 		</div>`;
 	}
 
@@ -686,9 +698,10 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 					identity = this._sdwanIdentity(item.name),
 					row = (groups.sdwan[id] ||= {
 						id,
-						health: identity.health || `Health-check ${id}`,
-						interface: identity.interface || `Miembro ${id}`
+						health: `Health-check ${id}`,
+						interface: `Miembro ${id}`
 					});
+				if (identity.interface) Object.assign(row, identity, { named: true });
 				if (key.includes('.state[') || key.includes('.status[')) row.state = item;
 				else if (key.includes('.latency[')) row.latency = item;
 				else if (key.includes('.jitter[')) row.jitter = item;
@@ -765,31 +778,27 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			ha_group_id: exact['ha.cluster.group_id[fgHaGroupId.0]'],
 			ha_auto_sync: exact['ha.auto.sync[fgHaAutoSync.0]']
 		});
-		const sdwanNames = new Set(
-			Object.values(groups.sdwan)
-				.map((row) =>
-					String(row.interface || '')
-						.trim()
-						.toLowerCase()
-				)
-				.filter(Boolean)
-		);
-		d.all_interfaces = Object.values(groups.interfaces)
+		const interfaces = Object.values(groups.interfaces);
+		const members = ZabbixFgtOps.sdwanMembers(interfaces, Object.values(groups.sdwan));
+		d.all_interfaces = interfaces
 			.filter((row) => !exclude.has(row.name.trim().toLowerCase()))
 			.map((row) => {
 				const identity = `${row.name} ${row.alias}`.trim();
 				const typeValue = String(row.type?.lastvalue || '').toLowerCase();
-				const isManualWan = manualWan.has(String(row.name).trim().toLowerCase());
+				const name = row.name.trim().toLowerCase();
+				const isManualWan = manualWan.has(name);
+				const member = members.get(name);
 				return {
 					...row,
 					contract: linkFor(row.name),
 					is_wan:
+						!!member ||
 						isManualWan ||
-						shared.has(row.name.trim().toLowerCase()) ||
+						shared.has(name) ||
 						!!linkFor(row.name) ||
 						wanRegex.test(identity),
 					is_wan_manual: isManualWan,
-					is_sdwan: sdwanNames.has(String(row.name).trim().toLowerCase()),
+					is_sdwan: !!member,
 					is_physical:
 						/physical|ethernet|gigabit|fastether|^0$/.test(typeValue) ||
 						(!row.type && /^(port|wan|lan|dmz|x)\d+$/i.test(row.name)),
@@ -805,6 +814,33 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			? this._deduplicateInterfaces(filteredInterfaces)
 			: filteredInterfaces;
 		d.grouped_interfaces = filteredInterfaces.length - d.interfaces.length;
+		// Keep probe-only members separate from discovered ports and their traffic histories.
+		const missing = [];
+		d.wan_excluded = [];
+		for (const [name, member] of members) {
+			if (exclude.has(name)) d.wan_excluded.push(member.name);
+			else if (!member.matched) {
+				missing.push({
+					name: member.name,
+					alias: '',
+					probes: member.probes,
+					sdwan_only: true,
+					is_sdwan: true,
+					is_wan: true,
+					contract: linkFor(member.name),
+					expected_down: expectedDownRegex.test(member.name)
+				});
+			}
+		}
+		const visible = sharedOnly || !missing.length ? missing : this._filterInterfaces(missing, host.hostid);
+		d.wan = [...d.interfaces.filter((r) => r.is_wan), ...visible];
+		d.wan_hidden = [];
+		if (!sharedOnly) {
+			const shown = new Set(d.wan.map((r) => r.name.trim().toLowerCase()));
+			d.wan_hidden = [...members]
+				.filter(([key]) => !shown.has(key) && !exclude.has(key))
+				.map(([, m]) => m.name);
+		}
 		d.licenses = ZabbixFgtOps.licenses(this, host);
 		d.sdwan = Object.values(groups.sdwan).map((r) => ({ ...r, contract: linkFor(r.interface) }));
 		d.vpns = Object.values(groups.vpns).map((r) => ({
@@ -1075,8 +1111,8 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		return simple ? { name: simple[1], alias: '' } : { name: '', alias: '' };
 	}
 	_sdwanIdentity(name) {
-		const m = name.match(/^SD-WAN\s+\[([^\]]+)\]:\[([^\]]+)\]:/);
-		return m ? { health: m[1], interface: m[2] } : {};
+		const m = name.match(/^SD-WAN\s+\[([^\]]+)\]\s*:\s*\[([^\]]+)\]\s*:/i);
+		return m ? { health: m[1].trim(), interface: m[2].trim() } : {};
 	}
 	_num(item) {
 		// Static values such as link capacity can have hourly change-only heartbeats.

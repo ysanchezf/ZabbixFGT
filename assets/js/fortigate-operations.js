@@ -41,6 +41,34 @@ class ZabbixFgtOps {
 			}
 		};
 	}
+	// Probe indices belong to health checks, not to the interface table.
+	static sdwanMembers(interfaces, probes) {
+		const names = new Map(),
+			aliases = new Map(),
+			members = new Map();
+		for (const row of interfaces) {
+			const key = row.name.trim().toLowerCase(),
+				alias = row.alias.trim().toLowerCase();
+			names.set(key, row.name.trim());
+			if (!alias) continue;
+			if (!aliases.has(alias)) aliases.set(alias, key);
+			else if (aliases.get(alias) !== key) aliases.set(alias, null);
+		}
+		for (const probe of probes) {
+			if (!probe.named) continue;
+			const label = probe.interface.toLowerCase();
+			const key = names.has(label) ? label : aliases.get(label) || label;
+			if (!members.has(key))
+				members.set(key, {
+					name: names.get(key) || probe.interface,
+					matched: names.has(key),
+					probes: []
+				});
+			members.get(key).probes.push(probe);
+		}
+		return members;
+	}
+
 	static capacity(view, row) {
 		const speed = view._num(row.speed);
 		const link = row.contract || {};

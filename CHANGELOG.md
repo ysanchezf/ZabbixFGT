@@ -1,5 +1,11 @@
 # Cambios
 
+## 2.1.2
+
+- Corrige los indicadores WAN cuando el nombre del puerto o su alias no coincide con la expresión WAN. Reconoce los miembros SD-WAN por equipo, incluido el caso de varias sondas por puerto.
+- Muestra los miembros sin datos de interfaz en el resumen y marca su estado como desconocido en la tabla global. Conserva por separado el estado de las sondas y las métricas reales del puerto.
+- Identifica las exclusiones del equipo y del navegador. Mantiene las preferencias manuales y añade pruebas SNMP, HTTP, VLAN y actualización desde 2.1.1.
+
 ## 2.1.1
 
 - Agrupa las VPN IPsec por nombre de fase 1 de cada equipo y muestra sus fases 2 al desplegar la fila. Permite buscar por nombre, sede o IP y conserva la búsqueda y los grupos abiertos al refrescar.

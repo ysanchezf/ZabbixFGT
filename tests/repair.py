@@ -145,14 +145,14 @@ def maintenance(package, base):
         response = {"workflow_runs": [{"head_sha": commit, "conclusion": outcome}]}
         with patch.dict(manager, fetch=Mock(return_value=json.dumps(response).encode())):
             assert manager["auto_allowed"](f"https://raw.githubusercontent.com/repo/{commit}/dist/a", "a"*64) == allowed
-    for previous in ("1.6.0", "2.1.0"):
+    for previous in ("1.6.0", "2.1.0", "2.1.1"):
         prior = base / previous / "modules"
         with ZipFile(f"dist/ZabbixFGT-{previous}.zip") as old:
             old.extractall(prior)
         updates = repair["plan"](prior, package, False)
         repair["apply"](prior, backups, updates)
         assert snapshot(prior) == original
-    print("OK: CLI install, validation, repair, safe uninstall, rollback, auto gate, 1.6.0 and 2.1.0 upgrades")
+    print("OK: CLI install, validation, repair, safe uninstall, rollback, auto gate, 1.6.0, 2.1.0 and 2.1.1 upgrades")
 
 
 version = json.loads(Path("manifest.json").read_text())["version"]
