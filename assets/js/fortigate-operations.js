@@ -7,7 +7,7 @@ class ZabbixFgtOps {
 			const el = root.querySelector(q);
 			return [q, el?.scrollLeft || 0, el?.scrollTop || 0];
 		});
-		const editors = ['.zfg-interface-editor', '.zfg-wan-editor', '.zfg-search'].map((q) => {
+		const editors = ['.zfg-interface-editor', '.zfg-wan-editor', '.zfg-search', '.zfg-vpn-tools'].map((q) => {
 			const el = root.querySelector(q);
 			if (!el || el.hidden) return null;
 			return [
@@ -236,11 +236,5 @@ class ZabbixFgtOps {
        <td>${v._e(row.firmware?.lastvalue || '—')}</td><td>${v._uptime(v._num(row.uptime))}</td><td>${v._syncState(row.sync)}</td></tr>`;
 			})
 			.join('')}</tbody></table></div></div>`;
-	}
-	static vpn(v, d) {
-		const counts = { up: 0, down: 0, unknown: 0 };
-		for (const row of d.vpns) counts[v._vpnState(row.status)]++;
-		return `<div class="zfg-toolbar"><strong>${d.vpns.length} descubiertos</strong><span>${counts.up} UP</span>
-    <span>${counts.down} DOWN</span><span>${counts.unknown} sin datos</span></div>`;
 	}
 }

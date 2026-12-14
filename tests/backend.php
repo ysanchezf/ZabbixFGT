@@ -115,6 +115,9 @@ API::$handlers['Host'] = fn() => [
 	1 => ['hostid' => '1', 'name' => 'A', 'host' => 'a', 'status' => 0, 'maintenance_status' => 0, 'interfaces' => []]
 ];
 API::$handlers['UserMacro'] = fn() => [
+	['hostid' => '1', 'type' => 0, 'macro' => '{$FGT.VPN.PHASE1:"LAN-A"}', 'value' => 'Central'],
+	['hostid' => '1', 'type' => 0, 'macro' => '{$FGT.VPN.SITE:"Central"}', 'value' => 'Oficina'],
+	['hostid' => '1', 'type' => 1, 'macro' => '{$FGT.VPN.PHASE1:"secret"}', 'value' => 'hidden'],
 	['hostid' => '1', 'type' => 0, 'macro' => '{$FGT.WAN.DOWNLOAD:"wan1"}', 'value' => '100M'],
 	['hostid' => '1', 'type' => 1, 'macro' => '{$FGT.WAN.ISP:"wan1"}', 'value' => 'secret'],
 	['hostid' => '1', 'type' => 0, 'macro' => '{$FGT.UNRELATED}', 'value' => 'other']
@@ -147,7 +150,10 @@ check(count($widget->run($history)['history'][10]) === 1, 'history requested exp
 API::$handlers['Problem'] = fn() => false;
 check($widget->run([])['hosts'][0]['problem_count'] === null, 'failed query is distinct from zero problems');
 
-check($summary['hosts'][0]['config'] === ['links' => ['wan1' => ['download' => 100000000.0]]],
+check($summary['hosts'][0]['config'] === [
+		'phase1' => ['LAN-A' => 'Central'], 'vpn' => ['central' => 'Oficina'],
+		'links' => ['wan1' => ['download' => 100000000.0]]
+	],
 	'only intended plain-text host settings, decimal Mbps');
 API::$handlers['UserMacro'] = fn() => throw new RuntimeException('Access denied');
 check($widget->run([])['hosts'][0]['config'] === [], 'no macro permissions, use defaults');

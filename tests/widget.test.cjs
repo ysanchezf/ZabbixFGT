@@ -338,3 +338,55 @@ test('calendar, traps, HA timestamp preprocessing and SNMP octet counters', () =
 	assert.equal(new Date(a * 1000).getMonth(), 1);
 	assert.equal(new Date(b * 1000).getMonth(), 2);
 });
+
+test('IPsec groups selectors by exact per-host phase 1, keeping reports and failures', () => {
+	const v = widget();
+	const selector = (index, status, name = 'LAN') =>
+		item(`vpn.tunnel.status[fgVpnTunEntStatus.${index}]`, status, `VPN ${name}: Tunnel Status`);
+	const phase = (index, name) => item(`zfg.vpn.phase[${index}]`, name);
+	const h = {
+		...host,
+		config: { vpn: { office: 'Centro' }, phase1: { LAN: 'Fallback' } },
+		items: [
+			item(api),
+			selector('1.1', 2),
+			selector('1.2', 1),
+			phase('1.2', 'Office'),
+			{ ...phase('1.1', ' Office '), lastclock: now - 3601 },
+			item('zfg.vpn.peer[1.1]', '192.0.2.1'),
+			item('zfg.vpn.peer[1.2]', '192.0.2.2')
+		]
+	};
+	const [g] = v._prepare(h).vpnGroups;
+	assert.equal(g.phase, 'Office');
+	assert.equal(g.state, 'partial');
+	assert.equal(g.up, 1);
+	assert.deepEqual(g.sites, ['Centro']);
+	assert.equal(g.rows[1].peer, '192.0.2.2');
+	assert.equal(Fleet.row(v, h).values[10], '0/1');
+	assert.equal(Fleet.row(v, h).health.label, 'VPN parcial');
+	assert.deepEqual(
+		Reports.jobs(v, [h], 'VPN').map((job) => job.name),
+		['Office › LAN #1.1', 'Office › LAN #1.2']
+	);
+	for (const [first, second, expected] of [
+		[1, 1, 'down'],
+		[2, 2, 'up'],
+		[2, 0, 'unknown'],
+		[1, 0, 'partial'],
+		[0, 0, 'unknown']
+	]) {
+		h.items[1].lastvalue = first;
+		h.items[2].lastvalue = second;
+		assert.equal(v._prepare(h).vpnGroups[0].state, expected);
+	}
+	h.items[3].lastvalue = 'office';
+	assert.equal(v._prepare(h).vpnGroups.length, 2);
+	h.items[3].state = 1;
+	h.items[4].lastclock = now - 8000;
+	assert.equal(v._prepare(h).vpnGroups[0].name, 'Fallback');
+	h.config = {};
+	assert.equal(v._prepare(h).vpnGroups.length, 2);
+	h.items[3] = phase('1.2', '<script>');
+	assert.match(v._tabContent('vpn', v._prepare(h), h, settings), /&lt;script&gt;/);
+});

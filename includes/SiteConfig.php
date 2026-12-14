@@ -30,8 +30,14 @@ final class SiteConfig {
 			if (preg_match('/^\{\$FGT\.(SITE|WAN|EXCLUDE|SUPPORT|EOS|FORTICARE|FORTIGUARD)\}$/D', $key, $m)) {
 				$config[$id][strtolower($m[1])] = $value;
 			}
-			elseif (preg_match('/^\{\$FGT\.VPN\.SITE:"?([^"{}]+)"?\}$/D', $key, $m)) {
-				$config[$id]['vpn'][strtolower(trim($m[1]))] = $value;
+			elseif (preg_match('/^\{\$FGT\.VPN\.(SITE|PHASE1):"?([^"{}]+)"?\}$/D', $key, $m)) {
+				$name = trim($m[2]);
+				if ($m[1] === 'PHASE1') {
+					$config[$id]['phase1'][$name] = $value;
+				}
+				else {
+					$config[$id]['vpn'][strtolower($name)] = $value;
+				}
 			}
 			elseif (preg_match('/^\{\$FGT\.WAN\.(ISP|LOGO|SLA|ROLE|DOWNLOAD|UPLOAD|LATENCY|LOSS|JITTER):"?([^"{}]+)"?\}$/D', $key, $m)) {
 				$field = strtolower($m[1]);

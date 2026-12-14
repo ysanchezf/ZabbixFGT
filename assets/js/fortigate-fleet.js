@@ -26,7 +26,8 @@ class ZabbixFgtFleet {
 		const down = levels.filter((s) => ['down', 'not-present', 'lower-down'].includes(s)).length;
 		const traffic = wan.map((r) => ZabbixFgtOps.capacity(v, r).util).filter((x) => x !== null);
 		const peak = traffic.length ? Math.max(...traffic) : null;
-		const vpn = data.vpns.map((r) => v._vpnState(r.status));
+		const vpn = data.vpnGroups.map((g) => g.state);
+		const vpnFault = vpn.includes('down') || vpn.includes('partial');
 		const sla = data.sdwan.map((r) => ZabbixFgtOps.sla(v, r, settings).level);
 		const sync = data.ha.map((r) => {
 			const state = v._num(r.sync);
@@ -62,7 +63,7 @@ class ZabbixFgtFleet {
 		];
 		const flags = [];
 		if (down) flags.push('wan');
-		if (vpn.includes('down')) flags.push('vpn');
+		if (vpnFault) flags.push('vpn');
 		if (bad) flags.push('sla');
 		if (badSync) flags.push('ha');
 		if (alerts) flags.push('license');
@@ -72,7 +73,7 @@ class ZabbixFgtFleet {
 			host.enabled && ping === 1 && ZabbixFgtMetrics.fresh(data.ping, v._now(), settings.stale_minutes)
 		);
 		const allDown = wan.length > 0 && down === wan.length;
-		const alert = down || bad || badSync || vpn.includes('down') || alerts || flags.includes('load');
+		const alert = down || bad || badSync || vpnFault || alerts || flags.includes('load');
 		if (host.enabled && !host.maintenance && health.level !== 'crit') {
 			if (allDown) Object.assign(health, { level: 'crit', label: 'Todas las WAN caídas' });
 			else if (alert && health.level === 'ok')
@@ -80,8 +81,10 @@ class ZabbixFgtFleet {
 					level: 'warn',
 					label: down
 						? 'WAN caída'
-						: vpn.includes('down')
-							? 'VPN caída'
+						: vpnFault
+							? vpn.includes('down')
+								? 'VPN caída'
+								: 'VPN parcial'
 							: badSync
 								? 'HA sin sincronizar'
 								: bad
@@ -183,7 +186,7 @@ class ZabbixFgtFleet {
 			['alive', 'ICMP activo'],
 			['offline', 'ICMP caído'],
 			['wan', 'WAN caída'],
-			['vpn', 'VPN caída'],
+			['vpn', 'VPN con fallos'],
 			['sla', 'Fuera de SLA'],
 			['ha', 'Sin sincronizar'],
 			['license', 'Licencias en aviso'],
@@ -400,16 +403,20 @@ class ZabbixFgtFleet {
 		.map((source) =>
 			v
 				._prepare(source.r.host, true)
-				.vpns.map((t) => {
-					if (!t.site) return '';
-					const peers = sites.filter(
-						(other) => other !== source && (other.r.site === t.site || other.r.host.name === t.site)
-					);
-					if (peers.length !== 1) return '';
-					const dest = peers[0],
-						state = v._vpnState(t.status);
-					return `<line class="${state}" x1="${source.x}" y1="${source.y}" x2="${dest.x}" y2="${dest.y}"><title>${v._e(t.name)} · ${state}</title></line>`;
-				})
+				.vpnGroups.map((t) =>
+					t.sites
+						.map((site) => {
+							const peers = sites.filter(
+								(other) =>
+									other !== source && (other.r.site === site || other.r.host.name === site)
+							);
+							if (peers.length !== 1) return '';
+							const dest = peers[0],
+								state = t.state;
+							return `<line class="${state}" x1="${source.x}" y1="${source.y}" x2="${dest.x}" y2="${dest.y}"><title>${v._e(t.name)} · ${state}</title></line>`;
+						})
+						.join('')
+				)
 				.join('')
 		)
 		.join('')}

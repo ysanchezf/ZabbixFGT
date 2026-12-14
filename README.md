@@ -2,7 +2,7 @@
 
 Widget para **Zabbix 8.0** que reúne varios FortiGate en un dashboard. Usa las plantillas oficiales **FortiGate by HTTP** y **FortiGate by SNMP**. Lee los datos desde Zabbix con los permisos de la sesión del usuario.
 
-**[Descargar módulo 2.1.0](https://github.com/ysanchezf/ZabbixFGT/raw/refs/heads/main/dist/ZabbixFGT-2.1.0.zip)** · [SHA-256](dist/ZabbixFGT-2.1.0.zip.sha256) · [Cambios](CHANGELOG.md)
+**[Descargar módulo 2.1.1](https://github.com/ysanchezf/ZabbixFGT/raw/refs/heads/main/dist/ZabbixFGT-2.1.1.zip)** · [SHA-256](dist/ZabbixFGT-2.1.1.zip.sha256) · [Cambios](CHANGELOG.md)
 
 ![Vista de varias sedes con filtros, estado de enlaces y problemas](docs/fleet-2.1.png)
 
@@ -18,16 +18,16 @@ Para instalaciones existentes en `/usr/share/zabbix/ui/modules/`, `/usr/share/za
 
 ```bash
 cd "$(mktemp -d)" &&
-curl -fsSLO https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/repair-rocky-2.1.0.pyz &&
-echo 'c207d9af9bf7c9fead8d776204c5876f0a7560d20a1a092bd2d32cb07668bfbe  repair-rocky-2.1.0.pyz' | sha256sum -c - &&
-sudo python3 -I repair-rocky-2.1.0.pyz
+curl -fsSLO https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/repair-rocky-2.1.1.pyz &&
+echo 'f8ada76a5fd88a976f6fcd589af6488ab06161d0e6cccddb8e2386ad4c25cd43  repair-rocky-2.1.1.pyz' | sha256sum -c - &&
+sudo python3 -I repair-rocky-2.1.1.pyz
 ```
 
 Después, abre **Administración → General → Módulos**, pulsa **Escanear directorio**, comprueba que **ZabbixFGT · FortiGate Overview** esté activo y recarga el dashboard con **Ctrl + F5**. Si tu panel usa LAKA, añade ZabbixFGT como widget para ver las funciones nuevas. La corrección visual de LAKA mantiene ese widget independiente. El [instalador](scripts/repair.py) funciona sin conexión una vez descargado. Comprueba el ID y la versión de cada módulo y omite los que no están instalados.
 
 - Para **LAKA 2.0** (`FortiGateOverview`), añade un [bloque de estilos](scripts/laka-zabbix8.css) a `assets/css/widget.css` una sola vez. Solo afecta a su contenedor. Para limitar la reparación a este módulo, añade `--laka-only` al comando de Python. Una actualización del proveedor puede sustituir el CSS.
-- Para **ZabbixFGT 1.5.0, 1.5.1, 1.6.0 u Obsernia 1.4** (`obsernia_fortigate_overview`), actualiza los archivos del módulo a 2.1.0. Si personalizaste el código, revisa los cambios antes de instalar.
-- El instalador guarda los archivos afectados en `/var/backups/zabbixfgt/layout-…` y ejecuta `restorecon` cuando está disponible. No reinicia servicios ni edita la base de datos. Para deshacer la reparación, usa `sudo python3 -I repair-rocky-2.1.0.pyz --restore layout-XXXXXXXX` con el nombre exacto impreso al instalar. Si los archivos cambiaron después, se cancela la restauración para no sobrescribir esos cambios.
+- Para **ZabbixFGT 1.5.0, 1.5.1, 1.6.0, 2.1.0 u Obsernia 1.4** (`obsernia_fortigate_overview`), actualiza los archivos del módulo a 2.1.1. Si personalizaste el código, revisa los cambios antes de instalar.
+- El instalador guarda los archivos afectados en `/var/backups/zabbixfgt/layout-…` y ejecuta `restorecon` cuando está disponible. No reinicia servicios ni edita la base de datos. Para deshacer la reparación, usa `sudo python3 -I repair-rocky-2.1.1.pyz --restore layout-XXXXXXXX` con el nombre exacto impreso al instalar. Si los archivos cambiaron después, se cancela la restauración para no sobrescribir esos cambios.
 
 [Ver la prueba de LAKA 2.0 con el tema oscuro de Zabbix 8 y datos simulados](docs/laka-zabbix8.png). El widget [LAKA FortiGate Overview](https://github.com/lab24com/FortiGate-Overview) es de LAKA Soluciones Tecnológicas y se distribuye por separado. La corrección se limita a la presentación visual.
 
@@ -35,15 +35,15 @@ Si la detección encuentra varias instalaciones, especifica la ruta con `--modul
 
 ## Instalación nueva
 
-En Rocky Linux puedes usar la descarga verificada anterior con `sudo python3 -I repair-rocky-2.1.0.pyz install` para crear el módulo en una carpeta vacía. Para añadir la CLI ejecuta después el mismo archivo con `--install-cli`. También puedes instalar el ZIP.
+En Rocky Linux puedes usar la descarga verificada anterior con `sudo python3 -I repair-rocky-2.1.1.pyz install` para crear el módulo en una carpeta vacía. Para añadir la CLI ejecuta después el mismo archivo con `--install-cli`. También puedes instalar el ZIP.
 
 1. Comprueba que el frontend cumple los requisitos de Zabbix 8.0 y que los hosts ya reciben datos. El módulo no instala plantillas ni necesita credenciales de FortiGate.
 2. Descarga el ZIP y el archivo `.sha256` de `dist/`. El ZIP general que genera GitHub al pulsar **Code** contiene el repositorio entero y una carpeta con otro nombre.
 3. Desde el directorio de descarga, verifica el paquete y extráelo en el directorio de módulos del frontend con una cuenta que pueda escribir allí. Ajusta la ruta según tu instalación.
 
 ```bash
-sha256sum -c ZabbixFGT-2.1.0.zip.sha256
-unzip ZabbixFGT-2.1.0.zip -d /usr/share/zabbix/ui/modules/
+sha256sum -c ZabbixFGT-2.1.1.zip.sha256
+unzip ZabbixFGT-2.1.1.zip -d /usr/share/zabbix/ui/modules/
 ```
 
 4. Confirma que el servidor web puede leer `modules/obsernia_fortigate_overview/manifest.json`. En algunos paquetes, el directorio base es `/usr/share/zabbix/modules/`.
@@ -78,6 +78,20 @@ Los filtros personales de puertos y las WAN añadidas desde el editor del navega
 
 **Alcance ICMP** muestra la proporción de equipos habilitados que responden entre aquellos con una medición ICMP reciente. Los enlaces tienen su propio indicador. Si todas las WAN evaluadas caen, el estado es crítico. La caída de una WAN o VPN, la falta de sincronización, los incumplimientos de SLA, la saturación y los avisos de licencias impiden mostrar un estado normal. Se conservan las prioridades de mantenimiento, deshabilitación, problemas críticos y falta de datos. Estas etiquetas no crean ni cierran eventos en Zabbix.
 
+### VPN IPsec por fase 1
+
+En **VPN**, cada fase 1 aparece cerrada. Pulsa su nombre para consultar las fases 2, el extremo remoto, el estado, el tráfico y la última lectura. Busca por cualquiera de los dos nombres, sede o IP. La búsqueda y los grupos abiertos se conservan por equipo durante los refrescos del widget.
+
+![Ejemplo simulado de cuatro fases 1 y catorce fases 2](docs/vpn-2.1.1.png)
+
+1. Conserva **FortiGate by SNMP** y vincula [ZabbixFGT Advanced](#plantilla-complementaria-opcional) al mismo equipo. Si ya usas la plantilla de 2.1.0, no necesitas importarla de nuevo.
+2. En **Monitorización → Últimos datos**, filtra por el equipo y busca «Fase 1». El widget relaciona `zfg.vpn.phase[índice]` con `vpn.tunnel.status[fgVpnTunEntStatus.índice]` y agrupa los nombres exactos por equipo. Si hay varios VDOM con nombres de fase 1 idénticos en un mismo host, aparecerán juntos. Las sesiones con varios extremos bajo el mismo nombre comparten grupo.
+3. Si falta el nombre, la lectura no es válida o ha caducado, puedes usar la macro de texto de la tabla siguiente. Sin esa información, la fila queda en **Sin fase 1**. No se deducen relaciones a partir de IP o prefijos similares.
+
+El estado resume las fases 2 descubiertas. **UP** indica que todas están activas y **DOWN** que todas están caídas. **Parcial** indica que hay alguna caída junto a estados activos o desconocidos. **Sin datos** indica que falta alguna lectura y no hay caídas confirmadas. Para confirmar el estado IKE de la fase 1, consulta el FortiGate. Cada sentido del tráfico se suma solo si hay lecturas válidas para todo el grupo.
+
+La pestaña cuenta una entrada por grupo y una por cada fase 2 sin agrupar. La tabla global usa ese mismo criterio para la proporción de entradas completamente activas. La tarjeta **IPsec activos** conserva el contador nativo del FortiGate, que puede diferir. Los informes mantienen las series individuales de fase 2, identificadas por fase 1 cuando se conoce e índice SNMP.
+
 ### Configurar enlaces y soporte
 
 En **Recopilación de datos → Equipos → Macros** define macros de texto directamente en cada host. Utiliza el nombre de interfaz que aparece en el widget. Solo se leen las macros admitidas y visibles para la sesión. Las macros secretas, globales y heredadas de plantilla quedan fuera.
@@ -96,7 +110,8 @@ En **Recopilación de datos → Equipos → Macros** define macros de texto dire
 | `{$FGT.WAN.LATENCY:"wan1"}` | `80` | Máximo de latencia en ms. |
 | `{$FGT.WAN.JITTER:"wan1"}` | `15` | Máximo de jitter en ms. |
 | `{$FGT.WAN.LOSS:"wan1"}` | `2` | Máximo de pérdida en %. |
-| `{$FGT.VPN.SITE:"Office"}` | `Barcelona` | Asocia el túnel Office con el nombre de un equipo o sede. |
+| `{$FGT.VPN.PHASE1:"Office-LAN"}` | `Office` | Asocia la fase 2 Office-LAN con Office cuando no llega el nombre por SNMP. Respeta las mayúsculas. Usa el mismo valor para las demás fases 2 de esa VPN. |
+| `{$FGT.VPN.SITE:"Office"}` | `Barcelona` | Asocia la fase 1 Office con un equipo o sede. La asociación específica por fase 2 tiene prioridad. |
 | `{$FGT.CPU.WARN}` y `{$FGT.CPU.CRIT}` | `75` y `90` | Umbrales por equipo. |
 | `{$FGT.FORTICARE}` y `{$FGT.FORTIGUARD}` | `2027-10-31` | Vencimientos declarados por el operador. |
 | `{$FGT.SUPPORT}` y `{$FGT.EOS}` | `2028-06-30` | Fin del contrato de soporte y del soporte del producto. |
@@ -137,7 +152,7 @@ Abre **Informes** desde un equipo o desde la lista filtrada. Elige 24 horas, 7 d
 
 ## Gestión en Rocky Linux
 
-Para instalar también el comando `/usr/local/sbin/zabbixfgt`, añade `--install-cli` a la última línea del bloque de reparación. Puedes usar los mismos subcomandos con `sudo python3 -I repair-rocky-2.1.0.pyz` sin instalar el comando.
+Para instalar también el comando `/usr/local/sbin/zabbixfgt`, añade `--install-cli` a la última línea del bloque de reparación. Puedes usar los mismos subcomandos con `sudo python3 -I repair-rocky-2.1.1.pyz` sin instalar el comando.
 
 | Comando | Operación |
 |---|---|

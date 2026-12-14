@@ -34,6 +34,13 @@ Advertencia|Warning|Aviso
 WAN saturada|Saturated WAN|WAN saturada
 Con problemas|Open problems|Com problemas
 WAN caída|WAN down|WAN inativa
+IPsec por fase 1|IPsec by phase 1|IPsec por fase 1
+Fase 2|Phase 2|Fase 2
+Extremo remoto|Remote endpoint|Extremidade remota
+Buscar VPN|Search VPNs|Pesquisar VPN
+Fase 1, fase 2, sede o IP|Phase 1, phase 2, site or IP|Fase 1, fase 2, local ou IP
+VPN con fallos|VPN issues|VPN com falhas
+VPN parcial|Partial VPN outage|VPN parcial
 VPN caída|VPN down|VPN inativa
 Sin sincronizar|Out of sync|Sem sincronização
 Fuera de SLA|SLA missed|Fora do SLA

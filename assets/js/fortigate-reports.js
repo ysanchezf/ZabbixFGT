@@ -52,7 +52,7 @@ class ZabbixFgtReports {
 					['in', '↓ bps'],
 					['out', '↑ bps']
 				])
-					add('VPN', row.name, label, row[key]);
+					add('VPN', `${row.phase ? row.phase + ' › ' : ''}${row.name} #${row.index}`, label, row[key]);
 			}
 			for (const row of d.ha) {
 				const name = row.hostname?.lastvalue || row.id;

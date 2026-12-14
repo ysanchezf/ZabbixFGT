@@ -6,6 +6,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		super.onInitialize();
 		Object.assign(this, ZabbixFgtCharts);
 		this._eventPages = new Map();
+		this._vpnViews = new Map();
 		this._ifFilters = new Map();
 		this._language = ZabbixFgtI18n.language();
 		this._selected_hostid = null;
@@ -295,6 +296,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		);
 		this._bindWanEditor(container, host, data);
 		this._bindInterfaceEditor(container, host);
+		if (this._selected_tab === 'vpn') ZabbixFgtVpn.bind(this, container, data, host.hostid);
 		const active = this._ifFilters.get(host.hostid);
 		if (active) container.querySelector(`[data-if-filter="${active}"]`)?.click();
 		if (this._selected_tab === 'events')
@@ -311,7 +313,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		if (settings.show_sdwan && data.sdwan.length)
 			tabs.push({ id: 'sdwan', label: 'SD-WAN', icon: '⌁', count: data.sdwan.length });
 		if (settings.show_vpn && (data.vpns.length || data.vpn_active || data.vpn_users))
-			tabs.push({ id: 'vpn', label: 'VPN', icon: '◇', count: data.vpns.length || null });
+			tabs.push({ id: 'vpn', label: 'VPN', icon: '◇', count: data.vpnGroups.length || null });
 		if (settings.show_security && data.security.length)
 			tabs.push({ id: 'security', label: 'Seguridad', icon: '⬡', count: null });
 		if (settings.show_ha && data.ha.length)
@@ -338,9 +340,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			case 'sdwan':
 				return ZabbixFgtEnterprise.sdwan(this, data, settings) + this._sdwanView(data, settings);
 			case 'vpn':
-				return (
-					ZabbixFgtEnterprise.vpn(this, data, host) + ZabbixFgtOps.vpn(this, data) + this._vpnView(data)
-				);
+				return ZabbixFgtVpn.render(this, data);
 			case 'security':
 				return this._securityView(data);
 			case 'ha':
@@ -395,7 +395,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			);
 		if (settings.show_vpn && data.vpn_active)
 			kpis.push(
-				this._numberCard('VPN IPsec', this._num(data.vpn_active), data.vpn_active, 'Túneles activos')
+				this._numberCard('VPN IPsec', this._num(data.vpn_active), data.vpn_active, 'Activos según FortiGate')
 			);
 		if (settings.show_vpn && data.vpn_users)
 			kpis.push(
@@ -591,11 +591,6 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			.join('')}</div>`;
 	}
 
-	_vpnView(data) {
-		return `<div class="zfg-kpis compact">${this._numberCard('Túneles IPsec activos', this._num(data.vpn_active), data.vpn_active, 'Con al menos una SA')}${this._numberCard('Usuarios SSL-VPN', this._num(data.vpn_users), data.vpn_users, 'Sesiones actuales')}</div>
-		<article class="zfg-panel zfg-wide"><div class="zfg-panel-title"><div><h3>Túneles VPN descubiertos</h3><p>Estado individual informado por la MIB de Fortinet</p></div></div>${data.vpns.length ? `<div class="zfg-table-wrap"><table class="zfg-table"><thead><tr><th>Túnel</th><th>Estado</th><th>↓</th><th>↑</th><th>Último dato</th></tr></thead><tbody>${data.vpns.map((row) => `<tr><td><strong>${this._e(row.name)}</strong></td><td><span class="zfg-state ${this._vpnState(row.status)}">${this._vpnState(row.status)}</span></td><td>${this._bits(this._num(row.in))}</td><td>${this._bits(this._num(row.out))}</td><td>${this._itemAge(row.status)}</td></tr>`).join('')}</tbody></table></div>` : this._empty('Sin túneles descubiertos', 'El contador general puede existir aunque el descubrimiento no exponga el nombre de cada túnel.')}</article>`;
-	}
-
 	_securityView(data) {
 		return `<article class="zfg-panel zfg-wide"><div class="zfg-panel-title"><div><h3>Actividad IPS</h3><p>Contadores agregados por segundo; no sustituye el detalle de FortiAnalyzer</p></div></div><div class="zfg-security-grid">${data.security.map((item) => `<div><span>${this._e(this._securityLabel(item.key_))}</span><strong>${this._num(item) === null ? '—' : this._compact(this._num(item))}</strong><small>${this._itemAge(item)}</small></div>`).join('')}</div></article>`;
 	}
@@ -701,8 +696,8 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 				else if (key.includes('.sent[')) row.sent = item;
 				else if (key.includes('.received[')) row.received = item;
 			} else if (key.startsWith('vpn.tunnel.status[')) {
-				const name = (item.name.match(/^VPN\s+(.+?):/) || [null, item.name])[1];
-				groups.vpns[item.itemid] = { name, status: item };
+				const name = (item.name.match(/^VPN\s+(.+):\s+/) || [null, item.name])[1];
+				groups.vpns[key] = { name: name.trim(), status: item };
 			} else if (key.startsWith('ha.') && (match = key.match(/\[fgHaStats\w+\.([\d.]+)\]$/))) {
 				const id = match[1],
 					row = (groups.ha[id] ||= { id });
@@ -819,14 +814,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		}));
 		d.active = exact['zfg.sdwan.active'];
 		d.ha = Object.values(groups.ha).map((r) => ({ ...r, synced: exact[`zfg.ha.synced[${r.id}]`] }));
-		for (const row of d.vpns) {
-			const index = row.status.key_.match(/fgVpnTunEntStatus\.([\d.]+)/)?.[1];
-			const peers = host.config?.vpn || {},
-				tunnel = row.name.trim().toLowerCase();
-			row.site = Object.hasOwn(peers, tunnel) ? peers[tunnel] : null;
-			row.peer = exact[`zfg.vpn.peer[${index}]`]?.lastvalue;
-			row.phase = exact[`zfg.vpn.phase[${index}]`]?.lastvalue;
-		}
+		d.vpnGroups = ZabbixFgtVpn.prepare(this, d.vpns, exact, host.config);
 		d.sensors = Object.values(groups.sensors);
 		d.vdom = Object.values(groups.vdom);
 		return d;

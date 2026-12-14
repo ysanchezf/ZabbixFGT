@@ -152,8 +152,7 @@
 	color: var(--zfg-text);
 	margin: 6px 0;
 }
-.zfg-line,
-.zfg-route {
+.zfg-line {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -165,20 +164,6 @@
 }
 .zfg-line meter {
 	width: 105px;
-}
-.zfg-route span {
-	flex: 1;
-	text-align: center;
-	padding: 6px;
-	border-bottom: 2px dashed var(--zfg-muted);
-}
-.zfg-route .up {
-	color: var(--zfg-green);
-	border-color: currentColor;
-}
-.zfg-route .down {
-	color: var(--zfg-red);
-	border-color: currentColor;
 }
 .zfg-cluster,
 .zfg-consolidated {
@@ -239,4 +224,117 @@
 .zfg-main .zfg-fleet .zfg-summary button.chosen {
 	outline: 1px solid var(--zfg-choice);
 	outline-offset: -2px;
+}
+
+.zfg-geo line.partial {
+	stroke: var(--zfg-amber);
+	stroke-dasharray: 3 2;
+}
+.zfg-kpis.zfg-vpn-cards {
+	grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+}
+.zfg-vpn-cards .zfg-kpi {
+	min-height: 0;
+}
+.zfg-vpn .zfg-table tbody tr {
+	cursor: default;
+}
+.zfg-vpn .zfg-table td:first-child :is(strong, small) {
+	display: inline;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+.zfg-vpn .zfg-panel-title p {
+	font-size: 11px;
+}
+.zfg-vpn {
+	container: zfg-vpn / inline-size;
+}
+.zfg-vpn .zfg-vpn-tools {
+	gap: 8px 16px;
+	font-size: 12px;
+}
+.zfg-vpn-tools input[type='search'] {
+	margin-left: auto;
+	width: min(220px, 100%);
+	min-width: 0;
+	border: 1px solid var(--zfg-border);
+	border-radius: 6px;
+	padding: 6px 10px;
+	color: var(--zfg-text);
+	background: var(--zfg-panel-soft);
+}
+.zfg-vpn-group {
+	border-top: 1px solid var(--zfg-border);
+}
+.zfg-vpn-group summary {
+	display: grid;
+	align-items: center;
+	grid-template-columns: 12px minmax(0, 1fr) 86px minmax(135px, 1fr) repeat(2, 95px);
+	gap: 10px;
+	padding: 12px 8px;
+	font-size: 12px;
+	cursor: pointer;
+	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
+}
+.zfg-vpn-group summary::-webkit-details-marker {
+	display: none;
+}
+.zfg-vpn-group summary::before {
+	content: '';
+	height: 6px;
+	width: 6px;
+	border-right: 2px solid var(--zfg-muted);
+	border-bottom: 2px solid var(--zfg-muted);
+	transform: rotate(-45deg);
+}
+.zfg-vpn-group[open] summary::before {
+	transform: rotate(45deg);
+}
+.zfg-vpn-group[open] summary,
+.zfg-vpn-group summary:hover {
+	background: var(--zfg-panel-soft);
+}
+.zfg-vpn-group .zfg-table-wrap {
+	padding: 4px 0 12px;
+}
+.zfg-vpn-group .zfg-state {
+	justify-self: start;
+	font-size: 10px;
+}
+.zfg-vpn-group .partial {
+	color: var(--zfg-amber);
+	background: color-mix(in srgb, var(--zfg-amber) 12%, transparent);
+}
+.zfg-vpn-rate {
+	text-align: right;
+}
+.zfg-vpn-name small {
+	display: block;
+	margin-top: 4px;
+}
+.zfg-vpn small,
+.zfg-vpn-loose p {
+	color: var(--zfg-muted);
+}
+.zfg-vpn-loose h3 {
+	font-size: 13px;
+	margin: 12px 0 4px;
+	color: var(--zfg-text);
+}
+@container zfg-vpn (max-width: 650px) {
+	.zfg-vpn-group summary {
+		grid-template-columns: 10px minmax(0, 1fr) auto;
+		gap: 6px;
+	}
+	.zfg-vpn-count {
+		grid-column: 2/-1;
+	}
+	.zfg-vpn-rate {
+		display: none;
+	}
+	.zfg-vpn-tools input[type='search'] {
+		margin-left: 0;
+	}
 }

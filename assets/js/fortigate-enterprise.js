@@ -105,9 +105,12 @@ class ZabbixFgtEnterprise {
 							sampled +
 							' / ' +
 							all.length
-						: ratio
-							? 'Filtrar caídas · ' + count + ' equipos'
-							: label;
+						: id === 'vpn'
+							? 'Grupos completos y fases 2 sin agrupar en UP / total · Equipos con caídas totales o parciales · ' +
+								count
+							: ratio
+								? 'Filtrar caídas · ' + count + ' equipos'
+								: label;
 				return `<button class="${level} ${state.filter === id ? 'chosen' : ''}" title="${caption}" data-condition="${id === 'reach' ? 'offline' : id}" ><small>${label}</small><b>${value}</b></button>`;
 			})
 			.join('');
@@ -282,11 +285,6 @@ class ZabbixFgtEnterprise {
      <meter min="0" max="100" low="60" high="85" optimum="100" value="${score ?? 0}"></meter><strong>${score ?? '—'} / 100</strong></div>`;
 		})
 		.join('')}<p>Calidad estimada · consulte Informes → SD-WAN para ver cambios y tendencias.</p></div>`;
-	}
-	static vpn(v, d, host) {
-		const e = (x) => v._e(x);
-		if (!d.vpns.length) return '';
-		return `<div class="zfg-panel zfg-section"><h3>Topología IPsec</h3>${d.vpns.map((r) => `<div class="zfg-route"><b>${e(host.config?.site || host.name)}</b><span class="${v._vpnState(r.status)}">${e(r.phase || r.name)} · ${v._vpnState(r.status)}</span><b>${e([r.site, r.peer].filter(Boolean).join(' · ') || r.name)}</b></div>`).join('')}</div>`;
 	}
 	static ha(v, d) {
 		return `<div class="zfg-cluster">${d.ha

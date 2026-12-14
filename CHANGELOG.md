@@ -1,5 +1,12 @@
 # Cambios
 
+## 2.1.1
+
+- Agrupa las VPN IPsec por nombre de fase 1 de cada equipo y muestra sus fases 2 al desplegar la fila. Permite buscar por nombre, sede o IP y conserva la búsqueda y los grupos abiertos al refrescar.
+- Señala las caídas parciales en la pestaña VPN, la vista global y el mapa. Conserva los informes por fase 2 y el contador IPsec nativo.
+- Usa los datos de ZabbixFGT Advanced 2.1.0 o una macro de texto por fase 2. Mantiene visibles por separado las fases 2 sin asociación.
+- Incluye el instalador de Rocky Linux con actualización desde 2.1.0 y pruebas de regresión de la agrupación.
+
 ## 2.1.0
 
 - Integra la salud operativa WAN, VPN, HA, SD-WAN y licencias en los indicadores aunque no haya triggers abiertos.

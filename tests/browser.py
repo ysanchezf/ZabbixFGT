@@ -238,6 +238,35 @@ with sync_playwright() as tool:
     expect(page.locator('[data-events]')).to_contain_text("2 / 2")
     page.locator('[data-tab="vpn"]').click()
     expect(page.locator('.zfg-content')).to_contain_text("1 UP")
+    expect(page.locator('.zfg-vpn-loose')).to_contain_text('Office')
+    page.evaluate('''() => {
+        const h=widget._payload.hosts[0], rows=h.items;
+        window.beforeVPN=rows.slice();
+        const extra = (key_,lastvalue,name=key_)=>rows.push({itemid:String(rows.length+1),
+            key_,lastvalue,name,state:0,lastclock:widget._now()});
+        extra('zfg.vpn.phase[1]','Central');
+        extra('zfg.vpn.phase[2]','Central');
+        extra('vpn.tunnel.status[fgVpnTunEntStatus.2]',1,'VPN Backup: Tunnel Status');
+        refresh();
+    }''')
+    group = page.locator('.zfg-vpn-group')
+    expect(group).to_have_count(1)
+    expect(group.locator('summary')).to_contain_text('Parcial')
+    expect(group.locator('tbody tr')).to_have_count(0)
+    expect(page.locator('[data-tab="vpn"] b')).to_have_text('1')
+    group.locator('summary').click()
+    expect(group.locator('tbody tr:visible')).to_have_count(2)
+    search = page.locator('.zfg-vpn-tools input')
+    search.fill('none')
+    expect(group).to_be_hidden()
+    search.fill('BACKUP')
+    expect(group).to_be_visible()
+    page.evaluate('refresh()')
+    expect(group.locator('tbody tr:visible')).to_have_count(2)
+    expect(search).to_have_value('BACKUP')
+    expect(search).to_be_focused()
+    search.fill('')
+    page.evaluate('widget._payload.hosts[0].items=beforeVPN; refresh()')
     page.locator('[data-report]').click()
     page.locator('[data-window]').select_option('0')
     page.locator('[data-scope]').select_option('WAN')
