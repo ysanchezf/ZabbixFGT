@@ -13,6 +13,7 @@ use Zabbix\Widgets\CWidgetForm;
 use Zabbix\Widgets\Fields\CWidgetFieldCheckBox;
 use Zabbix\Widgets\Fields\CWidgetFieldMultiSelectHost;
 use Zabbix\Widgets\Fields\CWidgetFieldNumericBox;
+use Zabbix\Widgets\Fields\CWidgetFieldIntegerBox;
 use Zabbix\Widgets\Fields\CWidgetFieldTextBox;
 
 class WidgetForm extends CWidgetForm {
@@ -27,7 +28,8 @@ class WidgetForm extends CWidgetForm {
 				->setDefault('(wan|internet|isp|outside|uplink|broadband|sdwan)'))
 			->addField((new CWidgetFieldTextBox('expected_down_regex', _('Expected DOWN interface regular expression')))
 				->setDefault('^(ssl\\.|quarantine\\.|onboarding\\.|fortilink)$'))
-			->addField((new CWidgetFieldNumericBox('history_hours', _('History period (hours)')))->setDefault(12))
+			->addField((new CWidgetFieldIntegerBox('history_hours', _('History period (hours)'), 1, 168))->setDefault(12))
+			->addField((new CWidgetFieldIntegerBox('stale_minutes', _('Data freshness (minutes, 1-1440)'), 1, 1440))->setDefault(15))
 			->addField((new CWidgetFieldCheckBox('enable_auto_rotation', _('Enable automatic firewall rotation')))->setDefault(0))
 			->addField((new CWidgetFieldNumericBox('page_display_period', _('Firewall display period (seconds, 0 = off)')))->setDefault(30))
 

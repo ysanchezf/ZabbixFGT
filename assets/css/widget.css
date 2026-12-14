@@ -52,6 +52,7 @@ div.dashboard-widget-obsernia_fortigate_overview .obsernia-fortigate-root {
 .obsernia-fortigate-root * { box-sizing: border-box; }
 
 .obsernia-fortigate-root {
+	container-type: inline-size;
 	background: var(--fg-bg);
 	color: var(--fg-text);
 	font-size: 12px;
@@ -79,7 +80,6 @@ div.dashboard-widget-obsernia_fortigate_overview .obsernia-fortigate-root {
 .fg-host strong { display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg-text);font-size:11px;font-weight:750;line-height:15px; }
 .fg-host small { display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:color-mix(in srgb,var(--fg-text) 68%,var(--fg-muted));font-size:9px;line-height:13px;margin:0; }
 .fg-count { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; color: #fff; background: var(--fg-red); font-size: 9px; }
-.fg-count.recovered { color: var(--fg-green); background: color-mix(in srgb,var(--fg-green) 16%,var(--fg-panel)); border: 1px solid color-mix(in srgb,var(--fg-green) 38%,var(--fg-border)); }
 .fg-rotation { display: grid; grid-template-columns: 15px auto; align-items: center; gap: 1px 5px; margin-top: auto; padding: 8px; border: 1px solid var(--fg-border); border-radius: 7px; color: var(--fg-text); background: var(--fg-panel-soft); }
 .fg-rotation span { grid-row: 1 / 3; color: var(--fg-accent); font-size: 15px; }
 .fg-rotation b { font-size: 9px; }
@@ -109,7 +109,7 @@ div.dashboard-widget-obsernia_fortigate_overview .obsernia-fortigate-root {
 .fg-title h2 { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; line-height: 1.2; color: var(--fg-text); }
 .fg-title p { margin: 3px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-muted); font-size: 10px; }
 .fg-source { display:inline-flex;align-items:center;margin-left:6px;padding:1px 6px;border-radius:999px;background:var(--fg-panel-soft);color:var(--fg-muted);font-size:9px;font-weight:700;letter-spacing:.02em;vertical-align:1px }
-.fg-status-icon { display: grid; place-items: center; width: 27px; height: 27px; flex: none; border-radius: 8px; color: transparent !important; }
+.fg-status-icon { display: grid; place-items: center; width: 27px; height: 27px; flex: none; border-radius: 8px; color: var(--fg-panel) !important; }
 .fg-header-actions { display: flex; align-items: center; gap: 7px; flex: none; }
 .fg-header-actions a { padding: 5px 8px; border: 1px solid var(--fg-border); border-radius: 6px; color: var(--fg-text); background: var(--fg-panel-soft); text-decoration: none; font-size: 10px; }
 .fg-health { padding: 5px 9px; border-radius: 12px; font-weight: 700; font-size: 10px; }
@@ -128,7 +128,7 @@ div.dashboard-widget-obsernia_fortigate_overview .obsernia-fortigate-root {
 .fg-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 13px; color: var(--fg-muted); background: var(--fg-panel); border-top: 1px solid var(--fg-border); font-size: 9px; }
 .fg-footer a { color: var(--fg-accent); text-decoration: none; }
 .fg-footer a:hover { text-decoration: underline; }
-.fg-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px,1fr)); gap: 8px; margin-bottom: 10px; align-items: stretch; }
+.fg-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); gap: 8px; margin-bottom: 10px; align-items: stretch; }
 .fg-kpis.compact { grid-template-columns: repeat(2, minmax(180px, 260px)); }
 .fg-kpi { display: flex; flex-direction: column; align-items: stretch; min-width: 0; min-height: 118px; padding: 10px 10px 9px; overflow: visible; border: 1px solid var(--fg-border); border-top: 3px solid var(--fg-blue); border-radius: 9px; color: var(--fg-text); background: var(--fg-panel); text-align: left; cursor: pointer; box-shadow: 0 2px 7px rgba(20,30,40,.04); }
 .fg-kpi.ok, .fg-kpi.neutral { border-top-color: var(--fg-green); }
@@ -259,12 +259,7 @@ div.dashboard-widget-obsernia_fortigate_overview .obsernia-fortigate-root {
 .fg-problems { margin-top: 8px; }
 .fg-problems > div { display: grid; grid-template-columns: 7px minmax(0,1fr) auto; align-items: center; gap: 6px; padding: 5px 2px; border-top: 1px solid var(--fg-border); }
 .fg-problems span { width: 6px; height: 6px; border-radius: 50%; background: var(--fg-muted); }.fg-problems .sev-2,.fg-problems .sev-3 { background: var(--fg-amber); }.fg-problems .sev-4,.fg-problems .sev-5 { background: var(--fg-red); }
-.fg-problems .state-recovered{background:var(--fg-green)}.fg-problems>div.is-recovered{padding-left:5px;border-radius:5px;background:color-mix(in srgb,var(--fg-green) 7%,transparent)}
-.fg-problems strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; }.fg-problems small { display:flex;align-items:center;gap:6px;color:var(--fg-muted);font-size:8px;white-space:nowrap }.fg-problems em{padding:2px 5px;border-radius:8px;font-style:normal;font-weight:800}.fg-problems .fg-recovered{color:var(--fg-green);background:color-mix(in srgb,var(--fg-green) 13%,transparent)}.fg-problems .fg-current-down{color:var(--fg-red);background:color-mix(in srgb,var(--fg-red) 13%,transparent)}
-.fg-recovered-group { margin-top: 8px; border: 1px solid color-mix(in srgb,var(--fg-green) 28%,var(--fg-border)); border-radius: 7px; background: color-mix(in srgb,var(--fg-green) 5%,var(--fg-panel)); }
-.fg-recovered-group summary { padding: 7px 9px; color: var(--fg-green); cursor: pointer; font-size: 8px; font-weight: 750; }
-.fg-recovered-group[open] summary { border-bottom: 1px solid var(--fg-border); }
-.fg-recovered-group .fg-problems { margin: 0; padding: 0 7px 5px; }
+.fg-problems strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; }.fg-problems small { display:flex;align-items:center;gap:6px;color:var(--fg-muted);font-size:8px;white-space:nowrap }
 .fg-all-good { margin-top: 9px; padding: 10px; border-radius: 7px; color: var(--fg-green); background: color-mix(in srgb,var(--fg-green) 9%,transparent); text-align: center; font-weight: 700; }
 
 .fg-table-wrap { width: 100%; overflow: auto; }
@@ -295,21 +290,66 @@ div.dashboard-widget-obsernia_fortigate_overview .obsernia-fortigate-root {
 .fg-modal-chart{display:block;width:100%!important;max-width:100%!important;min-width:0;height:clamp(210px,30vh,310px);border-radius:7px;background:var(--fg-panel)}.fg-modal-section:only-child .fg-modal-chart{height:clamp(260px,48vh,480px)}
 .fg-chart-stats{display:grid;gap:5px;width:100%;min-width:0;margin-top:7px}.fg-chart-stats>div{display:grid;grid-template-columns:8px minmax(120px,1.5fr) repeat(4,minmax(75px,1fr));align-items:center;gap:8px;min-width:0;padding:6px 8px;border-radius:6px;background:var(--fg-panel)}.fg-chart-stats i{width:8px;height:8px;border-radius:50%}.fg-chart-stats strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg-text);font-size:10px;font-weight:800}.fg-chart-stats span{color:color-mix(in srgb,var(--fg-text) 70%,var(--fg-muted));font-size:8px;white-space:nowrap}.fg-chart-stats b{color:var(--fg-text);font-size:9px}
 
-@media (max-width: 1050px) {
+@container (max-width: 1050px) {
 	.fg-shell{grid-template-columns:190px minmax(0,1fr)}
 	.fg-kpis{grid-template-columns:repeat(3,minmax(150px,1fr))}
 	.fg-sensor-grid{grid-template-columns:repeat(2,minmax(170px,1fr))}
 	.fg-interface-options{grid-template-columns:repeat(2,minmax(150px,1fr))}
 }
-@media (max-width: 760px) {
+@container (max-width: 760px) {
 	.fg-shell,.fg-shell.is-sidebar-collapsed{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
 	.fg-sidebar{padding:7px;border-right:0;border-bottom:1px solid var(--fg-border)}
 	.fg-brand,.fg-search,.fg-sidebar-toggle,.fg-rotation{display:none!important}.fg-host-list{flex-direction:row;gap:5px;overflow-x:auto;overflow-y:hidden}.fg-host,.fg-shell.is-sidebar-collapsed .fg-host{display:grid;grid-template-columns:9px minmax(0,1fr) auto;place-items:initial;min-width:180px;width:180px;height:50px!important;min-height:50px;max-height:50px;margin:0;padding:8px;overflow:hidden}.fg-shell.is-sidebar-collapsed .fg-host-info{display:grid}.fg-shell.is-sidebar-collapsed .fg-host .fg-dot{width:8px;height:8px}.fg-shell.is-sidebar-collapsed .fg-count{position:static;min-width:18px;height:18px;padding:0 5px;font-size:9px}
 	.fg-header{align-items:flex-start;padding:8px}.fg-header-actions a{display:none}.fg-two-columns,.fg-sdwan-grid,.fg-ha-grid{grid-template-columns:1fr}.fg-kpis{grid-template-columns:repeat(2,minmax(140px,1fr))}.fg-security-grid,.fg-sensor-grid{grid-template-columns:1fr}
 	.fg-map-title{align-items:flex-start;flex-direction:column}.fg-map-controls{width:100%;align-items:flex-start;justify-content:space-between}.fg-map-summary{justify-content:flex-start}.fg-port-grid{grid-template-columns:repeat(auto-fill,minmax(82px,1fr))}
 	.fg-panel-actions{align-items:flex-end;flex-direction:column}.fg-wan-editor label,.fg-interface-regex{grid-template-columns:1fr}.fg-interface-options{grid-template-columns:1fr}.fg-config-button{font-size:0}.fg-config-button::first-letter{font-size:12px}
-	.fg-chart-stats>div{grid-template-columns:8px minmax(105px,1fr) repeat(2,minmax(80px,1fr))}.fg-chart-stats span:nth-last-child(-n+2){display:none}
+}
+@media (max-width: 760px) {
+	.fg-chart-stats>div { grid-template-columns: 8px 1fr 1fr; }
+	.fg-chart-stats strong { grid-column: 2 / -1; }
+	.fg-chart-stats span:nth-child(odd) { grid-column: 2; }
 }
 @media (max-height: 650px) {
 	.fg-modal-card{max-height:calc(100vh - 16px);padding:12px}.fg-periods{margin:8px 0 6px}.fg-modal-chart,.fg-modal-section:only-child .fg-modal-chart{height:clamp(210px,43vh,300px)}
 }
+
+/* ZabbixFGT: multi-host view */
+.obsernia-fortigate-root [hidden] { display: none !important; }
+.fg-fleet-button, .fg-fleet td button {
+	display: block;
+	padding: 6px 9px;
+	background: transparent;
+	border: 1px solid var(--fg-border);
+	border-radius: 6px;
+	color: var(--fg-text);
+	font-size: 12px;
+	font-weight: 600;
+	cursor: pointer;
+	text-align: left;
+}
+.fg-fleet-button { margin-bottom: 8px; }
+.fg-fleet-button.is-active, .fg-fleet-button:hover, .fg-fleet td button:hover {
+	background: var(--fg-panel-soft);
+	border-color: var(--fg-green);
+	color: var(--fg-green);
+}
+.fg-shell.is-sidebar-collapsed .fg-fleet-button span { display: none; }
+.fg-fleet table { font-size: 12px; background: var(--fg-panel); }
+.fg-fleet td button {
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	border: 0;
+	color: var(--fg-green);
+}
+.fg-totals {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 16px;
+	padding: 10px 16px;
+	background: var(--fg-panel);
+	border-bottom: 1px solid var(--fg-border);
+}
+.fg-totals span { display: flex; align-items: center; gap: 6px; }
+.fg-problems strong a { color: inherit; text-decoration: underline; }
+.fg-problems strong a:hover { color: var(--fg-green); }

@@ -15,7 +15,8 @@ $form
 	->addField(new CWidgetFieldMultiSelectHostView($data['fields']['hostids']))
 	->addField(new CWidgetFieldTextBoxView($data['fields']['wan_regex']))
 	->addField(new CWidgetFieldTextBoxView($data['fields']['expected_down_regex']))
-	->addField(new CWidgetFieldNumericBoxView($data['fields']['history_hours']))
+	->addField(new CWidgetFieldIntegerBoxView($data['fields']['history_hours']))
+	->addField(new CWidgetFieldIntegerBoxView($data['fields']['stale_minutes']))
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['enable_auto_rotation']))
 	->addField(new CWidgetFieldNumericBoxView($data['fields']['page_display_period']))
 	->addFieldset(

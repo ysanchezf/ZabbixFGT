@@ -9,13 +9,7 @@
 /** @var CView $this */
 /** @var array $data */
 
-$payload = base64_encode(json_encode($data['payload'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
-	| JSON_INVALID_UTF8_SUBSTITUTE));
-
-$root = (new CDiv())
-	->addClass('obsernia-fortigate-root')
-	->setAttribute('data-payload', $payload);
-
 (new CWidgetView($data))
-	->addItem($root)
+	->addItem((new CDiv())->addClass('obsernia-fortigate-root'))
+	->setVar('fortigate', $data['payload'])
 	->show();
