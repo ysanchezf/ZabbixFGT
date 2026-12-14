@@ -6,12 +6,12 @@ const manifest = require('../manifest.json');
 const scripts = manifest.assets.js.map((name) =>
 	fs.readFileSync(path.join(__dirname, '../assets/js', name), 'utf8')
 );
-const { Widget, Metrics, Client } = new Function(
+const { Widget, Metrics, Client, Ops, Export, Reports, Fleet } = new Function(
 	'CWidget',
 	scripts.join('\n') +
 		'\nreturn {Widget: ' +
 		manifest.widget.js_class +
-		', Metrics: ZabbixFgtMetrics, Client: ZabbixFgtClient};'
+		', Metrics: ZabbixFgtMetrics, Client: ZabbixFgtClient, Ops: ZabbixFgtOps, Export: ZabbixFgtExport, Reports: ZabbixFgtReports, Fleet: ZabbixFgtFleet};'
 )(
 	class {
 		onInitialize() {}
@@ -137,4 +137,89 @@ test('charts batch requests, deduplicate IDs and reuse results for one refresh',
 	);
 	client.close();
 	assert.equal(client.cache.size, 0);
+});
+
+test('contract capacity in each direction, site thresholds, exclusions, SLA and license windows', () => {
+	const v = widget();
+	const source = {
+		...host,
+		config: {
+			exclude: 'port1',
+			thresholds: { cpu_warn: 62 },
+			links: {
+				port2: { download: 100e6, upload: 50e6, latency: 12, isp: 'Fibra' }
+			}
+		},
+		items: [
+			item('net.if.in[ifHCInOctets.1]', 33, 'Interface port1(): Input'),
+			item('net.if.in[ifHCInOctets.2]', 50e6, 'Interface port2(): Input'),
+			item('net.if.out[ifHCOutOctets.2]', 45e6, 'Interface port2(): Output'),
+			item(
+				'sdwan_health.latency[fgVWLHealthCheckLinkLatency.8.2]',
+				13,
+				'SD-WAN [Internet]:[port2]: latency'
+			),
+			item('fgate.service.expire["fw"]', now + 4 * 86400, 'Service [FortiCare]: Expiry'),
+			item('fgate.service.license["fw"]', 1, 'Service [FortiCare]: License')
+		]
+	};
+	const data = v._prepare(source);
+	assert.equal(v._settings(source).cpu_warn, 62);
+	assert.equal(data.interfaces.length, 1);
+	assert.equal(data.interfaces[0].is_wan, true);
+	assert.equal(Ops.capacity(v, data.interfaces[0]).util, 90);
+	assert.equal(Ops.sla(v, data.sdwan[0], v._settings(source)).level, 'crit');
+	assert.equal(data.licenses[0].level, 'crit');
+	assert.equal(data.licenses[0].days, 4);
+	assert.equal(data.licenses[0].name, 'FortiCare');
+	assert.equal(Reports.jobs(v, [source], 'WAN').length, 2);
+});
+
+test('gaps, hourly trends, leap month, CSV formula handling', () => {
+	assert.equal(
+		Metrics.segments(
+			[
+				[1, 1],
+				[60, 3],
+				[2000, 4]
+			],
+			3600,
+			15
+		).length,
+		2
+	);
+	assert.equal(
+		Metrics.segments(
+			[
+				[1, 1, 0, 2, 60, true],
+				[3601, 2, 0, 2, 60, true]
+			],
+			43200,
+			15
+		).length,
+		1
+	);
+	const [a, b] = Reports.range(new Date(2024, 2, 15).getTime() / 1000, 0);
+	assert.equal(new Date(a * 1000).getMonth(), 1);
+	assert.equal(new Date(b * 1000).getMonth(), 2);
+	assert.equal(Export.csv([['=1+1', 'a"b', -4]]), '"\'=1+1","a""b","-4"');
+});
+
+test('fleet ordering and NOC priority across 10, 50 and 100 simulated hosts', () => {
+	const v = widget();
+	for (const n of [10, 50, 100]) {
+		const rows = Array.from({ length: n }, (_, i) =>
+			Fleet.row(v, {
+				...host,
+				hostid: String(i + 1),
+				name: 'FGT' + i,
+				items: [item(cpu), item('icmpping', i === n - 1 ? '0' : '1')]
+			})
+		);
+		const sorted = Fleet.sorted(rows, { sort: 1 });
+		assert.equal(sorted[0].host.hostid, String(n));
+		const page = Fleet.nocRows(sorted, { _nocPage: 1 });
+		assert.equal(page[0].host.hostid, String(n));
+		assert.ok(page.length <= 8);
+	}
 });

@@ -1,5 +1,7 @@
 """Optional smoke test with simulated Zabbix responses. Run from the repository root."""
 import json
+from zipfile import ZipFile
+from xml.etree import ElementTree
 import re
 import shutil
 import sys
@@ -48,6 +50,10 @@ for metric, value in [("latency", 18), ("jitter", 3), ("loss", 0), ("state", 0)]
     add(f"sdwan_health.{metric}[fgVWLHealthCheckLink{metric.title()}.8.1]", value,
         f"SD-WAN [Internet]:[wan1]: {metric}")
 
+add('fgate.service.expire["fc"]', now + 86400 * 6, "Service [FortiCare]: Expiry")
+add('fgate.service.license["fc"]', 1, "Service [FortiCare]: License")
+add('vpn.tunnel.status[fgVpnTunEntStatus.1]', 2, 'VPN Office: Status')
+
 hosts = []
 for i, name in enumerate(["Madrid", "Barcelona", "Sevilla", "Valencia", "Lima", "Bogotá"], 1):
     events = []
@@ -58,6 +64,9 @@ for i, name in enumerate(["Madrid", "Barcelona", "Sevilla", "Valencia", "Lima", 
                       items=[] if i == 4 else items[:4] if i != 1 else items, detail=i == 1,
                       problems=events, problem_count=len(events)))
 
+hosts[0].update(groups=["Norte"], inventory=dict(location_lat="40.4", location_lon="-3.7"),
+                config=dict(site="Madrid", links=dict(wan1=dict(download=500000000, upload=100000000,
+                                                                isp="Fibra Norte", latency=15))))
 calls = []
 
 
@@ -74,6 +83,15 @@ def respond(route):
                 for n in range(61)
             ]
         result = dict(history=history, until=now, partial=False)
+    elif body["fg_mode"] == "events":
+        result = dict(events=hosts[0]['problems'], total=21, page=body['fg_page'])
+    elif body["fg_mode"] == "report":
+        key = items[int(body["fg_items"][0])-1]["key_"]
+        traffic = ".out[" in key or ".in[" in key
+        assert 27 <= (body["fg_until"]-body["fg_from"])/86400 <= 32
+        result = dict(count=100, partial=False, coverage=92, failed=None if traffic else 45,
+                      percent=None if traffic else 98, events=[], changes=0, outages=0,
+                      bytes=8e9 if traffic else None, p95=543 if traffic else None)
     else:
         result = dict(hostid=body["fg_hostid"], items=items)
     route.fulfill(json={"fortigate": result})
@@ -170,7 +188,7 @@ with sync_playwright() as tool:
         widget._body = document.querySelector('.dashboard-grid-widget-body');
         widget.onInitialize();
         widget.setContents({body:'<div class="obsernia-fortigate-root"></div>',fortigate:payload});
-    }""", dict(hosts=hosts, settings=settings, generated_at=now))
+    }""", dict(hosts=hosts, settings=settings, generated_at=now, dashboard=[now-7200,now]))
     page.wait_for_function("widget._compactHistory?.until > 0")
     assert len(calls) == 1 and len(calls[0]["fg_items"]) == 4
     expect(page.locator('[data-tab="ha"]')).to_have_count(0)
@@ -186,18 +204,122 @@ with sync_playwright() as tool:
     page.locator('[data-hours="12"]').click()
     expect(page.locator("[data-history-status]")).to_contain_text("12 h")
     assert calls[-1]["fg_hours"] == 12
+    page.locator('[data-hours="2160"]').click()
+    expect(page.locator("[data-history-status]")).to_contain_text("2160 h")
+    page.locator('[data-hours="0"]').click()
+    expect(page.locator("[data-history-status]")).to_contain_text("Dashboard")
+    assert calls[-1]["fg_dashboard"] == 1
     page.keyboard.press("Escape")
     expect(page.locator(".zfg-modal")).to_have_count(0)
+    page.locator('[data-wan-editor-toggle]').click()
+    page.locator('[data-wan-editor-input]').fill('port9, port7')
+    page.evaluate("""() => {
+        window.refresh = () => widget.setContents({
+          body:'<div class="obsernia-fortigate-root"></div>',fortigate:widget._payload});
+        widget._payload.settings.enable_auto_rotation=1;
+        widget._payload.settings.page_display_period=60;
+        refresh();
+        window.rotation=widget._rotationTimer;
+        refresh();
+    }""")
+    assert page.evaluate("rotation===widget._rotationTimer && !!rotation")
+    expect(page.locator('[data-wan-editor-input]')).to_have_value('port9, port7')
+    expect(page.locator('[data-wan-editor-input]')).to_be_focused()
+    expect(page.locator(".zfg-port:visible")).to_have_count(1)
+    page.locator('[data-wan-editor-cancel]').click()
+    page.locator('[data-tab="inventory"]').click()
+    expect(page.locator('.zfg-content')).to_contain_text("FortiCare")
+    page.locator('[data-tab="events"]').click()
+    page.locator('[data-next]').click()
+    expect(page.locator('[data-events]')).to_contain_text("2 / 2")
+    page.evaluate("refresh()")
+    expect(page.locator('[data-events]')).to_contain_text("2 / 2")
+    page.locator('[data-tab="vpn"]').click()
+    expect(page.locator('.zfg-content')).to_contain_text("1 UP")
+    page.locator('[data-report]').click()
+    page.locator('[data-window]').select_option('0')
+    page.locator('[data-scope]').select_option('WAN')
+    page.locator('[data-run]').click()
+    expect(page.locator('[data-result] tbody tr')).to_have_count(6)
+    expect(page.locator('[data-progress]')).to_contain_text('6 / 6')
+    page.locator('[data-rank]').select_option('bytes')
+    expect(page.locator('[data-result] tbody tr')).to_have_count(4)
+    with page.expect_download() as downloaded:
+        page.locator('.zfg-report [data-export="Excel"]').click()
+    with ZipFile(downloaded.value.path()) as book:
+        assert not book.testzip()
+        rows = ElementTree.fromstring(book.read("xl/worksheets/sheet1.xml"))
+        assert len(rows.findall(".//{*}row")) == 5
+    with page.expect_download() as csv:
+        page.locator('.zfg-report [data-export="CSV"]').click()
+    assert 'Fibra Norte' in csv.value.path().read_text()
+    page.keyboard.press("Escape")
+    page.locator('[data-lang]').select_option('en')
+    expect(page.locator('[data-tab="overview"]')).to_contain_text("Overview")
+    page.locator('[data-lang]').select_option('pt')
+    expect(page.locator('[data-tab="overview"]')).to_contain_text("Visão geral")
+    page.locator('[data-lang]').select_option('es')
+    print("OK: refresh, editor, rotation, events, inventory, VPN, reports, exports and locales")
     page.locator('[data-tab="sdwan"]').click()
     expect(page.locator(".zfg-sdwan")).to_have_count(1)
+    expect(page.locator(".zfg-sdwan")).to_contain_text("Incumple")
     page.locator(".zfg-fleet-button").click()
     expect(page.locator(".zfg-fleet tbody tr")).to_have_count(6)
     expect(page.locator(".zfg-fleet tbody tr").first).to_contain_text("Sevilla")
+    page.locator('[data-map]').click()
+    expect(page.locator('.zfg-geo circle')).to_have_count(1)
+    page.locator('[data-map]').click()
+    page.locator('[data-sort="0"]').click()
+    expect(page.locator(".zfg-fleet tbody tr").first).to_contain_text("Barcelona")
+    page.locator('[data-choice="group"]').select_option("Norte")
+    expect(page.locator(".zfg-fleet tbody tr")).to_have_count(1)
+    page.evaluate("refresh()")
+    expect(page.locator(".zfg-fleet tbody tr")).to_have_count(1)
+    page.locator('[data-reset]').click()
+    page.locator('[data-noc]').click()
+    expect(page.locator('.zfg-noc')).to_have_count(1)
+    expect(page.locator('.zfg-sidebar')).to_be_hidden()
+    page.locator('[data-noc]').click()
+    expect(page.locator('.zfg-sidebar')).to_be_visible()
+    for size in (320, 460, 810, 1800, 1280):
+        page.evaluate("size => widget._body.parentElement.style.width=size+'px'", size)
+        page.wait_for_function("!document.querySelector('.zfg-shell').getAnimations().length")
+        bounds = page.evaluate("""() => {
+            const g=document.querySelector('.zfg-main');
+            return [g.scrollWidth-g.clientWidth, g.querySelector('.zfg-content').clientHeight];
+        }""")
+        assert bounds[0] <= 1 and bounds[1] > 80, (size, bounds)
+    print("OK: responsive overview table, site map, NOC, group filtering and sorting")
     page.locator(".zfg-search input").fill("Barc")
     expect(page.locator(".zfg-fleet tbody tr:visible")).to_have_count(1)
     page.locator('[data-select="2"]').click()
     expect(page.locator(".zfg-title h2")).to_have_text("FG-Barcelona")
     assert any(c["fg_mode"] == "detail" and c["fg_hostid"] == "2" for c in calls)
+    page.evaluate("""() => {
+        const host=widget._payload.hosts[1];
+        const ha = (key_,lastvalue)=>({key_,lastvalue,name:key_,lastclock:widget._now(),state:0});
+        host.items.push(ha('ha.serialnumber[fgHaStatsSerial.1]','A'),
+          ha('ha.primary.serialnumber[fgHaStatsMasterSerial.1]','A'),
+          ha('ha.firmware[fgHaStatsFirmware.1]','v7.4.9'),
+          ha('ha.serialnumber[fgHaStatsSerial.2]','B'),
+          ha('ha.firmware[fgHaStatsFirmware.2]','v7.4.8'),
+          ha('ha.sync.status[fgHaStatsSyncStatus.2]','0'));
+        refresh();
+    }""")
+    page.locator('[data-tab="ha"]').click()
+    expect(page.locator('.zfg-content')).to_contain_text("Primario")
+    expect(page.locator('.zfg-content')).to_contain_text("Secundario")
+    expect(page.locator('.zfg-content')).to_contain_text("Versiones de firmware distintas")
+    page.locator(".zfg-search input").fill("")
+    page.locator(".zfg-fleet-button").click()
+    for size in (10, 50, 100):
+        page.evaluate("""n=>{
+            const host=widget._payload.hosts[0];
+            widget._payload.hosts=Array.from({length:n},(_,i)=>({...host,hostid:String(i+1),name:'Sede '+i}));
+            refresh();
+        }""", size)
+        expect(page.locator(".zfg-fleet tbody tr")).to_have_count(size)
+    print("OK: HA roles, differing versions, 10/50/100 hosts in Chromium")
     page.evaluate("widget.onDeactivate()")
     assert not errors, errors
     print("OK: overview, filters, history, modal, SD-WAN, fleet, search, lazy detail")

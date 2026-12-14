@@ -52,8 +52,8 @@ final class HistoryService {
 		$history = [];
 		foreach ($this->buckets as $id => $points) {
 			ksort($points);
-			foreach ($points as [$clock, $sum, $min, $max, $count]) {
-				$history[$id][] = [$clock, $sum / $count, $min, $max, $count];
+			foreach ($points as [$clock, $sum, $min, $max, $count, $trend]) {
+				$history[$id][] = [$clock, $sum / $count, $min, $max, $count, $trend];
 			}
 		}
 		return ['history' => $history, 'partial' => $this->partial, 'until' => $this->until];
@@ -81,7 +81,7 @@ final class HistoryService {
 			}
 			$this->covered[$id][$hour] = true;
 			$this->add($id, $hour + 1800, (float) $row['value_avg'], (float) $row['value_min'],
-				(float) $row['value_max'], $count);
+				(float) $row['value_max'], $count, true);
 		}
 	}
 
@@ -122,11 +122,11 @@ final class HistoryService {
 		}
 	}
 
-	private function add(string $id, int $clock, float $avg, float $min, float $max, int $num): void {
+	private function add(string $id, int $clock, float $avg, float $min, float $max, int $num, bool $trend = false): void {
 		$index = min(self::BUCKETS - 1, intdiv(($clock - $this->from) * self::BUCKETS,
 			max(1, $this->until - $this->from)));
-		[$last, $sum, $low, $high, $n] = $this->buckets[$id][$index] ?? [$clock, 0, $min, $max, 0];
+		[$last, $sum, $low, $high, $n, $hourly] = $this->buckets[$id][$index] ?? [$clock, 0, $min, $max, 0, false];
 		$this->buckets[$id][$index] = [max($last, $clock), $sum + $avg * $num,
-			min($low, $min), max($high, $max), $n + $num];
+			min($low, $min), max($high, $max), $n + $num, $hourly || $trend];
 	}
 }

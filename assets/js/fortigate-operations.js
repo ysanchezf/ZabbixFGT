@@ -1,0 +1,231 @@
+/* ZabbixFGT · operational metrics and detail pages */
+class ZabbixFgtOps {
+	static capture(v) {
+		const root = v._body,
+			hostid = v._selected_hostid;
+		const scroll = ['.zfg-content', '.zfg-host-list', '.zfg-table-wrap', '.zfg-tabs'].map((q) => {
+			const el = root.querySelector(q);
+			return [q, el?.scrollLeft || 0, el?.scrollTop || 0];
+		});
+		const editors = ['.zfg-interface-editor', '.zfg-wan-editor', '.zfg-search'].map((q) => {
+			const el = root.querySelector(q);
+			if (!el || el.hidden) return null;
+			return [
+				q,
+				Array.from(el.querySelectorAll('input,textarea'), (f) => [
+					f.value,
+					f.checked,
+					f === document.activeElement,
+					f.selectionStart,
+					f.selectionEnd
+				])
+			];
+		});
+		return () => {
+			if (v._selected_hostid !== hostid) return;
+			for (const [q, x, y] of scroll) root.querySelector(q)?.scrollTo(x, y);
+			for (const [q, fields] of editors.filter(Boolean)) {
+				const el = root.querySelector(q);
+				if (!el) continue;
+				el.hidden = false;
+				el.querySelectorAll('input,textarea').forEach((f, i) => {
+					if (!fields[i]) return;
+					const [value, checked, focus, start, end] = fields[i];
+					f.value = value;
+					f.checked = checked;
+					if (focus) {
+						f.focus({ preventScroll: true });
+						if (start !== null) f.setSelectionRange(start, end);
+					}
+				});
+			}
+		};
+	}
+	static capacity(view, row) {
+		const speed = view._num(row.speed);
+		const link = row.contract || {};
+		const down = link.download || speed,
+			up = link.upload || speed;
+		const pct = (value, limit) => (value !== null && limit > 0 ? (value * 100) / limit : null);
+		const incoming = pct(view._num(row.in), down),
+			outgoing = pct(view._num(row.out), up);
+		const levels = [incoming, outgoing].filter((v) => v !== null);
+		return { down, up, incoming, outgoing, util: levels.length ? Math.max(...levels) : null };
+	}
+	static sla(view, row, settings) {
+		const state = view._sdwanState(row.state);
+		const values = ['latency', 'jitter', 'loss'].map((key) => {
+			const target = row.contract?.[key] ?? settings[key + '_crit'];
+			const value = view._num(row[key]);
+			const warn = settings[key + '_warn'];
+			return {
+				key,
+				target,
+				value,
+				failed: value !== null && value > target,
+				warning: value !== null && value >= warn && warn < target
+			};
+		});
+		const bad = values.filter((v) => v.failed);
+		const level =
+			['dead', 'error'].includes(state) || bad.length
+				? 'crit'
+				: values.some((v) => v.value === null) || state === 'unknown'
+					? 'nodata'
+					: 'ok';
+		return {
+			level,
+			values,
+			warning: level === 'ok' && values.some((x) => x.warning),
+			label: level === 'ok' ? 'Cumple' : level === 'crit' ? 'Incumple' : 'Sin datos'
+		};
+	}
+	static licenses(view, host) {
+		const entries = new Map();
+		const labels = [
+			'Activada',
+			'Licenciada',
+			'Registrada',
+			'Evaluación',
+			'Gratuita',
+			'Válida',
+			'Activación pendiente',
+			'Error de acceso',
+			'Sin activar',
+			'Iniciando sesión',
+			'Vencida',
+			'Por vencer',
+			'Gratuita agotada',
+			'Licencia agotada',
+			'Sin licencia',
+			'No compatible',
+			'Sin registrar',
+			'Pendiente',
+			'No disponible',
+			'Actualización manual',
+			'Actualización push',
+			'Actualización programada',
+			'Vencida',
+			'Vencida',
+			'Por vencer',
+			'Gracia',
+			'Inválida',
+			'Validando',
+			'Validación pendiente'
+		];
+		for (const item of host.items || []) {
+			const m = item.key_.match(/^fgate\.service\.(expire|license)\[(.+)\]$/);
+			if (!m) continue;
+			const id = m[2],
+				name = item.name.match(/^Service \[(.+?)\]:/)?.[1] || id.replaceAll('"', '');
+			const row = entries.get(id) || { name };
+			row[m[1]] = view._num(item);
+			entries.set(id, row);
+		}
+		return [...entries.values()]
+			.map((row) => {
+				const days = row.expire > 0 ? Math.ceil((row.expire - view._now()) / 86400) : null;
+				const code = row.license;
+				const alert = days !== null ? [7, 30, 60, 90].find((d) => days <= d) : null;
+				const level =
+					[10, 12, 13, 14, 22, 23, 26, 28].includes(code) || alert === 7
+						? 'crit'
+						: alert || [7, 8, 11, 15, 16, 18, 24, 25].includes(code)
+							? 'warn'
+							: [0, 1, 2, 5].includes(code) || days > 90
+								? 'ok'
+								: 'nodata';
+				return {
+					...row,
+					days,
+					level,
+					state: labels[code] || 'Sin datos',
+					window:
+						days === null
+							? '—'
+							: row.expire <= view._now()
+								? 'Vencida'
+								: alert
+									? '≤ ' + alert + ' d'
+									: '> 90 d'
+				};
+			})
+			.sort((a, b) => (a.days ?? Infinity) - (b.days ?? Infinity));
+	}
+	static inventory(v, d, host) {
+		const e = (x) => v._e(x),
+			ts = (n) => new Date(n * 1000).toLocaleString();
+		const uptime = v._num(d.uptime);
+		const facts = [
+			['Sede', host.config?.site || host.inventory?.site_city],
+			['Modelo', d.model],
+			['FortiOS', d.firmware],
+			['Serial', d.serial],
+			['Uptime', v._uptime(uptime)],
+			['Último inicio estimado', uptime === null ? null : ts(d.uptime.lastclock - uptime)],
+			['Grupos', (host.groups || []).join(' · ')],
+			['Fuente', d.source]
+		];
+		return `<div class="zfg-panel"><div class="zfg-facts">${facts.map(([label, val]) => v._fact(label, val || '—', 'neutral')).join('')}</div></div>
+      <div class="zfg-panel zfg-section"><h3>Licencias y servicios</h3>
+      <p>Ventanas de aviso de 90, 60, 30 y 7 días</p>
+      ${
+			d.licenses.length
+				? `<div class="zfg-table-wrap"><table class="zfg-table"><thead><tr><th>Servicio</th><th>Estado</th><th>Vencimiento</th><th>Días</th><th>Aviso</th></tr></thead>
+      <tbody>${d.licenses.map((l) => `<tr><td>${e(l.name)}</td><td>${e(l.state)}</td><td>${l.days === null ? '—' : e(ts(l.expire))}</td><td>${l.days ?? '—'}</td><td><span class="zfg-health ${l.level}">${l.window}</span></td></tr>`).join('')}</tbody></table></div>`
+				: v._empty(
+						'Sin datos de licencias',
+						'Compruebe el descubrimiento de servicios de FortiGate by HTTP.'
+					)
+		}</div>`;
+	}
+	static async events(v, container, host, page = 1) {
+		const target = container.querySelector('[data-events]');
+		if (!target) return;
+		const key = host.hostid;
+		const current = () =>
+			target.isConnected && v._selected_hostid === key && target.dataset.page === String(page);
+		target.dataset.page = page;
+		target.setAttribute('aria-busy', 'true');
+		try {
+			const result = await v._client.request('events', key, { fg_page: page });
+			if (!current()) return;
+			v._eventPages.set(key, result.page);
+			const pages = Math.max(1, Math.ceil(result.total / 20));
+			target.innerHTML = `<div class="zfg-toolbar"><strong>Problemas abiertos · ${result.total}</strong>
+        <button data-previous ${result.page <= 1 ? 'disabled' : ''}>Anterior</button>
+        <span>${result.page} / ${pages}</span>
+        <button data-next ${result.page >= pages ? 'disabled' : ''}>Siguiente</button></div>
+        <div class="zfg-problems zfg-event-list">${result.events.map((p) => v._problemRow(p)).join('') || 'Sin eventos abiertos en Zabbix'}</div>`;
+			target.querySelector('[data-next]').onclick = () => this.events(v, container, host, result.page + 1);
+			target.querySelector('[data-previous]').onclick = () =>
+				this.events(v, container, host, result.page - 1);
+			v._translate(target);
+		} catch (error) {
+			if (current() && error.name !== 'AbortError') target.textContent = 'Eventos no disponibles';
+		} finally {
+			if (current()) target.removeAttribute('aria-busy');
+		}
+	}
+	static ha(v, data) {
+		const versions = new Set(data.ha.map((r) => r.firmware?.lastvalue).filter(Boolean));
+		const primary = data.ha.find((r) => r.primary?.lastvalue)?.primary.lastvalue;
+		return `<div class="zfg-panel zfg-section"><h3>Roles en la última sincronización</h3>
+     ${versions.size > 1 ? '<span class="zfg-health warn">Versiones de firmware distintas</span>' : ''}
+     <div class="zfg-table-wrap"><table class="zfg-table"><thead><tr><th>Miembro</th><th>Rol</th><th>FortiOS</th><th>Uptime</th><th>Sincronización</th></tr></thead>
+     <tbody>${data.ha
+			.map((row) => {
+				const serial = row.serial?.lastvalue;
+				const ref = row.primary?.lastvalue || primary;
+				return `<tr><td>${v._e(row.hostname?.lastvalue || serial || row.id)}</td><td>${!ref || !serial ? '—' : ref === serial ? 'Primario' : 'Secundario'}</td>
+       <td>${v._e(row.firmware?.lastvalue || '—')}</td><td>${v._uptime(v._num(row.uptime))}</td><td>${v._syncState(row.sync)}</td></tr>`;
+			})
+			.join('')}</tbody></table></div></div>`;
+	}
+	static vpn(v, d) {
+		const counts = { up: 0, down: 0, unknown: 0 };
+		for (const row of d.vpns) counts[v._vpnState(row.status)]++;
+		return `<div class="zfg-toolbar"><strong>${d.vpns.length} descubiertos</strong><span>${counts.up} UP</span>
+    <span>${counts.down} DOWN</span><span>${counts.unknown} sin datos</span></div>`;
+	}
+}

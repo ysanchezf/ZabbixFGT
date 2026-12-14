@@ -12,6 +12,8 @@
 $form = new CWidgetFormView($data);
 
 $form
+	->addField(new CWidgetFieldMultiSelectGroupView($data['fields']['groupids']))
+	->addField(new CWidgetFieldTimePeriodView($data['fields']['time_period']))
 	->addField(new CWidgetFieldMultiSelectHostView($data['fields']['hostids']))
 	->addField(new CWidgetFieldTextBoxView($data['fields']['wan_regex']))
 	->addField(new CWidgetFieldTextBoxView($data['fields']['expected_down_regex']))

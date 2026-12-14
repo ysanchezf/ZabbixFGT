@@ -1,0 +1,359 @@
+/* ZabbixFGT · multi-site overview */
+class ZabbixFgtFleet {
+	static columns = [
+		'Firewall',
+		'Estado',
+		'Sede',
+		'Modelo',
+		'FortiOS',
+		'CPU %',
+		'RAM %',
+		'WAN ↑',
+		'Uso WAN %',
+		'Proveedor',
+		'VPN ↑',
+		'SLA',
+		'HA',
+		'Licencias',
+		'Problemas'
+	];
+	static row(v, host) {
+		const data = v._prepare(host),
+			health = v._hostHealth(host),
+			settings = v._settings(host);
+		const wan = data.interfaces.filter((r) => r.is_wan && !r.expected_down);
+		const levels = wan.map((r) => v._interfaceStatus(r.status, r).class.split(' ')[0]);
+		const down = levels.filter((s) => ['down', 'not-present', 'lower-down'].includes(s)).length;
+		const traffic = wan.map((r) => ZabbixFgtOps.capacity(v, r).util).filter((x) => x !== null);
+		const peak = traffic.length ? Math.max(...traffic) : null;
+		const vpn = data.vpns.map((r) => v._vpnState(r.status));
+		const sla = data.sdwan.map((r) => ZabbixFgtOps.sla(v, r, settings).level);
+		const sync = data.ha.map((r) => {
+			const state = v._num(r.sync);
+			return [0, 1].includes(state) ? state : null;
+		});
+		const alerts = data.licenses.filter((l) => ['warn', 'crit'].includes(l.level)).length;
+		const bad = sla.includes('crit'),
+			badSync = sync.includes(0);
+		const ratio = (values, match, unknown) =>
+			values.length
+				? `${values.filter((x) => x === match).length}/${values.length}${values.includes(unknown) ? ' ?' : ''}`
+				: null;
+		const cpu = v._num(data.cpu),
+			memory = v._num(data.memory_util);
+		const providers = [...new Set(wan.map((r) => r.contract?.isp).filter(Boolean))].join(', ');
+		const site = host.config?.site || host.inventory?.site_city || null;
+		const values = [
+			host.name,
+			health.label,
+			site,
+			data.model,
+			data.firmware,
+			cpu,
+			memory,
+			ratio(levels, 'up', 'unknown'),
+			peak,
+			providers || null,
+			ratio(vpn, 'up', 'unknown') ?? v._num(data.vpn_active),
+			ratio(sla, 'ok', 'nodata'),
+			ratio(sync, 1, null),
+			data.licenses.length ? alerts : null,
+			host.problem_count
+		];
+		const flags = [];
+		if (down) flags.push('wan');
+		if (vpn.includes('down')) flags.push('vpn');
+		if (bad) flags.push('sla');
+		if (badSync) flags.push('ha');
+		if (alerts) flags.push('license');
+		if (peak !== null && peak >= settings.bandwidth_warn) flags.push('load');
+		if (host.problem_count > 0) flags.push('events');
+		return {
+			host,
+			health,
+			site,
+			values,
+			flags,
+			peak,
+			down,
+			priority: ['crit', 'warn', 'nodata', 'maintenance', 'ok'].indexOf(health.level),
+			issues: flags.length,
+			haystack: [...values, ...(host.groups || []), host.technical_name].join(' ').toLowerCase()
+		};
+	}
+	static sorted(rows, state) {
+		const dir = state.desc ? -1 : 1;
+		return [...rows].sort((a, b) => {
+			const k = state.sort;
+			if (k === 1)
+				return (
+					dir *
+					(a.priority - b.priority || b.issues - a.issues || b.host.problem_count - a.host.problem_count)
+				);
+			const x = a.values[k],
+				y = b.values[k];
+			if (x == null || y == null) return Number(x == null) - Number(y == null);
+			return (
+				dir *
+				(typeof x === 'number' && typeof y === 'number'
+					? x - y
+					: String(x).localeCompare(String(y), undefined, { numeric: true }))
+			);
+		});
+	}
+	static render(v, main, hosts) {
+		const state = (v._fleetState ??= {
+			sort: 1,
+			desc: false,
+			filter: '',
+			group: '',
+			model: '',
+			firmware: '',
+			site: '',
+			map: false,
+			noc: false
+		});
+		const all = hosts.map((host) => this.row(v, host));
+		for (const [key, read] of [
+			['group', (r) => r.host.groups || []],
+			['model', (r) => [r.values[3]]],
+			['firmware', (r) => [r.values[4]]],
+			['site', (r) => [r.site]]
+		]) {
+			if (state[key] && !all.some((r) => read(r).includes(state[key]))) state[key] = '';
+		}
+		const e = (x) => v._e(x);
+		const select = (
+			key,
+			caption,
+			values
+		) => `<select aria-label="${e(caption)}" data-choice="${key}"><option value="">${e(caption)}</option>
+    ${values.map(([id, label]) => `<option value="${e(id)}" ${state[key] === id ? 'selected' : ''}>${e(label)}</option>`).join('')}</select>`;
+		const list = (f) => [...new Set(all.flatMap(f).filter(Boolean))].sort().map((a) => [a, a]);
+		const levels = [
+			['crit', 'Críticos'],
+			['warn', 'Advertencias'],
+			['nodata', 'Sin datos'],
+			['maintenance', 'Mantenimiento'],
+			['ok', 'Normales']
+		];
+		const conditions = [
+			...levels,
+			['wan', 'WAN caída'],
+			['vpn', 'VPN caída'],
+			['sla', 'Fuera de SLA'],
+			['ha', 'Sin sincronizar'],
+			['license', 'Licencias en aviso'],
+			['load', 'WAN saturada'],
+			['events', 'Con problemas']
+		];
+		const count = (id) => all.filter((r) => r.health.level === id || r.flags.includes(id)).length;
+		main.classList.toggle('zfg-noc', state.noc);
+		main.closest('.zfg-shell').classList.toggle('zfg-wide-mode', state.noc);
+		main.innerHTML = `<div class="zfg-header"><div class="zfg-title"><h2>${state.noc ? 'NOC' : 'Todos los firewalls'}</h2>
+  <span class="zfg-chip">${hosts.length}</span></div><div class="zfg-toolbar">
+    <button data-noc>${state.noc ? 'Salir de NOC' : 'NOC'}</button><button data-map>${state.map ? 'Tabla' : 'Mapa'}</button>
+    <button data-global-report>Informes</button>${ZabbixFgtExport.controls()}</div></div>
+    <div class="zfg-toolbar zfg-filters">${select('filter', 'Todos los estados', conditions)}
+    ${select(
+		'group',
+		'Grupo',
+		list((r) => r.host.groups || [])
+	)}${select(
+		'site',
+		'Sede',
+		list((r) => r.site)
+	)}
+    ${select(
+		'model',
+		'Modelo',
+		list((r) => r.values[3])
+	)}${select(
+		'firmware',
+		'FortiOS',
+		list((r) => r.values[4])
+	)}
+    <button data-reset>Limpiar</button></div>
+    <div class="zfg-content zfg-fleet"><div class="zfg-summary">
+    ${[
+		...levels.slice(0, 3),
+		['wan', 'WAN caída'],
+		['vpn', 'VPN caída'],
+		['sla', 'Fuera de SLA'],
+		['license', 'Licencias en aviso']
+	]
+		.map(
+			([id, label]) =>
+				`<button class="${id === 'crit' ? 'crit' : id === 'nodata' ? 'nodata' : 'warn'} ${state.filter === id ? 'chosen' : ''}" data-condition="${id}"><b>${count(id)}</b> ${label}</button>`
+		)
+		.join('')}
+    </div><div data-fleet-body></div></div>
+    <div class="zfg-footer"><span data-visible></span><span>↑ activos / total · ? sin datos · HA sincronizados · SLA cumplidos</span></div>`;
+		const body = main.querySelector('[data-fleet-body]');
+		const redraw = () => this.render(v, main, hosts);
+		let filtered = [];
+		const paint = () => {
+			const matches = all.filter(
+				(r) =>
+					(!state.filter || r.flags.includes(state.filter) || r.health.level === state.filter) &&
+					(!state.group || r.host.groups?.includes(state.group)) &&
+					(!state.site || state.site === r.site) &&
+					(!state.model || state.model === r.values[3]) &&
+					(!state.firmware || state.firmware === r.values[4]) &&
+					r.haystack.includes(v._query.trim().toLowerCase())
+			);
+			filtered = this.sorted(matches, state.noc ? { sort: 1 } : state);
+			const visible = state.noc ? this.nocRows(filtered, v) : filtered;
+			main.querySelector('[data-visible]').textContent =
+				`${filtered.length} / ${hosts.length} · ${v._age(v._payload.generated_at)}`;
+			const cols = state.noc ? [0, 1, 2, 5, 6, 7, 8, 10, 11, 12, 14] : this.columns.map((_, i) => i);
+			body.innerHTML =
+				(state.map ? this.map(v, filtered) : '') +
+				`<div class="zfg-table-wrap"><table class="zfg-table"><thead><tr>
+    ${cols.map((i) => `<th aria-sort="${state.sort !== i ? 'none' : state.desc ? 'descending' : 'ascending'}"><button data-sort="${i}">${this.columns[i]}${state.sort === i ? (state.desc ? ' ▾' : ' ▴') : ''}</button></th>`).join('')}</tr></thead>
+    <tbody>${visible
+		.map(
+			(r) =>
+				`<tr>${cols
+					.map((i) => {
+						const value = r.values[i];
+						if (!i) return `<td><button data-select="${e(r.host.hostid)}">${e(value)}</button></td>`;
+						if (i === 1)
+							return `<td><span class="zfg-health ${r.health.level}">${e(value)}</span></td>`;
+						const flag = {
+							7: 'wan',
+							8: 'load',
+							10: 'vpn',
+							11: 'sla',
+							12: 'ha',
+							13: 'license',
+							14: 'events'
+						}[i];
+						return `<td class="${r.flags.includes(flag) ? 'zfg-alert' : ''}">${e(typeof value === 'number' ? v._fmt(value) : (value ?? '—'))}</td>`;
+					})
+					.join('')}</tr>`
+		)
+		.join('')}</tbody></table></div>`;
+			body.querySelectorAll('[data-sort]').forEach(
+				(b) =>
+					(b.onclick = () => {
+						const col = Number(b.dataset.sort);
+						state.desc = state.sort === col ? !state.desc : false;
+						state.sort = col;
+						paint();
+					})
+			);
+			body.querySelectorAll('[data-select]').forEach(
+				(b) =>
+					(b.onclick = () => {
+						this.leave(v);
+						v._showHost(b.dataset.select);
+					})
+			);
+			body.querySelectorAll('circle[data-select]').forEach(
+				(circle) =>
+					(circle.onkeydown = (event) => {
+						if (event.key === 'Enter' || event.key === ' ') {
+							event.preventDefault();
+							circle.onclick();
+						}
+					})
+			);
+			v._translate(main);
+		};
+		v._paintFleet = paint;
+		main.querySelectorAll('[data-choice]').forEach(
+			(s) =>
+				(s.onchange = () => {
+					state[s.dataset.choice] = s.value;
+					redraw();
+				})
+		);
+		main.querySelectorAll('[data-condition]').forEach(
+			(b) =>
+				(b.onclick = () => {
+					state.filter = state.filter === b.dataset.condition ? '' : b.dataset.condition;
+					redraw();
+				})
+		);
+		main.querySelector('[data-reset]').onclick = () => {
+			Object.assign(state, { filter: '', group: '', site: '', firmware: '', model: '' });
+			v._query = '';
+			v._renderWidget();
+		};
+		main.querySelector('[data-map]').onclick = () => {
+			state.map = !state.map;
+			redraw();
+		};
+		main.querySelector('[data-noc]').onclick = () => {
+			if (state.noc) this.leave(v);
+			else {
+				state.noc = true;
+				state.map = false;
+				v._nocPage = 0;
+				v._body.parentElement.requestFullscreen?.().catch(() => {});
+				v._nocTimer = window.setInterval(
+					() => {
+						v._nocPage++;
+						if (v._fleet && !v._modal) v._paintFleet?.();
+					},
+					Math.max(10, Number(v._payload.settings.page_display_period) || 30) * 1000
+				);
+			}
+			redraw();
+		};
+		main.querySelector('[data-global-report]').onclick = () =>
+			ZabbixFgtReports.open(
+				v,
+				filtered.map((r) => r.host)
+			);
+		ZabbixFgtExport.bind(
+			main,
+			() => [this.columns, ...filtered.map((r) => r.values)],
+			'ZabbixFGT · ' + new Date().toLocaleDateString()
+		);
+		paint();
+	}
+	static nocRows(rows, v) {
+		if (rows.length <= 8) return rows;
+		const pinned = rows.filter((r) => r.health.level === 'crit').slice(0, 3);
+		const others = rows.filter((r) => !pinned.includes(r)),
+			n = 8 - pinned.length,
+			start = (v._nocPage % Math.ceil(others.length / n)) * n;
+		return pinned.concat(others.slice(start, start + n));
+	}
+	static leave(v) {
+		if (!v._fleetState?.noc) return;
+		v._fleetState.noc = false;
+		clearInterval(v._nocTimer);
+		if (document.fullscreenElement === v._body.parentElement) document.exitFullscreen().catch(() => {});
+	}
+	static map(v, rows) {
+		const sites = [];
+		for (const r of rows) {
+			const { location_lat: lat, location_lon: lon } = r.host.inventory || {};
+			if (
+				!String(lat ?? '').trim() ||
+				!String(lon ?? '').trim() ||
+				!(Math.abs(+lat) <= 90 && Math.abs(+lon) <= 180)
+			)
+				continue;
+			sites.push({ r, x: (+lon + 180) * 10, y: (90 - lat) * 10 });
+		}
+		if (!sites.length)
+			return v._empty('Sin coordenadas', 'Configure latitud y longitud en el inventario de Zabbix.');
+		const xs = sites.map((s) => s.x),
+			ys = sites.map((s) => s.y);
+		const width = Math.max(
+			25,
+			(Math.max(...xs) - Math.min(...xs)) * 1.28,
+			(Math.max(...ys) - Math.min(...ys)) * 2.56
+		);
+		const left = (Math.max(...xs) + Math.min(...xs) - width) / 2,
+			top = (Math.max(...ys) + Math.min(...ys) - width / 2) / 2;
+		return `<div class="zfg-geo"><svg viewBox="${left} ${top} ${width} ${width / 2}" aria-label="Mapa de sedes">
+    <path fill="var(--zfg-border)" d="${ZabbixFgtLand}"/>
+    ${sites.map(({ r, x, y }) => `<circle cx="${x}" cy="${y}" r="${width / 100}" class="${r.health.level}" role="button" tabindex="0" aria-label="${v._e(r.host.name)}" data-select="${v._e(r.host.hostid)}"><title>${v._e(r.host.name)} · ${r.health.label}</title></circle>`).join('')}</svg>
+    <small>${sites.length} / ${rows.length} · Natural Earth</small></div>`;
+	}
+}

@@ -1,0 +1,116 @@
+/* Interface labels. Keep inventory, names and Zabbix event text verbatim. */
+class ZabbixFgtI18n {
+	static language() {
+		try {
+			const selected = localStorage.getItem('zabbixfgt.locale');
+			if (['en', 'pt'].includes(selected)) return selected;
+		} catch {}
+		return 'es';
+	}
+	static words = new Map(
+		`Todos los firewalls|All firewalls|Todos os firewalls
+Buscar firewall…|Search firewall…|Buscar firewall…
+Rotación automática|Auto rotation|Rotação automática
+Resumen|Overview|Visão geral
+Informes|Reports|Relatórios
+Inventario|Inventory|Inventário
+Problemas|Problems|Problemas
+Seguridad|Security|Segurança
+Sensores|Sensors|Sensores
+Estado|Status|Estado
+Sede|Site|Local
+Modelo|Model|Modelo
+Proveedor|Provider|Provedor
+Uso WAN %|WAN usage %|Uso WAN %
+Licencias|Licenses|Licenças
+Todos los estados|All statuses|Todos os estados
+Mantenimiento|Maintenance|Manutenção
+Normales|Normal|Normais
+Advertencias|Warnings|Avisos
+Críticos|Critical|Críticos
+Sin datos|No data|Sem dados
+Crítico|Critical|Crítico
+Advertencia|Warning|Aviso
+WAN saturada|Saturated WAN|WAN saturada
+Con problemas|Open problems|Com problemas
+WAN caída|WAN down|WAN inativa
+VPN caída|VPN down|VPN inativa
+Sin sincronizar|Out of sync|Sem sincronização
+Fuera de SLA|SLA missed|Fora do SLA
+Licencias en aviso|License alerts|Alertas de licença
+Limpiar|Clear|Limpar
+Salir de NOC|Exit NOC|Sair do NOC
+Mapa|Map|Mapa
+Tabla|Table|Tabela
+Grupo|Group|Grupo
+Licencias y servicios|Licenses and services|Licenças e serviços
+Servicio|Service|Serviço
+Vencimiento|Expiry|Vencimento
+Días|Days|Dias
+Aviso|Notice|Aviso
+Latencia|Latency|Latência
+Pérdida|Loss|Perda
+Cumple|Met|Cumpre
+Incumple|Missed|Não cumpre
+Anterior|Previous|Anterior
+Siguiente|Next|Seguinte
+Primario|Primary|Primário
+Miembro|Member|Membro
+Rol|Role|Função
+Sincronización|Synchronization|Sincronização
+Túnel|Tunnel|Túnel
+Último dato|Latest sample|Último dado
+Memoria|Memory|Memória
+Disco|Disk|Disco
+Sesiones|Sessions|Sessões
+Consumo de interfaces WAN|WAN traffic|Tráfego das interfaces WAN
+Interfaces de red|Network interfaces|Interfaces de rede
+Guardar|Save|Salvar
+Cancelar|Cancel|Cancelar
+Restablecer|Reset|Redefinir
+Cerrar|Close|Fechar
+Periodo|Period|Período
+Idioma|Language|Idioma
+Mes anterior|Previous month|Mês anterior
+Generar|Generate|Gerar
+Todo|All|Tudo
+Todas|All|Todas
+Métrica|Metric|Métrica
+Enlace|Link|Link
+Límite|Limit|Limite
+Cobertura %|Coverage %|Cobertura %
+Fallo s|Failure s|Falha s
+Caídas|Outages|Quedas
+Cambios|Changes|Mudanças
+Muestras|Samples|Amostras
+Cargando…|Loading…|Carregando…
+Sin datos de licencias|No license data|Sem dados de licenças
+Sin coordenadas|No coordinates|Sem coordenadas`
+			.split('\n')
+			.map((line) => {
+				const [es, ...other] = line.split('|');
+				return [es, other];
+			})
+	);
+	static translate(root, language) {
+		if (language === 'es' || !root) return;
+		const replace = (s) => {
+			const key = s.trim().replace(/ [↑↓]$/, '');
+			const word = this.words.get(key)?.[language === 'en' ? 0 : 1];
+			return word ? s.replace(key, word) : s;
+		};
+		for (const el of root.querySelectorAll(
+			'h3,th,button,option,.zfg-tabs span,.zfg-health,.zfg-rotation small,.zfg-facts span,.zfg-sla-values span,.zfg-kpi span,.zfg-fleet-button span,.zfg-fleet .zfg-title h2,[placeholder],[aria-label],[title]'
+		)) {
+			if (
+				el.matches(
+					'[data-select],[data-chart-items],.zfg-host,[data-choice]:not([data-choice=filter]) option:not(:first-child),[data-by] option:not(:first-child),.zfg-sdwan h3'
+				)
+			)
+				continue;
+			for (const field of ['placeholder', 'aria-label', 'title'])
+				if (el.hasAttribute(field)) el.setAttribute(field, replace(el.getAttribute(field)));
+			for (const n of el.childNodes) if (n.nodeType === 3) n.data = replace(n.data);
+		}
+	}
+}

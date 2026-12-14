@@ -15,6 +15,9 @@ use CControllerResponseData;
 use Modules\ObserniaFortiGateOverview\Includes\HistoryService;
 use Modules\ObserniaFortiGateOverview\Includes\ProblemService;
 
+use Modules\ObserniaFortiGateOverview\Includes\SiteConfig;
+use Modules\ObserniaFortiGateOverview\Includes\ReportService;
+
 class WidgetView extends CControllerDashboardWidgetView {
 	private const DEFAULTS = [
 		'show_overview' => 1,
@@ -28,7 +31,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 		'show_security' => 1,
 		'wan_regex' => '(wan|internet|isp|outside|uplink|broadband|sdwan)',
 		'expected_down_regex' => '^(ssl\.|quarantine\.|onboarding\.|fortilink)$',
-		'history_hours' => 12,
+		'history_hours' => 2160,
 		'stale_minutes' => 15,
 		'enable_auto_rotation' => 0,
 		'page_display_period' => 30,
@@ -62,26 +65,47 @@ class WidgetView extends CControllerDashboardWidgetView {
 	protected function init(): void {
 		parent::init();
 		$this->addValidationRules([
-			'fg_mode' => 'in summary,detail,history',
+			'fg_mode' => 'in summary,detail,history,events,report',
+			'fg_page' => 'int32|ge 1|le 100000',
+			'fg_dashboard' => 'in 0,1',
+			'fg_from' => 'int32|ge 1',
+			'fg_until' => 'int32|ge 1',
+			'fg_limit' => 'string',
 			'fg_hostid' => 'db hosts.hostid',
 			'fg_items' => 'array',
-			'fg_hours' => 'int32|ge 1|le 168'
+			'fg_hours' => 'int32|ge 1|le 2160'
 		]);
 	}
 
 	protected function doAction(): void {
 		$settings = $this->publicSettings($this->fields_values);
-		$settings['history_hours'] = max(1, min(168, $settings['history_hours']));
+		$settings['history_hours'] = max(1, min(2160, $settings['history_hours']));
 		$settings['stale_minutes'] = max(1, min(1440, $settings['stale_minutes']));
 		$hostids = array_values(array_unique(array_filter(array_map('strval', $this->fields_values['hostids'] ?? []))));
 		$mode = $this->getInput('fg_mode', 'summary');
 		$selected = (string) $this->getInput('fg_hostid', '');
+		$groups = $this->fields_values['groupids'] ?? [];
+		if ($groups && ($mode === 'summary' || !in_array($selected, $hostids, true))) {
+			$options = ['groupids' => $groups, 'output' => ['hostid']];
+			if ($mode !== 'summary') {
+				$options['hostids'] = [$selected];
+			}
+			$members = API::Host()->get($options);
+			if (is_array($members)) {
+				$hostids = array_values(array_unique(array_merge($hostids, array_map('strval', array_column($members, 'hostid')))));
+			}
+		}
 		$now = time();
+		$period = $this->fields_values['time_period'] ?? [];
+		$from = (int) ($period['from_ts'] ?? 0);
+		$until = min($now, (int) ($period['to_ts'] ?? 0));
+		$dashboard = $from > 0 && $until > $from ? [$from, $until] : null;
 		if ($mode === 'summary') {
 			$payload = [
 				'settings' => $settings,
 				'hosts' => $hostids ? $this->hosts($hostids, $selected) : [],
-				'generated_at' => $now
+				'generated_at' => $now,
+				'dashboard' => $dashboard
 			];
 		}
 		elseif (!in_array($selected, $hostids, true)) {
@@ -90,8 +114,20 @@ class WidgetView extends CControllerDashboardWidgetView {
 		elseif ($mode === 'detail') {
 			$payload = ['hostid' => $selected, 'items' => $this->detail($selected)];
 		}
+		elseif ($mode === 'events') {
+			try {
+				$events = ProblemService::byHost([$selected])[$selected] ?? [];
+			}
+			catch (\Exception $e) {
+				$events = null;
+			}
+			$page = min(max(1, (int) ceil(count($events ?? []) / 20)), (int) $this->getInput('fg_page', 1));
+			$payload = $events === null ? ['unavailable' => true] : [
+				'events' => array_slice($events, ($page - 1) * 20, 20), 'page' => $page, 'total' => count($events)
+			];
+		}
 		else {
-			$payload = $this->history($selected, $settings['history_hours'], $now);
+			$payload = $this->history($selected, $settings, $now, $dashboard, $mode === 'report');
 		}
 
 		$this->setResponse(new CControllerResponseData([
@@ -105,6 +141,8 @@ class WidgetView extends CControllerDashboardWidgetView {
 		$hosts = API::Host()->get([
 			'output' => ['hostid', 'host', 'name', 'status', 'maintenance_status'],
 			'hostids' => $ids,
+			'selectHostGroups' => ['name'],
+			'selectInventory' => ['location_lat', 'location_lon', 'site_city'],
 			'selectInterfaces' => ['ip', 'dns', 'type', 'main', 'useip'],
 			'preservekeys' => true
 		]);
@@ -116,10 +154,27 @@ class WidgetView extends CControllerDashboardWidgetView {
 			$selected = (string) array_key_first($hosts);
 		}
 
+		$config = SiteConfig::read(array_keys($hosts));
 		$others = array_values(array_diff(array_keys($hosts), [$selected]));
 		$by_host = [$selected => $this->detail($selected)];
 		if ($others) {
 			foreach ($this->items(['hostids' => $others, 'filter' => ['key_' => self::SUMMARY_KEYS]]) as $item) {
+				$by_host[$item['hostid']][] = $item;
+			}
+			// Current status and rates only. Never fetch policy data, raw walks or history for the fleet.
+			$prefixes = [
+				'net.if.status[', 'net.if.in[', 'net.if.out[', 'net.if.speed[',
+				'fgate.netif.status[', 'fgate.netif.in[', 'fgate.netif.out[', 'fgate.netif.speed[',
+				'vpn.tunnel.status[', 'vpn.tunnel.in[', 'vpn.tunnel.out[', 'ha.primary.serialnumber[',
+				'ha.hostname[', 'ha.sync.status[', 'fgate.service.expire[', 'fgate.service.license[',
+				'sdwan_health.state[', 'fgate.sdwan_health.status['
+			];
+			foreach (['latency', 'jitter', 'loss'] as $metric) {
+				$prefixes[] = 'sdwan_health.'.$metric.'[';
+				$prefixes[] = 'fgate.sdwan_health.'.$metric.'[';
+			}
+			foreach ($this->items(['hostids' => $others, 'search' => ['key_' => $prefixes],
+					'searchByAny' => true, 'startSearch' => true]) as $item) {
 				$by_host[$item['hostid']][] = $item;
 			}
 		}
@@ -139,6 +194,9 @@ class WidgetView extends CControllerDashboardWidgetView {
 				'enabled' => (int) $host['status'] === 0,
 				'maintenance' => (int) $host['maintenance_status'] === 1,
 				'interfaces_meta' => $host['interfaces'],
+				'groups' => array_column($host['hostgroups'] ?? [], 'name'),
+				'inventory' => $host['inventory'] ?? [],
+				'config' => $config[$key] ?? [],
 				'items' => $by_host[$key] ?? [],
 				'detail' => (string) $key === $selected,
 				'problem_count' => $problems === null ? null : count($events),
@@ -179,16 +237,16 @@ class WidgetView extends CControllerDashboardWidgetView {
 				continue;
 			}
 			if (in_array($key, self::SUMMARY_KEYS, true)
-					|| preg_match('/^(?:system\.hw|vm\.memory|vfs\.fs|net\.if|vpn|ips|ha|hw\.sensor|sdwan_health|vdom|fgate\.(?:device|memory|fs|netif|sdwan_health))\./', $key)) {
+					|| preg_match('/^(?:system\.hw|vm\.memory|vfs\.fs|net\.if|vpn|ips|ha|hw\.sensor|sdwan_health|vdom|fgate\.(?:device|memory|fs|netif|sdwan_health|service))\./', $key)) {
 				$ids[] = $row['itemid'];
 			}
 		}
 		return $ids ? $this->items(['hostids' => [$id], 'itemids' => $ids]) : [];
 	}
 
-	private function history(string $id, int $max_hours, int $now): array {
+	private function history(string $id, array $settings, int $now, ?array $dashboard, bool $report): array {
 		$ids = $this->getInput('fg_items', []);
-		if (!$ids || count($ids) > 12) {
+		if (!$ids || count($ids) > ($report ? 1 : 12)) {
 			return ['unavailable' => true];
 		}
 		foreach ($ids as $itemid) {
@@ -197,22 +255,45 @@ class WidgetView extends CControllerDashboardWidgetView {
 			}
 		}
 
+		$max_hours = $settings['history_hours'];
 		$hours = min($max_hours, (int) $this->getInput('fg_hours', 1));
+		$from = $now - 3600 * $hours;
+		if ($this->getInput('fg_dashboard', 0)) {
+			if (!$dashboard || $dashboard[1] - $dashboard[0] > $max_hours * 3600) {
+				return ['unavailable' => true];
+			}
+			[$from, $now] = $dashboard;
+		}
 		$items = API::Item()->get([
 			'output' => ['itemid', 'key_', 'value_type'],
 			'hostids' => [$id],
 			'itemids' => array_values(array_unique($ids)),
-			'filter' => ['status' => 0, 'value_type' => [0, 3]]
+			'filter' => ['status' => 0, 'value_type' => $report ? [0, 1, 3, 4] : [0, 3]]
 		]);
 		if (!is_array($items) || count($items) !== count(array_unique($ids))) {
 			return ['unavailable' => true];
+		}
+		if ($report) {
+			$start = (int) $this->getInput('fg_from', 0);
+			$end = min($now, (int) $this->getInput('fg_until', 0));
+			$limit = (float) $this->getInput('fg_limit', '0');
+			if ($start <= 0 || $end <= $start || $end - $start > 32 * 86400 || !is_finite($limit)
+					|| !ReportService::kind(reset($items)['key_'])) {
+				return ['unavailable' => true];
+			}
+			try {
+				return ReportService::read(reset($items), $start, $end, $settings['stale_minutes'] * 60, $limit);
+			}
+			catch (\Exception $e) {
+				return ['unavailable' => true];
+			}
 		}
 		foreach ($items as $item) {
 			if (!$this->needsHistory($item)) {
 				return ['unavailable' => true];
 			}
 		}
-		return (new HistoryService($now - 3600 * $hours, $now))->read($items);
+		return (new HistoryService($from, $now))->read($items) + ['from' => $from];
 	}
 
 	private function publicSettings(array $settings): array {
@@ -226,6 +307,9 @@ class WidgetView extends CControllerDashboardWidgetView {
 
 	private function needsHistory(array $item): bool {
 		$key = $item['key_'];
+		if (ReportService::kind($key) && ReportService::kind($key) !== 'primary') {
+			return true;
+		}
 		if (in_array($key, [
 			'system.cpu.util[fgSysCpuUsage.0]',
 			'vm.memory.util[memoryUsedPercentage.0]',

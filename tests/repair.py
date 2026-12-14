@@ -27,7 +27,7 @@ def test(package, base):
     previous = snapshot(root)
     changes = repair["plan"](root, package, False)
     assert list(repair["plan"](root, package, True)) == [repair["CSS"]]
-    assert len(changes) == 4
+    assert repair["CSS"] in changes and repair["ZFG"] + "/includes/ReportService.php" in changes
     backup = repair["apply"](root, backups, changes)
     assert not repair["plan"](root, package, False)
     assert css.read_bytes().startswith(previous[repair["CSS"]])
@@ -45,6 +45,49 @@ def test(package, base):
         else:
             raise AssertionError("Missing rollback")
     assert snapshot(root) == previous
+    manager = {"__name__": "test_manage"}
+    exec(package.read("manage.py"), manager)
+    manual = manager["snapshot"](root, backups, repair["ZFG"], repair["CSS"], repair["checked"], repair["digest"])
+    css.write_text("changed")
+    manager["restore_snapshot"](root, backups, manual.name, repair["checked"], repair["digest"], repair["apply"])
+    assert snapshot(root) == previous
+    payload = Path(f"dist/ZabbixFGT-{version}.zip").read_bytes()
+    update = manager["files"](root, repair["ZFG"], version, payload, repair["checked"])
+    assert update == {k: v for k, v in changes.items() if k != repair["CSS"]}
+    with patch.dict(manager, COMMAND=base / "zabbixfgt"):
+        import subprocess
+        def install_local(path, data, owner):
+            path.write_bytes(data)
+            path.chmod(owner[-1])
+        manager["install"](package.filename, install_local)
+        cli = subprocess.run(["python3", "-I", str(base / "zabbixfgt"), "--help"],
+                             capture_output=True, check=True)
+        assert b"check-update" in cli.stdout
+    simulated_remote = [
+        json.dumps({"sha": "a" * 40}).encode(),
+        json.dumps({"id": repair["ZFG"], "version": version}).encode(),
+        (repair["digest"](payload) + "  package.zip").encode()
+    ]
+    with patch.dict(manager, fetch=Mock(side_effect=simulated_remote)):
+        release, url, checksum = manager["latest"](repair["ZFG"])
+        assert release == version and checksum == repair["digest"](payload) and "a" * 40 in url
+    with ZipFile("dist/ZabbixFGT-1.5.1.zip") as last:
+        last.extractall(root)
+    assert repair["ZFG"] + "/manifest.json" in repair["plan"](root, package, False)
+    original = root / repair["ZFG"] / "manifest.json"
+    old = original.read_bytes()
+    original.write_text('{"id":"obsernia_fortigate_overview","version":"1.4"}')
+    assert repair["ZFG"] + "/manifest.json" in repair["plan"](root, package, False)
+    original.write_bytes(old)
+    link = root / "testlink"
+    link.symlink_to(css)
+    try:
+        repair["checked"](root, "testlink")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Unexpected symlink")
+    print("OK: manual backup, restore, package validation, 1.4, 1.5.1, symlinks")
     manifest.write_text('{"id":"some_other_module","version":"2.0"}')
     try:
         repair["plan"](root, package, False)

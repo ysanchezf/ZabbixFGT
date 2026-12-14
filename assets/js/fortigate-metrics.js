@@ -11,6 +11,18 @@ class ZabbixFgtMetrics {
 		'net.ipv4.sessions[fgSysSesCount.0]'
 	];
 
+	static segments(points, duration, stale) {
+		const result = [];
+		let prev = null;
+		for (const point of points) {
+			const hourly = point[5] || prev?.[5];
+			const limit = Math.max((stale || 15) * 60, (duration / 320) * 1.6, hourly ? 5400 : 0);
+			if (!prev || point[0] - prev[0] > limit) result.push([]);
+			result.at(-1).push(point);
+			prev = point;
+		}
+		return result;
+	}
 	static numeric(item) {
 		if (
 			!item ||

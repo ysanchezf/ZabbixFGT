@@ -4,7 +4,7 @@
   "type": "widget",
   "name": "ZabbixFGT · FortiGate Overview",
   "namespace": "ObserniaFortiGateOverview",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "author": "Pablo Lisaso (Obsernia) · ZabbixFGT",
   "url": "https://github.com/ysanchezf/ZabbixFGT",
   "copyright": "© 2026 Pablo Lisaso — Obsernia",
@@ -22,16 +22,29 @@
     },
     "form_class": "WidgetForm",
     "js_class": "WidgetObserniaFortiGateOverview",
-    "use_time_selector": false,
-    "refresh_rate": 60
+    "use_time_selector": true,
+    "refresh_rate": 60,
+    "in": {
+      "time_period": {
+        "type": "_timeperiod"
+      }
+    }
   },
   "assets": {
     "css": [
-      "widget.css"
+      "widget.css",
+      "operations.css"
     ],
     "js": [
       "fortigate-metrics.js",
       "fortigate-client.js",
+      "fortigate-land.js",
+      "fortigate-export.js",
+      "fortigate-operations.js",
+      "fortigate-fleet.js",
+      "fortigate-reports.js",
+      "fortigate-charts.js",
+      "fortigate-i18n.js",
       "class.widget.js"
     ]
   }

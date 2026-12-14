@@ -4,6 +4,8 @@ use Modules\ObserniaFortiGateOverview\Includes\HistoryService;
 use Modules\ObserniaFortiGateOverview\Includes\ProblemService;
 use Modules\ObserniaFortiGateOverview\Actions\WidgetView;
 
+require __DIR__.'/../includes/SiteConfig.php';
+require __DIR__.'/../includes/ReportService.php';
 require __DIR__.'/../includes/HistoryService.php';
 require __DIR__.'/../includes/ProblemService.php';
 require __DIR__.'/../actions/WidgetView.php';
@@ -112,6 +114,11 @@ API::$handlers['Host'] = fn() => [
 	2 => ['hostid' => '2', 'name' => 'B', 'host' => 'b', 'status' => 0, 'maintenance_status' => 0, 'interfaces' => []],
 	1 => ['hostid' => '1', 'name' => 'A', 'host' => 'a', 'status' => 0, 'maintenance_status' => 0, 'interfaces' => []]
 ];
+API::$handlers['UserMacro'] = fn() => [
+	['hostid' => '1', 'type' => 0, 'macro' => '{$FGT.WAN.DOWNLOAD:"wan1"}', 'value' => '100M'],
+	['hostid' => '1', 'type' => 1, 'macro' => '{$FGT.WAN.ISP:"wan1"}', 'value' => 'secret'],
+	['hostid' => '1', 'type' => 0, 'macro' => '{$FGT.UNRELATED}', 'value' => 'other']
+];
 $queries = [];
 API::$handlers['Item'] = function ($q) use ($items, &$queries) {
 	$queries[] = $q;
@@ -139,3 +146,39 @@ API::$handlers['History'] = fn($q) => [['itemid' => '10', 'value' => 4, 'clock' 
 check(count($widget->run($history)['history'][10]) === 1, 'history requested explicitly');
 API::$handlers['Problem'] = fn() => false;
 check($widget->run([])['hosts'][0]['problem_count'] === null, 'failed query is distinct from zero problems');
+
+check($summary['hosts'][0]['config'] === ['links' => ['wan1' => ['download' => 100000000.0]]],
+	'only intended plain-text host settings, decimal Mbps');
+API::$handlers['UserMacro'] = fn() => throw new RuntimeException('Access denied');
+check($widget->run([])['hosts'][0]['config'] === [], 'no macro permissions, use defaults');
+API::$handlers['Problem'] = fn() => array_fill(0, 22, $event);
+$page = $widget->run(['fg_mode' => 'events', 'fg_hostid' => '1', 'fg_page' => 9]);
+check($page['total'] === 22 && $page['page'] === 2 && count($page['events']) === 2, 'last open problem page');
+class GroupWidget extends WidgetView {
+	protected array $fields_values = ['groupids' => ['40'], 'time_period' => ['from_ts' => 120, 'to_ts' => 600]];
+}
+$group = new GroupWidget();
+API::$handlers['Host'] = fn($q) => ($q['groupids'] ?? []) === ['40'] && $q['hostids'] === ['1']
+	? [['hostid' => '1']] : [];
+check(!empty($group->run($history + ['fg_dashboard' => 1])['history'])
+	&& $group->run($history + ['fg_dashboard' => 1])['from'] === 120,
+	'group membership and dashboard period');
+check(isset($group->run(['fg_hostid' => '3'] + $history)['unavailable']), 'no access outside group');
+
+use Modules\ObserniaFortiGateOverview\Includes\ReportService;
+$r = ReportService::summarize([120 => 1, 180 => 2, 60 => 2, 420 => 1], 0, 480, 60, 'vpn', 0);
+check($r['outages'] === 1 && $r['failed'] === 120 && $r['percent'] == 50 && $r['coverage'] == 50
+	&& $r['last_up'] === 180 && $r['last_down'] === 120, 'VPN gap is unknown and never counted as uptime');
+$r = ReportService::summarize([0 => 'A', 30 => 'B', 60 => 'B'], 0, 120, 60, 'primary', 0);
+check($r['changes'] === 1 && $r['events'] === [[30, 'B']] && $r['percent'] === null, 'HA change');
+$r = ReportService::summarize([0 => 10, 60 => 11], 0, 120, 60, 'sla', 10);
+check($r['percent'] == 50 && $r['outages'] === 1, 'SLA is inclusive');
+$r = ReportService::summarize(range(1, 100), 0, 100, 1, 'traffic', 0);
+check($r['p95'] === 95.0 && $r['bytes'] == 5050 / 8 && $r['percent'] === null, 'P95 and integrated volume');
+check(ReportService::summarize([], 0, 60, 60, 'probe', 0)['percent'] === null, 'unknown availability');
+$report = ['fg_mode' => 'report', 'fg_from' => 1, 'fg_until' => 301] + $history;
+check(isset($widget->run($report)['unavailable']), 'unsupported report series');
+API::$handlers['Item'] = fn() => [['itemid' => '10', 'key_' => 'icmpping', 'value_type' => 3]];
+check(isset($widget->run(['fg_until' => 86400 * 33] + $report)['unavailable']), 'report period limit');
+API::$handlers['History'] = fn() => [['clock' => 1, 'value' => 1], ['clock' => 61, 'value' => 0]];
+check($widget->run($report)['failed'] === 240, 'explicit report with authorized item');

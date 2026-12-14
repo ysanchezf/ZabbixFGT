@@ -51,7 +51,7 @@ def plan(root, package, laka_only):
         print("LAKA 2.0 no detectado. Se omite.")
     if not laka_only:
         version = installed(root, ZFG, ZFG)
-        if version in ("1.4", "1.5.0"):
+        if version in ("1.4", "1.5.0", "1.5.1"):
             for name in package.namelist():
                 if name.startswith(ZFG + "/"):
                     path = checked(root, name)
@@ -146,11 +146,22 @@ def undo(root, backups, key):
 
 
 def main():
+    import manage
     parser = argparse.ArgumentParser(description="Corrige el diseño de FortiGate en Zabbix 8.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--laka-only", action="store_true", help="Limitar la reparación a LAKA 2.0")
     mode.add_argument("--restore", metavar="layout-XXXXXXXX", help="Restaurar un respaldo por nombre")
+    mode.add_argument("--install-cli", action="store_true", help="Instalar también /usr/local/sbin/zabbixfgt")
+    parser.add_argument("command", nargs="?", choices=manage.COMMANDS)
+    parser.add_argument("key", nargs="?")
+    parser.add_argument("--sha256")
     args = parser.parse_args()
+    if Path(sys.argv[0]) == manage.COMMAND and not args.command:
+        args.command = "status"
+    if args.command and (args.install_cli or args.restore or args.laka_only):
+        parser.error("Use el comando de gestión por separado.")
+    if args.key and args.command != "rollback":
+        parser.error("Solo rollback admite el nombre de respaldo.")
     if os.geteuid() != 0:
         raise SystemExit("Ejecute el instalador con sudo.")
     os.umask(0o022)
@@ -162,6 +173,9 @@ def main():
         raise SystemExit(f"{BACKUPS} debe pertenecer a root y tener permisos 700.")
     with (BACKUPS / ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        if args.command:
+            manage.run(args, root, BACKUPS, ZFG, LAKA, CSS, MARKER, installed, checked, digest, apply, undo)
+            return
         if args.restore:
             undo(root, BACKUPS, args.restore)
             return
@@ -170,8 +184,10 @@ def main():
         if CSS in updates:
             print("Se aplicará el ajuste de diseño de LAKA 2.0.")
         if any(name.startswith(ZFG + "/") for name in updates):
-            print("Se actualizará ZabbixFGT a la versión 1.5.1.")
+            print("Se actualizará ZabbixFGT a la versión 1.6.0.")
         backup = apply(root, BACKUPS, updates)
+        if args.install_cli:
+            manage.install(sys.argv[0], replace)
         if backup:
             print(f"Para revertir, ejecute el mismo instalador con --restore {backup.name}")
 

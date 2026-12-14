@@ -39,7 +39,7 @@ repair = target.with_name(f"repair-rocky-{manifest['version']}.pyz")
 with ZipFile(target) as module_zip, ZipFile(repair, "w") as archive:
     for name in module_zip.namelist():
         archive.writestr(module_zip.getinfo(name), module_zip.read(name), compress_type=ZIP_DEFLATED)
-    for name, source in [("__main__.py", "repair.py"), ("laka-zabbix8.css", "laka-zabbix8.css")]:
+    for name, source in [("__main__.py", "repair.py"), ("manage.py", "manage.py"), ("laka-zabbix8.css", "laka-zabbix8.css")]:
         entry = ZipInfo(name, (2026, 1, 1, 0, 0, 0))
         entry.create_system = 3
         entry.external_attr = 0o100644 << 16

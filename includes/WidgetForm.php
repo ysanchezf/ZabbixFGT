@@ -16,19 +16,37 @@ use Zabbix\Widgets\Fields\CWidgetFieldNumericBox;
 use Zabbix\Widgets\Fields\CWidgetFieldIntegerBox;
 use Zabbix\Widgets\Fields\CWidgetFieldTextBox;
 
+use CWidgetsData;
+use Zabbix\Widgets\Fields\CWidgetFieldTimePeriod;
+use Zabbix\Widgets\Fields\CWidgetFieldMultiSelectGroup;
+
 class WidgetForm extends CWidgetForm {
+
+	public function validate(bool $strict = false): array {
+		$errors = parent::validate($strict);
+		if ($strict && !$this->getFieldValue('hostids') && !$this->getFieldValue('groupids')) {
+			$errors[] = _('Select at least one host or host group.');
+		}
+		return $errors;
+	}
 
 	public function addFields(): self {
 		return $this
-			->addField(
-				(new CWidgetFieldMultiSelectHost('hostids', _('FortiGate hosts')))
-					->setFlags(CWidgetField::FLAG_NOT_EMPTY | CWidgetField::FLAG_LABEL_ASTERISK)
-			)
+			->addField(new CWidgetFieldMultiSelectGroup('groupids', _('Host groups')))
+			->addField(new CWidgetFieldMultiSelectHost('hostids', _('FortiGate hosts')))
+			->addField((new CWidgetFieldTimePeriod('time_period', _('Time period')))
+				->setDefault([
+					CWidgetField::FOREIGN_REFERENCE_KEY => CWidgetField::createTypedReference(
+						CWidgetField::REFERENCE_DASHBOARD, CWidgetsData::DATA_TYPE_TIME_PERIOD
+					)
+				])
+				->setDefaultPeriod(['from' => 'now-1h', 'to' => 'now'])
+				->setFlags(CWidgetField::FLAG_NOT_EMPTY | CWidgetField::FLAG_LABEL_ASTERISK))
 			->addField((new CWidgetFieldTextBox('wan_regex', _('WAN interface regular expression')))
 				->setDefault('(wan|internet|isp|outside|uplink|broadband|sdwan)'))
 			->addField((new CWidgetFieldTextBox('expected_down_regex', _('Expected DOWN interface regular expression')))
 				->setDefault('^(ssl\\.|quarantine\\.|onboarding\\.|fortilink)$'))
-			->addField((new CWidgetFieldIntegerBox('history_hours', _('History period (hours)'), 1, 168))->setDefault(12))
+			->addField((new CWidgetFieldIntegerBox('history_hours', _('History period (hours)'), 1, 2160))->setDefault(2160))
 			->addField((new CWidgetFieldIntegerBox('stale_minutes', _('Data freshness (minutes, 1-1440)'), 1, 1440))->setDefault(15))
 			->addField((new CWidgetFieldCheckBox('enable_auto_rotation', _('Enable automatic firewall rotation')))->setDefault(0))
 			->addField((new CWidgetFieldNumericBox('page_display_period', _('Firewall display period (seconds, 0 = off)')))->setDefault(30))

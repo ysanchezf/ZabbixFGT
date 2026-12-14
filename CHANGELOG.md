@@ -1,5 +1,15 @@
 # Cambios
 
+## 1.6.0
+
+- Permite seleccionar equipos y grupos, filtrar y ordenar la vista global, situar sedes en un mapa local y usar pantalla completa en modo NOC.
+- Añade macros compartidas de sede, proveedor, umbrales, puertos y contratos WAN asimétricos.
+- Incorpora inventario, licencias, roles HA, estado VPN, objetivos SD-WAN y paginación de problemas abiertos.
+- Añade informes bajo demanda con cobertura, disponibilidad, cambios, tráfico estimado, P95 y exportación CSV, Excel e impresión para PDF.
+- Integra el periodo del dashboard y gráficas de hasta 90 días. Conserva filtros y editores durante el refresco y corrige la rotación.
+- Añade rótulos principales en inglés y portugués, controles por teclado y pruebas con hasta 100 equipos simulados.
+- Actualiza el instalador de Rocky Linux y añade gestión local opcional, validación de descargas y publicación automática al etiquetar una versión.
+
 ## 1.5.1
 
 - Evita que las reglas de página de Zabbix 8 desplacen el menú, el contenido y el pie del widget.
