@@ -1,0 +1,39 @@
+name: ZabbixFGT
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate source, test PHP and JS, package the module
+        run: |
+          php --version
+          sh scripts/check.sh
+      - name: Run UI smoke test with simulated Zabbix data
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ui"
+          "$RUNNER_TEMP/ui/bin/pip" install playwright==1.55.0
+          "$RUNNER_TEMP/ui/bin/python" -m playwright install --with-deps chromium
+          "$RUNNER_TEMP/ui/bin/python" tests/browser.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZabbixFGT
+          path: |
+            dist/*.zip
+            dist/*.sha256
+          if-no-files-found: error
