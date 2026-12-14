@@ -36,6 +36,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		this._client = new ZabbixFgtClient(this);
 		this._payload = response.fortigate;
 		this._received = Date.now();
+		ZabbixFgtEnterprise.track(this);
 		if (!this._payload?.hosts?.some((host) => host.hostid === this._selected_hostid)) this._closeModal();
 		if (this._reportHosts?.some((id) => !this._payload?.hosts?.some((h) => h.hostid === id)))
 			this._closeModal();
@@ -44,6 +45,10 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		this._restartHostRotation();
 	}
 
+	async promiseReady() {
+		await super.promiseReady();
+		if (this._executive) await this._executive;
+	}
 	onResize() {
 		super.onResize();
 		this._scheduleChartDraw();
@@ -105,6 +110,13 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			this._selected_hostid = hosts[0].hostid;
 		}
 
+		const config = this._payload.settings;
+		this._executive = null;
+		if (/^#[0-9a-f]{6}$/i.test(config.accent)) root.style.setProperty('--zfg-accent', config.accent);
+		if (Number(config.executive) > 0) {
+			this._executive = ZabbixFgtAnalytics.executive(this, root, hosts, Number(config.executive));
+			return;
+		}
 		const rotationEnabled = Number(this._payload.settings.enable_auto_rotation) === 1;
 		const rotation = Math.max(0, Number(this._payload.settings.page_display_period) || 0);
 		const effectiveRotation =
@@ -112,7 +124,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		root.innerHTML = `
 			<div class="zfg-shell ${this._sidebar_collapsed ? 'is-sidebar-collapsed' : ''}">
 				<div class="zfg-sidebar" role="navigation" aria-label="Firewalls">
-					<div class="zfg-sidebar-top"><div class="zfg-brand">${this._brandMark()}<div><strong>ZabbixFGT</strong><small>FortiGate Overview</small></div></div><button class="zfg-sidebar-toggle" title="${this._sidebar_collapsed ? 'Ampliar menú' : 'Plegar menú'}">${this._sidebar_collapsed ? '›' : '‹'}</button></div>
+					<div class="zfg-sidebar-top"><div class="zfg-brand">${ZabbixFgtEnterprise.logo(this, config.logo) || this._brandMark()}<div><strong>${this._e(config.brand || 'ZabbixFGT')}</strong><small>FortiGate Overview</small></div></div><button class="zfg-sidebar-toggle" title="${this._sidebar_collapsed ? 'Ampliar menú' : 'Plegar menú'}">${this._sidebar_collapsed ? '›' : '‹'}</button></div>
 					<label class="zfg-search"><span>⌕</span><input type="search" placeholder="Buscar firewall…"></label>
 					<button class="zfg-fleet-button ${this._fleet ? 'is-active' : ''}" title="Todos los firewalls">▦ <span>Todos los firewalls</span></button>
 					<div class="zfg-host-list">${hosts.map((host) => this._hostButton(host)).join('')}</div>
@@ -318,19 +330,21 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 	_tabContent(tab, data, host, settings) {
 		switch (tab) {
 			case 'inventory':
-				return ZabbixFgtOps.inventory(this, data, host);
+				return ZabbixFgtEnterprise.calendar(this, [host]) + ZabbixFgtOps.inventory(this, data, host);
 			case 'events':
 				return '<div class="zfg-panel" data-events role="status">Cargando…</div>';
 			case 'interfaces':
 				return this._interfacesView(data, settings);
 			case 'sdwan':
-				return this._sdwanView(data, settings);
+				return ZabbixFgtEnterprise.sdwan(this, data, settings) + this._sdwanView(data, settings);
 			case 'vpn':
-				return ZabbixFgtOps.vpn(this, data) + this._vpnView(data);
+				return (
+					ZabbixFgtEnterprise.vpn(this, data, host) + ZabbixFgtOps.vpn(this, data) + this._vpnView(data)
+				);
 			case 'security':
 				return this._securityView(data);
 			case 'ha':
-				return ZabbixFgtOps.ha(this, data) + this._haView(data);
+				return ZabbixFgtEnterprise.ha(this, data) + ZabbixFgtOps.ha(this, data) + this._haView(data);
 			case 'sensors':
 				return this._sensorsView(data, settings);
 			case 'vdom':
@@ -531,7 +545,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		const ids = [row.in?.itemid, row.out?.itemid].filter(Boolean);
 		const state = this._interfaceStatus(row.status, row);
 		return `<div class="zfg-wan ${level}" ${ids.length ? `data-chart-items="${ids.join(',')}" data-chart-title="WAN ${this._e(row.name)}" data-chart-units="bps"` : ''}>
-			<div class="zfg-wan-head"><div><strong>${this._e(row.name)}</strong><small>${this._e(row.contract?.isp || row.alias || 'Interfaz WAN')}</small></div><span class="zfg-state ${state.class}" title="${this._e(state.detail)}">${this._e(state.label)}</span></div>
+			<div class="zfg-wan-head"><div>${ZabbixFgtEnterprise.logo(this, row.contract?.logo)}<strong>${this._e(row.name)}</strong><small>${this._e(row.contract?.isp || row.alias || 'Interfaz WAN')}</small></div><span class="zfg-state ${state.class}" title="${this._e(state.detail)}">${this._e(state.label)}</span></div>
 			<div class="zfg-traffic-values"><span>↓ ${this._bits(input)}</span><span>↑ ${this._bits(output)}</span><b>${util === null ? '—' : this._fmt(util) + '%'}</b></div>
 			<canvas class="zfg-chart" data-series="${ids.join(',')}"></canvas><p>↓ ${this._bits(down)} (${pct(incoming)}) · ↑ ${this._bits(up)} (${pct(outgoing)})</p>
 		</div>`;
@@ -612,7 +626,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		return `<article class="zfg-panel zfg-wide"><div class="zfg-panel-title"><div><h3>Dominios virtuales</h3><p>Recursos y sesiones por VDOM</p></div></div><div class="zfg-table-wrap"><table class="zfg-table"><thead><tr><th>VDOM</th><th>Modo</th><th>HA</th><th>CPU</th><th>RAM</th><th>Sesiones</th><th>Sesiones/s</th></tr></thead><tbody>${data.vdom.map((row) => `<tr><td><strong>${this._e(row.name)}</strong></td><td>${this._e(this._vdomMode(row.mode))}</td><td>${this._e(row.ha?.lastvalue || '—')}</td><td>${this._value(row.cpu, '%')}</td><td>${this._value(row.memory, '%')}</td><td>${this._compact(this._num(row.sessions))}</td><td>${this._compact(this._num(row.rate))}</td></tr>`).join('')}</tbody></table></div></article>`;
 	}
 
-	_prepare(host) {
+	_prepare(host, sharedOnly = false) {
 		const d = {
 			hostid: host.hostid,
 			interfaces: [],
@@ -631,7 +645,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			['interfaces', 'sdwan', 'vpns', 'ha', 'sensors', 'vdom'].map((k) => [k, Object.create(null)])
 		);
 		const wanRegex = this._regex(this._payload.settings.wan_regex);
-		const manualWan = this._hostWanSet(host.hostid);
+		const manualWan = sharedOnly ? new Set() : this._hostWanSet(host.hostid);
 		const shared = this._nameSet(host.config?.wan),
 			exclude = this._nameSet(host.config?.exclude);
 		const links = host.config?.links || {};
@@ -787,9 +801,11 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 					expected_down: expectedDownRegex.test(identity)
 				};
 			});
-		const filteredInterfaces = this._filterInterfaces(d.all_interfaces, host.hostid);
+		const filteredInterfaces = sharedOnly
+			? d.all_interfaces
+			: this._filterInterfaces(d.all_interfaces, host.hostid);
 		d.hidden_interfaces = d.all_interfaces.length - filteredInterfaces.length;
-		const interfacePreferences = this._interfacePreferences(host.hostid);
+		const interfacePreferences = sharedOnly ? { deduplicate: true } : this._interfacePreferences(host.hostid);
 		d.interfaces = interfacePreferences.deduplicate
 			? this._deduplicateInterfaces(filteredInterfaces)
 			: filteredInterfaces;
@@ -801,7 +817,16 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			in: exact[r.status.key_.replace('.status[', '.in[')],
 			out: exact[r.status.key_.replace('.status[', '.out[')]
 		}));
-		d.ha = Object.values(groups.ha);
+		d.active = exact['zfg.sdwan.active'];
+		d.ha = Object.values(groups.ha).map((r) => ({ ...r, synced: exact[`zfg.ha.synced[${r.id}]`] }));
+		for (const row of d.vpns) {
+			const index = row.status.key_.match(/fgVpnTunEntStatus\.([\d.]+)/)?.[1];
+			const peers = host.config?.vpn || {},
+				tunnel = row.name.trim().toLowerCase();
+			row.site = Object.hasOwn(peers, tunnel) ? peers[tunnel] : null;
+			row.peer = exact[`zfg.vpn.peer[${index}]`]?.lastvalue;
+			row.phase = exact[`zfg.vpn.phase[${index}]`]?.lastvalue;
+		}
 		d.sensors = Object.values(groups.sensors);
 		d.vdom = Object.values(groups.vdom);
 		return d;
@@ -1265,7 +1290,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		return labels[key] || key;
 	}
 	_hostHealth(host) {
-		return ZabbixFgtMetrics.health(host, this._now(), this._payload.settings.stale_minutes);
+		return ZabbixFgtFleet.row(this, host).health;
 	}
 	_fact(label, value, level) {
 		return `<div><span>${label}</span><strong class="${level}">${this._e(value)}</strong></div>`;
@@ -1284,7 +1309,8 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		const hosts = this._payload?.hosts || [],
 			enabled = Number(this._payload?.settings?.enable_auto_rotation) === 1,
 			seconds = Math.max(0, Number(this._payload?.settings?.page_display_period) || 0);
-		if (this._fleet || !enabled || hosts.length < 2 || seconds === 0) return this._stopHostRotation();
+		if (this._executive || this._fleet || !enabled || hosts.length < 2 || seconds === 0)
+			return this._stopHostRotation();
 		const period = Math.max(5, Math.min(3600, seconds)) * 1000;
 		if (this._rotationTimer !== null && this._rotationPeriod === period) return;
 		this._stopHostRotation();

@@ -32,6 +32,12 @@ class WidgetForm extends CWidgetForm {
 
 	public function addFields(): self {
 		return $this
+			->addField((new CWidgetFieldIntegerBox('executive', _('Executive PDF (0 off, 1 day, 2 week, 3 month)'), 0, 3))->setDefault(0))
+			->addField((new CWidgetFieldTextBox('brand', _('Organization')))->setDefault('ZabbixFGT'))
+			->addField((new CWidgetFieldTextBox('logo', _('Logo (local path /images/logo.png)')))->setDefault(''))
+			->addField((new CWidgetFieldTextBox('accent', _('Accent color (#RRGGBB)')))->setDefault(''))
+			->addField((new CWidgetFieldIntegerBox('min_coverage', _('Minimum coverage (%)'), 1, 100))->setDefault(95))
+			->addField((new CWidgetFieldIntegerBox('renew_days', _('Renewal notice (days)'), 1, 365))->setDefault(90))
 			->addField(new CWidgetFieldMultiSelectGroup('groupids', _('Host groups')))
 			->addField(new CWidgetFieldMultiSelectHost('hostids', _('FortiGate hosts')))
 			->addField((new CWidgetFieldTimePeriod('time_period', _('Time period')))

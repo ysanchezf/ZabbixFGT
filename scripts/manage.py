@@ -13,7 +13,7 @@ from zipfile import ZipFile
 REPO = "ysanchezf/ZabbixFGT"
 COMMAND = Path("/usr/local/sbin/zabbixfgt")
 HEADER = b"#!/usr/bin/python3 -I\n"
-COMMANDS = ["status", "diagnose", "backup", "rollback", "check-update", "update"]
+COMMANDS = ["install", "uninstall", "repair", "validate", "logs", "config", "health", "status", "diagnose", "backup", "rollback", "check-update", "update"]
 
 
 def install(script, replace):
@@ -160,9 +160,126 @@ def run(args, root, backups, module, laka, css, marker, installed, checked, dige
     if cmd == "check-update":
         print(f"sudo zabbixfgt update --sha256 {checksum}")
         return
-    if not args.sha256 or args.sha256 != checksum:
+    if args.auto and not args.sha256:
+        if not auto_allowed(url, checksum):
+            raise SystemExit("Actualización automática detenida. Falta CI válida para esta revisión.")
+    elif not args.sha256 or args.sha256 != checksum:
         raise SystemExit("Verifique el SHA-256 de la versión y especifíquelo con --sha256.")
     data = fetch(url, 3_000_000)
     if digest(data) != checksum:
         raise ValueError("El SHA-256 del paquete no coincide")
-    return apply(root, backups, files(root, module, version, data, checked))
+    updates = files(root, module, version, data, checked)
+    cache = backups / f"module-{version}.zip"
+    cache.write_bytes(data)
+    cache.with_suffix(".sha256").write_text(checksum)
+    return apply(root, backups, updates)
+
+def auto_allowed(url, checksum):
+    """Auto mode trusts the project's main branch only after CI succeeds for the pinned revision."""
+    match = re.search(r"/([a-f0-9]{40})/dist/", url)
+    if not match:
+        return False
+    sha = match.group(1)
+    runs = json.loads(fetch(f"https://api.github.com/repos/{REPO}/actions/workflows/check.yml/runs"
+                            f"?branch=main&event=push&head_sha={sha}&per_page=10"))
+    return bool(checksum) and any(run["head_sha"] == sha and run["conclusion"] == "success"
+                                  for run in runs["workflow_runs"])
+
+
+def root_path(candidates, module):
+    found = [p.resolve() for p in candidates if p.is_dir()]
+    existing = [p for p in found if (p / module / "manifest.json").exists()]
+    if len(set(existing or found)) != 1:
+        raise SystemExit("Indique --modules con la ruta del directorio modules del frontend.")
+    return (existing or found)[0]
+
+
+def embedded(package, module):
+    return {name: package.read(name) for name in package.namelist() if name.startswith(module + "/")}
+
+
+def verify(root, module, source, checked, lint=True):
+    problems = []
+    for name, data in source.items():
+        path = checked(root, name)
+        if not path.is_file() or data != path.read_bytes():
+            problems.append(f"Archivo ausente o modificado: {name}")
+            continue
+        if not path.stat().st_mode & 0o004 or path.stat().st_mode & 0o002:
+            problems.append(f"Revisar permisos de lectura o escritura: {name}")
+        if lint and name.endswith(".php") and shutil.which("php"):
+            if subprocess.run(["php", "-n", "-l", str(path)], capture_output=True).returncode:
+                problems.append(f"PHP no válido: {name}")
+    if lint:
+        if not shutil.which("php"):
+            print("Aviso: PHP CLI no disponible. No se validó el intérprete.")
+        elif subprocess.run(["php", "-n", "-r", "exit(PHP_VERSION_ID < 80200 ? 1 : 0);"]).returncode:
+            problems.append("Verifique PHP CLI >= 8.2 y la versión del frontend.")
+        if shutil.which("rpm"):
+            rpm = subprocess.run(["rpm", "-q", "zabbix-web", "--qf", "%{VERSION}"], capture_output=True, text=True)
+            if rpm.returncode or not rpm.stdout.startswith("8.0"):
+                print("Aviso: no se ha comprobado zabbix-web 8.0 por RPM.")
+    if problems:
+        raise SystemExit("\n".join(problems))
+    print(f"Integridad verificada: {len(source)} archivos de {module}.")
+
+
+def local_action(args, root, backups, package, module, installed, checked, apply, plan, digest):
+    cmd = args.command
+    source = embedded(package, module)
+    version = json.loads(source[module + "/manifest.json"])["version"]
+    if cmd == "logs":
+        log = backups / "operations.log"
+        print("\n".join(log.read_text().splitlines()[-100:]) if log.exists() else "Sin registros")
+        return
+    try:
+        current = installed(root, module, module)
+    except (ValueError, KeyError):
+        if cmd != "repair" or not args.yes:
+            raise
+        current = None
+        try:
+            manifest = json.loads(checked(root, module + "/manifest.json").read_bytes())
+        except ValueError:
+            manifest = {}
+        if manifest.get("id") not in (None, module):
+            raise SystemExit("Identificador incorrecto.")
+    if cmd == "config":
+        print(json.dumps({"modules": str(root), "backups": str(backups), "id": module,
+                          "installed": current, "bundled": version, "repository": REPO}, indent=2))
+        return
+    if cmd == "install":
+        if current:
+            raise SystemExit("El módulo ya existe. Utilice el instalador de actualización o repair.")
+        path = checked(root, module)
+        if path.exists() and any(p.is_file() or p.is_symlink() for p in path.rglob("*")):
+            raise SystemExit("La carpeta de destino no está vacía.")
+        return apply(root, backups, source)
+    if current != version:
+        if not current and cmd == "repair" and args.yes:
+            if not any(checked(root, n).is_file() and checked(root, n).read_bytes() == b
+                       for n, b in source.items() if n.endswith("actions/WidgetView.php")):
+                raise SystemExit("No se pudo verificar la identidad del módulo instalado.")
+        elif current and number(current) > number(version):
+            cache = backups / f"module-{current}.zip"
+            if not cache.is_file() or digest(cache.read_bytes()) != cache.with_suffix(".sha256").read_text():
+                raise SystemExit("Use el instalador de la misma versión que el módulo.")
+            with ZipFile(cache) as archive:
+                source = embedded(archive, module)
+        else:
+            raise SystemExit("Versión distinta del instalador. Actualice primero.")
+    if cmd == "repair":
+        changes = plan(root, package, True)
+        for name, data in source.items():
+            path = checked(root, name)
+            if not path.is_file() or path.read_bytes() != data:
+                changes[name] = data
+        return apply(root, backups, changes)
+    if cmd == "uninstall":
+        if not args.yes:
+            raise SystemExit("Desactive el widget y confirme con uninstall --yes. Se guardará un respaldo.")
+        verify(root, module, source, checked, False)
+        return apply(root, backups, dict.fromkeys(source))
+    verify(root, module, source, checked)
+    if cmd == "health":
+        print("Comprobación local correcta. Verifique los ítems y permisos de sesión en Zabbix.")

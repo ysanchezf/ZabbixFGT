@@ -3,10 +3,11 @@ class ZabbixFgtReports {
 	static jobs(v, hosts, scope) {
 		const jobs = [];
 		for (const host of hosts) {
-			const d = v._prepare(host);
-			const add = (group, name, metric, item, provider = '', limit = null) => {
+			const d = v._prepare(host, true);
+			const add = (group, name, metric, item, provider = '', limit = null, extra = {}) => {
 				if (!item || (scope && scope !== group)) return;
 				jobs.push({
+					...extra,
 					host,
 					group,
 					name,
@@ -24,8 +25,14 @@ class ZabbixFgtReports {
 					['in', '↓ bps'],
 					['out', '↑ bps']
 				])
-					add('WAN', row.name, label, row[key], row.contract?.isp);
+					add('WAN', row.name, label, row[key], row.contract?.isp, null, {
+						capacity:
+							key === 'status' ? null : ZabbixFgtOps.capacity(v, row)[key === 'in' ? 'down' : 'up'],
+						warn: v._settings(host).bandwidth_warn,
+						target: key === 'status' ? row.contract?.sla : null
+					});
 			}
+			add('SD-WAN', 'Ruta', 'Activo', d.active);
 			for (const row of d.sdwan) {
 				const name = row.interface + ' · ' + row.health;
 				add('SD-WAN', name, 'Estado', row.state, row.contract?.isp);
@@ -78,9 +85,9 @@ class ZabbixFgtReports {
    <div class="zfg-modal-title"><h3>Informes</h3><button class="zfg-modal-close" aria-label="Cerrar">×</button></div>
    <div class="zfg-toolbar">
    <select data-window aria-label="Periodo"><option value="1">24 h</option><option value="7">7 d</option>
-    <option value="30">30 d</option><option value="0">Mes anterior</option></select>
+    <option value="30">30 d</option><option value="0">Mes anterior</option><option value="365">365 d</option></select>
    <select data-scope aria-label="Métrica"><option value="">Todas</option>${['ICMP', 'WAN', 'SD-WAN', 'VPN', 'HA'].map((x) => `<option>${x}</option>`).join('')}</select>
-   <button data-run>Generar</button><button data-stop hidden>Cancelar</button>
+   <label><input type="checkbox" data-compare> Comparar los dos últimos meses completos</label><button data-run>Generar</button><button data-stop hidden>Cancelar</button>
    <span data-progress role="status"></span></div>
    <p>Disponibilidad y SLA sobre tiempo observado. Cobertura según muestras y límite de antigüedad. El volumen es estimado.</p>
    <div data-result></div></div>`;
@@ -117,60 +124,57 @@ class ZabbixFgtReports {
 			const jobs = this.jobs(v, hosts, scope.value);
 			result.replaceChildren();
 			run.disabled = !jobs.length;
-			progress.textContent = `${hosts.length} · ${jobs.length} consultas`;
+			progress.textContent = `${hosts.length} · ${jobs.length} series · ${ZabbixFgtAnalytics.batches(jobs).length} lotes iniciales`;
 		};
 		scope.onchange = duration.onchange = reset;
+		find('[data-compare]').onchange = (e) => {
+			duration.disabled = e.target.checked;
+			if (duration.disabled) duration.value = '0';
+			reset();
+		};
 		reset();
 		stop.onclick = () => v._chartRequest?.abort();
 		run.onclick = async () => {
 			const jobs = this.jobs(v, hosts, scope.value);
-			const [from, until] = this.range(v._payload.generated_at, Number(duration.value));
+			const compare = find('[data-compare]');
+			const now = v._payload.generated_at;
+			const [from, until] = compare.checked
+				? ZabbixFgtAnalytics.calendar(now, 3)
+				: this.range(now, Number(duration.value));
 			const ctrl = (v._chartRequest = new AbortController());
-			run.disabled = duration.disabled = scope.disabled = true;
+			run.disabled = duration.disabled = scope.disabled = compare.disabled = true;
 			stop.hidden = false;
 			result.replaceChildren();
-			const rows = [];
-			let failed = 0;
 			try {
-				for (const job of jobs) {
-					if (ctrl.signal.aborted) break;
-					progress.textContent = `${rows.length + 1} / ${jobs.length}`;
-					try {
-						const data = await v._client.request(
-							'report',
-							job.host.hostid,
-							{
-								fg_from: from,
-								fg_until: until,
-								fg_limit: String(job.limit ?? 0),
-								fg_items: [String(job.item.itemid)]
-							},
-							ctrl.signal
-						);
-						rows.push({ ...job, ...data });
-					} catch (error) {
-						if (ctrl.signal.aborted) break;
-						rows.push({ ...job, error: true });
-						if (++failed >= 3) break;
-					}
-				}
+				const query = (a, b, label) =>
+					ZabbixFgtAnalytics.collect(v, jobs, a, b, ctrl.signal, (n, total, failed, time) => {
+						progress.textContent = `${label} · ${n} / ${total} · ${failed} errores · ${new Date(time * 1000).toLocaleDateString()}`;
+					});
+				const rows = await query(from, until, 'Informe');
+				const past =
+					compare.checked && !ctrl.signal.aborted
+						? await query(...ZabbixFgtAnalytics.calendar(now, 3, 1), 'Comparativa')
+						: [];
 				if (!modal.isConnected) return;
-				progress.textContent = `${rows.length} / ${jobs.length} · ${failed} errores${ctrl.signal.aborted || rows.length < jobs.length ? ' · Parcial' : ''}`;
+				const failures = rows.filter((r) => r.error).length;
+				progress.textContent = `${rows.length} / ${jobs.length} · ${failures} errores${ctrl.signal.aborted ? ' · Parcial' : ''}`;
 				result.dataset.total = jobs.length;
-				if (rows.length) this.paint(v, result, rows, from, until);
+				if (rows.length) this.paint(v, result, rows, from, until, past);
 			} finally {
-				run.disabled = duration.disabled = scope.disabled = false;
+				run.disabled = scope.disabled = compare.disabled = false;
+				duration.disabled = compare.checked;
 				stop.hidden = true;
 			}
 		};
 		v._translate(modal);
 	}
-	static paint(v, el, rows, from, until) {
+	static paint(v, el, rows, from, until, past = []) {
 		const e = (x) => v._e(x),
 			date = (x) => (x ? new Date(x * 1000).toLocaleString() : null);
 		const period = date(from) + ' — ' + date(until);
 		const completion =
-			rows.some((row) => row.error || row.partial) || rows.length < Number(el.dataset.total)
+			rows.some((row) => row.error || row.partial || !row.sufficient) ||
+			rows.length < Number(el.dataset.total)
 				? 'Parcial'
 				: 'Completo';
 		const select = (
@@ -184,6 +188,8 @@ class ZabbixFgtReports {
     <select data-rank aria-label="Orden"><option value="">Todo</option><option value="bytes">Top 10 WAN · GB</option>
     <option value="outages">Top 10 · Caídas</option><option value="p95">Top 10 WAN · P95</option></select>
     ${ZabbixFgtExport.controls()}</div><div class="zfg-table-wrap"></div>`;
+		el.insertAdjacentHTML('beforeend', '<div class="zfg-consolidated"></div>');
+		const before = new Map(past.map((r) => [r.item.itemid, r]));
 		const header = [
 			'Sede',
 			'Firewall',
@@ -202,7 +208,22 @@ class ZabbixFgtReports {
 			'Último DOWN',
 			'GB',
 			'P95',
-			'Muestras'
+			'Muestras',
+			'SLA',
+			'Saturación s',
+			'MTTR s',
+			'MTBF s',
+			'Recuperaciones',
+			'TB',
+			'Tendencia / día',
+			'Días hasta capacidad',
+			'Δ OK pp',
+			'P95 estimado',
+			'UP s',
+			'Inestable',
+			'Capacidad bps',
+			'SLA objetivo %',
+			'Tendencia de calidad'
 		];
 		const round = (x) => (x == null ? null : +x.toFixed(3));
 		const values = (r) => [
@@ -219,13 +240,15 @@ class ZabbixFgtReports {
 					? 'Parcial'
 					: !r.count
 						? 'Sin datos'
-						: r.failed > 0
-							? 'Con fallos'
-							: r.percent === null
-								? 'Datos'
-								: 'OK',
+						: !r.sufficient
+							? 'Cobertura insuficiente'
+							: r.failed > 0
+								? 'Con fallos'
+								: r.percent === null
+									? 'Datos'
+									: 'OK',
 			round(r.coverage),
-			round(r.percent),
+			r.sufficient ? round(r.percent) : null,
 			r.failed,
 			r.count && r.failed != null ? r.outages : null,
 			r.count && r.bytes == null ? r.changes : null,
@@ -233,7 +256,33 @@ class ZabbixFgtReports {
 			date(r.last_down),
 			r.bytes == null ? null : round(r.bytes / 1e9),
 			round(r.p95),
-			r.count
+			r.count,
+			r.contract,
+			r.saturation,
+			round(r.mttr),
+			round(r.mtbf),
+			r.connections,
+			r.bytes == null ? null : round(r.bytes / 1e12),
+			round(r.trend),
+			r.forecast,
+			r.sufficient &&
+			r.percent != null &&
+			before.get(r.item.itemid)?.sufficient &&
+			before.get(r.item.itemid).percent != null
+				? round(r.percent - before.get(r.item.itemid).percent)
+				: null,
+			r.estimated ? 'Sí' : null,
+			r.failed == null ? null : r.seen - r.failed,
+			r.unstable ? 'Sí' : null,
+			r.capacity,
+			r.target,
+			r.limit != null && r.trend != null
+				? r.trend > 0
+					? 'Deterioro'
+					: r.trend < 0
+						? 'Mejora'
+						: 'Estable'
+				: null
 		];
 		let visible = [];
 		const render = () => {
@@ -241,16 +290,25 @@ class ZabbixFgtReports {
 			visible = rows.filter((r) =>
 				Array.from(el.querySelectorAll('[data-by]')).every((s) => !s.value || r[s.dataset.by] === s.value)
 			);
+			el.querySelector('.zfg-consolidated').innerHTML = ZabbixFgtAnalytics.summary(
+				v,
+				visible,
+				past.filter((r) => visible.some((a) => a.item.itemid === r.item.itemid))
+			);
 			if (rank)
 				visible = visible
-					.filter((r) => (rank === 'outages' ? r.outages > 0 : r.group === 'WAN' && r.bytes != null))
+					.filter((r) =>
+						rank === 'outages'
+							? r.sufficient && r.outages > 0
+							: r.sufficient && r.group === 'WAN' && r.bytes != null
+					)
 					.sort((a, b) => b[rank] - a[rank])
 					.slice(0, 10);
 			const events = (r) =>
 				`<details><summary>${r.changes}</summary>${r.events
 					.map(
-						([time, state]) =>
-							`<div>${e(date(time))} · ${e(state === true ? 'UP' : state === false ? 'DOWN' : state)}</div>`
+						([time, state, length]) =>
+							`<div>${e(date(time))} · ${e(state === true ? 'UP' : state === false ? 'DOWN' : state)}${length == null ? '' : ' · ' + length + ' s'}</div>`
 					)
 					.join('')}</details>`;
 			el.querySelector('.zfg-table-wrap').innerHTML =
@@ -272,7 +330,8 @@ class ZabbixFgtReports {
 				[...header, 'Desde', 'Hasta', 'Informe'],
 				...visible.map((r) => [...values(r), date(from), date(until), completion])
 			],
-			period
+			period,
+			v._payload.settings
 		);
 		render();
 	}

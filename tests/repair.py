@@ -98,7 +98,64 @@ def test(package, base):
     print("OK: upgrade, LAKA-only, repeat, restore, error rollback, module identity")
 
 
+
+def maintenance(package, base):
+    from types import SimpleNamespace
+    manager = {"__name__": "test_manage"}
+    repair = {"__name__": "test_repair"}
+    exec(package.read("manage.py"), manager)
+    exec(package.read("__main__.py"), repair)
+    root = base / "new" / "modules"
+    root.mkdir(parents=True)
+    backups = base / "backup-cli"
+    backups.mkdir()
+
+    def run(command, yes=False):
+        return manager["local_action"](SimpleNamespace(command=command, yes=yes), root, backups, package,
+                                       repair["ZFG"], repair["installed"], repair["checked"], repair["apply"],
+                                       repair["plan"], repair["digest"])
+
+    assert manager["root_path"]([root], repair["ZFG"]) == root
+    run("install")
+    run("validate")
+    original = snapshot(root)
+    asset = root / repair["ZFG"] / 'assets/js/fortigate-enterprise.js'
+    asset.write_text("bad")
+    try:
+        run("validate")
+    except SystemExit as exc:
+        assert "modificado" in str(exc)
+    else:
+        raise AssertionError("validation missed corruption")
+    run("repair")
+    run("health")
+    assert snapshot(root) == original
+    try:
+        run("uninstall")
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError("unconfirmed uninstall")
+    result = run("uninstall", True)
+    assert not snapshot(root)
+    repair["undo"](root, backups, result.name)
+    assert snapshot(root) == original
+    for outcome, allowed in [("failure", False), ("success", True)]:
+        commit = "c" * 40
+        response = {"workflow_runs": [{"head_sha": commit, "conclusion": outcome}]}
+        with patch.dict(manager, fetch=Mock(return_value=json.dumps(response).encode())):
+            assert manager["auto_allowed"](f"https://raw.githubusercontent.com/repo/{commit}/dist/a", "a"*64) == allowed
+    with ZipFile("dist/ZabbixFGT-1.6.0.zip") as old:
+        prior = base / "prior" / "modules"
+        old.extractall(prior)
+        updates = repair["plan"](prior, package, False)
+        repair["apply"](prior, backups, updates)
+        assert snapshot(prior) == original
+    print("OK: CLI install, validation, repair, safe uninstall, rollback, auto gate, 1.6.0 upgrade")
+
+
 version = json.loads(Path("manifest.json").read_text())["version"]
 with tempfile.TemporaryDirectory() as directory, ZipFile(f"dist/repair-rocky-{version}.pyz") as archive:
     with patch("shutil.which", return_value=None):
         test(archive, Path(directory).resolve())
+        maintenance(archive, Path(directory).resolve())

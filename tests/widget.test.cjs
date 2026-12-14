@@ -223,3 +223,118 @@ test('fleet ordering and NOC priority across 10, 50 and 100 simulated hosts', ()
 		assert.ok(page.length <= 8);
 	}
 });
+
+const { Series, Analytics, Enterprise } = new Function(
+	'CWidget',
+	scripts.join('\n') +
+		'\nreturn {Series:ZabbixFgtSeries,Analytics:ZabbixFgtAnalytics,Enterprise:ZabbixFgtEnterprise}'
+)(class {});
+test('operational impact even without open trigger events, session-independent scope', () => {
+	const v = widget(),
+		wan = item('net.if.status[ifOperStatus.2]', '2', 'Interface wan1(ISP): Status');
+	const h = { ...host, items: [item(api), wan] };
+	v._interfacePreferences = () => ({ exclude_regex: 'wan' });
+	assert.equal(v._prepare(h).interfaces.length, 0);
+	assert.equal(Fleet.row(v, h).health.level, 'crit');
+	assert.equal(Reports.jobs(v, [h], 'WAN').length, 1);
+	assert.equal(Fleet.row(v, { ...h, maintenance: true }).health.level, 'maintenance');
+	assert.equal(
+		Fleet.row(v, {
+			...host,
+			items: [item(api), item('vpn.tunnel.status[fgVpnTunEntStatus.1]', '1', 'VPN dc: Status')]
+		}).health.level,
+		'warn'
+	);
+});
+test('short coverage, complete recoveries, gaps, availability and contract', () => {
+	const job = { item: item('vpn.tunnel.status[1]'), target: 99 };
+	const s = new Series(job, { stale_minutes: 1 }, 0, 600);
+	s.record(0, 2);
+	s.record(60, 2);
+	const partial = s.finish();
+	assert.equal(partial.coverage, 20);
+	assert.equal(partial.sufficient, false);
+	assert.equal(partial.contract, null);
+	const full = new Series(job, settings, 0, 600);
+	for (const [t, val] of [
+		[0, 2],
+		[100, 1],
+		[140, 2],
+		[500, 1]
+	])
+		full.record(t, val);
+	const r = full.finish();
+	assert.equal(r.failed, 140);
+	assert.equal(r.mttr, 40);
+	assert.equal(r.mtbf, 230);
+	assert.equal(r.contract, 'Incumple');
+	assert.equal(r.connections, 1);
+	const other = new Series(job, { stale_minutes: 1 }, 0, 200);
+	other.record(0, 2);
+	other.record(10, 1);
+	other.record(120, 2);
+	assert.equal(other.finish().mttr, null);
+});
+test('directional saturation and measured capacity forecast', () => {
+	const s = new Series({ item: item('net.if.in[1]'), capacity: 100, warn: 80 }, settings, 0, 600);
+	s.record(0, 80);
+	s.record(300, 30);
+	const r = s.finish();
+	assert.equal(r.saturation, 300);
+	assert.equal(r.p95, 80);
+	assert.equal(r.bytes, 4125);
+	assert.equal(
+		Analytics.forecast(
+			Array.from({ length: 8 }, (_, i) => [i, i * 10]),
+			100,
+			true
+		).days,
+		3
+	);
+	assert.equal(
+		Analytics.forecast(
+			[
+				[0, 1],
+				[1, 2]
+			],
+			100,
+			true
+		).days,
+		undefined
+	);
+	assert.equal(Enterprise.logo(widget(), 'https://site.invalid/a.png'), '');
+	assert.equal(Enterprise.logo(widget(), '//site.invalid/a.png'), '');
+});
+test('batch pagination beyond 50,000, no artificial change at a page boundary', async () => {
+	const v = widget(),
+		jobs = ['1', '2'].map((id) => ({ host, item: { ...item('icmpping'), itemid: id } }));
+	let requests = 0;
+	v._client = {
+		request: async (mode, id, { fg_items, fg_from, fg_until }) => {
+			requests++;
+			assert.equal(fg_items.length, 2);
+			const next = Math.min(fg_from + 10000, fg_until),
+				points = [];
+			for (let i = fg_from; i < next; i++) points.push(i - fg_from, i === 20000 ? 0 : 1);
+			return { next, series: { 1: points, 2: points } };
+		}
+	};
+	const result = await Analytics.collect(v, jobs, 1, 55001, new AbortController().signal);
+	assert.equal(requests, 6);
+	assert.equal(result[0].count, 55000);
+	assert.equal(result[0].failed, 1);
+	assert.equal(result[0].outages, 1);
+	assert.equal(result[1].mttr, 1);
+});
+test('calendar, traps, HA timestamp preprocessing and SNMP octet counters', () => {
+	const t = JSON.parse(fs.readFileSync('templates/ZabbixFGT-Advanced.json')).zabbix_export.templates[0];
+	const prototypes = t.discovery_rules.flatMap((d) => d.item_prototypes);
+	const sync = prototypes.find((p) => p.key.startsWith('zfg.ha.synced'));
+	const decode = new Function('value', sync.preprocessing[1].parameters[0].replace('{$ZFG.UTC.MINUTES}', '0'));
+	assert.equal(decode('07 E9 03 01 0C 00 00 00 2D 04 00'), Date.UTC(2025, 2, 1, 16) / 1000);
+	assert.equal(prototypes.filter((p) => p.units === 'bps').length, 2);
+	assert.equal(t.items.find((p) => p.key === 'zfg.sdwan.active').status, 'DISABLED');
+	const [a, b] = Analytics.calendar(new Date(2024, 2, 15) / 1000, 3);
+	assert.equal(new Date(a * 1000).getMonth(), 1);
+	assert.equal(new Date(b * 1000).getMonth(), 2);
+});

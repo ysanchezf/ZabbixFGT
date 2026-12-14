@@ -86,12 +86,14 @@ def respond(route):
     elif body["fg_mode"] == "events":
         result = dict(events=hosts[0]['problems'], total=21, page=body['fg_page'])
     elif body["fg_mode"] == "report":
-        key = items[int(body["fg_items"][0])-1]["key_"]
-        traffic = ".out[" in key or ".in[" in key
-        assert 27 <= (body["fg_until"]-body["fg_from"])/86400 <= 32
-        result = dict(count=100, partial=False, coverage=92, failed=None if traffic else 45,
-                      percent=None if traffic else 98, events=[], changes=0, outages=0,
-                      bytes=8e9 if traffic else None, p95=543 if traffic else None)
+        assert body['fg_batch'] == 1 and len(body['fg_items']) <= 12
+        seconds=body['fg_until']-body['fg_from']
+        assert 0 < seconds <= 32*86400
+        series={}
+        for itemid in body['fg_items']:
+            value=float(items[int(itemid)-1]['lastvalue'])
+            series[itemid]=[x for t in range(0, seconds, 900) for x in (t,value)]
+        result=dict(series=series,next=body['fg_until'])
     else:
         result = dict(hostid=body["fg_hostid"], items=items)
     route.fulfill(json={"fortigate": result})
@@ -173,7 +175,7 @@ with sync_playwright() as tool:
         <div class="dashboard-widget-obsernia_fortigate_overview" style="height:100vh">
         <div class="dashboard-grid-widget-body"></div></div>
         <script>class CWidget {
-            onInitialize() {} onDeactivate() {} onResize() {} onClearContents() {}
+            promiseReady(){return Promise.resolve()} onInitialize() {} onDeactivate() {} onResize() {} onClearContents() {}
             getUpdateRequestData() {return {fields:{hostids:['1','2','3','4','5','6']}}}
             setContents(response) { this._body.innerHTML = response.body; }
         }</script>"""))
@@ -268,6 +270,12 @@ with sync_playwright() as tool:
     expect(page.locator(".zfg-fleet tbody tr").first).to_contain_text("Sevilla")
     page.locator('[data-map]').click()
     expect(page.locator('.zfg-geo circle')).to_have_count(1)
+    page.evaluate('''() => {
+        widget._payload.hosts[0].config.vpn={office:"FG-Barcelona"};
+        widget._payload.hosts[1].inventory={location_lat:41.39,location_lon:2.17};
+        refresh();
+    }''')
+    expect(page.locator('.zfg-geo line.up')).to_have_count(1)
     page.locator('[data-map]').click()
     page.locator('[data-sort="0"]').click()
     expect(page.locator(".zfg-fleet tbody tr").first).to_contain_text("Barcelona")
@@ -312,6 +320,34 @@ with sync_playwright() as tool:
     expect(page.locator('.zfg-content')).to_contain_text("Versiones de firmware distintas")
     page.locator(".zfg-search input").fill("")
     page.locator(".zfg-fleet-button").click()
+    page.locator('[data-layout]').click()
+    page.locator('[data-hide][value="4"]').uncheck()
+    expect(page.locator('[data-sort="4"]')).to_have_count(0)
+    page.locator('[data-defaults]').click()
+    page.locator('[data-info="1"]').click()
+    expect(page.locator('.zfg-drawer')).to_contain_text('FG-Madrid')
+    page.locator('[data-dismiss]').click()
+    page.locator('[data-renewals]').click()
+    expect(page.locator('.zfg-drawer')).to_contain_text('FortiCare')
+    page.locator('[data-dismiss]').click()
+    page.locator('[data-global-report]').click()
+    page.locator('[data-scope]').select_option('ICMP')
+    page.locator('[data-compare]').check()
+    page.locator('[data-run]').click()
+    expect(page.locator('.zfg-consolidated')).to_contain_text('Δ')
+    page.keyboard.press('Escape')
+    page.evaluate("""async () => {
+        widget._payload.hosts=widget._payload.hosts.slice(0,1);
+        widget._payload.settings.executive=3;
+        widget._payload.settings.brand='Red Norte';
+        refresh();
+        await widget.promiseReady();
+    }""")
+    expect(page.locator('.zfg-executive')).to_contain_text('Red Norte')
+    expect(page.locator('.zfg-executive')).to_contain_text('Fibra Norte')
+    expect(page.locator('.zfg-executive')).to_contain_text('100.000%')
+    page.evaluate("widget._payload.settings.executive=0;refresh()")
+    print("OK: saved columns, drawer, calendar, previous period and scheduled report readiness")
     for size in (10, 50, 100):
         page.evaluate("""n=>{
             const host=widget._payload.hosts[0];

@@ -182,3 +182,21 @@ API::$handlers['Item'] = fn() => [['itemid' => '10', 'key_' => 'icmpping', 'valu
 check(isset($widget->run(['fg_until' => 86400 * 33] + $report)['unavailable']), 'report period limit');
 API::$handlers['History'] = fn() => [['clock' => 1, 'value' => 1], ['clock' => 61, 'value' => 0]];
 check($widget->run($report)['failed'] === 240, 'explicit report with authorized item');
+
+$series = [
+ ['itemid'=>'41','value_type'=>'0','key_'=>'net.if.in[1]'],
+ ['itemid'=>'42','value_type'=>'3','key_'=>'icmpping']
+];
+API::$handlers['History'] = function($q) {
+ $rows=[];
+ for($t=$q['time_from'];$t<=$q['time_till'] && count($rows)<$q['limit'];$t++){
+  if($q['history']===3 || $t%2===0)$rows[]=['itemid'=>$q['itemids'][0],'clock'=>$t,'value'=>'1'];
+ }
+ return $rows;
+};
+$batch=ReportService::page($series,1,18001);
+check($batch['next']===12001 && count($batch['series'][41])===12000 && count($batch['series'][42])===24000,
+ 'synchronized page ending across history types');
+check(ReportService::page([['itemid'=>'9','value_type'=>'1','key_'=>'system.hw.serialnumber']],1,60)['unavailable'],
+ 'reject unsupported keys before batch lookup');
+check(count($widget->run($report+['fg_batch'=>1])['series'][10])===600,'batched controller');

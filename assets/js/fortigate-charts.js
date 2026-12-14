@@ -48,7 +48,20 @@ const ZabbixFgtCharts = {
 		const maxT = data.until || this._now();
 		const from = data.from ?? maxT - (hours || 1) * 3600;
 		hours = (maxT - from) / 3600;
-		const colors = ['#18a8e0', '#f38b2a', '#8467df', '#2eaf72'];
+		const colors = [
+			'#18a8e0',
+			'#f38b2a',
+			'#8467df',
+			'#2eaf72',
+			'#d65579',
+			'#a59542',
+			'#6697cd',
+			'#bd8acc',
+			'#3cbdb5',
+			'#e9b148',
+			'#b46736',
+			'#a4c94b'
+		];
 		const series = itemids
 			.map((id, index) => ({
 				id,
@@ -303,13 +316,26 @@ const ZabbixFgtCharts = {
 			.replace(/^Interface\s+\[[^\]]+\]:\s*/i, '');
 	},
 	_chartStats(itemids, data, unit) {
-		const colors = ['#18a8e0', '#f38b2a', '#8467df', '#2eaf72'];
+		const colors = [
+			'#18a8e0',
+			'#f38b2a',
+			'#8467df',
+			'#2eaf72',
+			'#d65579',
+			'#a59542',
+			'#6697cd',
+			'#bd8acc',
+			'#3cbdb5',
+			'#e9b148',
+			'#b46736',
+			'#a4c94b'
+		];
 		return itemids
 			.map((id, index) => {
 				const item = this._findItem(id);
 				const stats = ZabbixFgtMetrics.statistics(data.history[id] || []);
 				const head = `<div><i style="background:${colors[index % colors.length]}"></i>
-				<strong>${this._e(this._shortItemName(item?.name || id))}</strong>`;
+				<strong>${this._e(item?.key_?.includes('sdwan_health.') ? item.name : this._shortItemName(item?.name || id))}</strong>`;
 				if (!stats) return head + `<span>${data.message || 'Sin histórico'}</span></div>`;
 				const values = [
 					['Actual', this._num(item)],

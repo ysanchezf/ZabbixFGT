@@ -10,13 +10,65 @@ final class ReportService {
 	private const PAGE = 5000;
 	private const LIMIT = 50000;
 
+
+	/** Fetch one bounded slice. Repeat the last second if it could straddle pages. */
+	public static function page(array $items, int $from, int $until): array {
+		$types = $points = [];
+		foreach ($items as $item) {
+			$type = (int) $item['value_type'];
+			$kind = self::kind($item['key_']);
+			if (!$kind || !in_array($type, $kind === 'primary' ? [1, 4] : [0, 3], true)) {
+				return ['unavailable' => true];
+			}
+			$types[$type][] = (string) $item['itemid'];
+			$points[$item['itemid']] = [];
+		}
+		$next = $until;
+		$size = intdiv(24000, count($types));
+		foreach ($types as $type => $ids) {
+			$rows = API::History()->get([
+				'output' => ['itemid', 'clock', 'value'], 'itemids' => $ids, 'history' => $type,
+				'time_from' => $from, 'time_till' => $next - 1, 'sortfield' => 'clock',
+				'sortorder' => 'ASC', 'limit' => $size + 1
+			]);
+			if (!is_array($rows)) {
+				return ['unavailable' => true];
+			}
+			if (count($rows) > $size) {
+				$next = min($next, (int) end($rows)['clock']);
+				if ($next <= $from) {
+					return ['unavailable' => true];
+				}
+			}
+			foreach ($rows as $row) {
+				$t = (int) $row['clock'];
+				if ($t < $next && $t >= $from) {
+					$points[$row['itemid']][$t] = $type === 0 || $type === 3
+						? (float) $row['value'] : (string) $row['value'];
+				}
+			}
+		}
+		$result = [];
+		foreach ($points as $id => $series) {
+			$packed = [];
+			foreach ($series as $t => $value) {
+				if ($t < $next) {
+					$packed[] = $t - $from;
+					$packed[] = $value;
+				}
+			}
+			$result[(string) $id] = $packed;
+		}
+		return ['series' => $result, 'next' => $next];
+	}
+
 	public static function kind(string $key): ?string {
 		return match (true) {
 			$key === 'icmpping' => 'ping',
 			str_starts_with($key, 'net.if.status[') => 'snmp',
 			str_starts_with($key, 'fgate.netif.status[') => 'link',
 			str_starts_with($key, 'vpn.tunnel.status[') => 'vpn',
-			str_starts_with($key, 'ha.primary.serialnumber[') => 'primary',
+			str_starts_with($key, 'ha.primary.serialnumber[') || $key === 'zfg.sdwan.active' => 'primary',
 			str_starts_with($key, 'ha.sync.status[') => 'sync',
 			(bool) preg_match('/^(?:net\.if|fgate\.netif|vpn\.tunnel)\.(in|out)\[/', $key) => 'traffic',
 			(bool) preg_match('/^(?:fgate\.)?sdwan_health\.(state|status)\[/', $key) => 'probe',

@@ -4,7 +4,7 @@
   "type": "widget",
   "name": "ZabbixFGT · FortiGate Overview",
   "namespace": "ObserniaFortiGateOverview",
-  "version": "1.6.0",
+  "version": "2.1.0",
   "author": "Pablo Lisaso (Obsernia) · ZabbixFGT",
   "url": "https://github.com/ysanchezf/ZabbixFGT",
   "copyright": "© 2026 Pablo Lisaso — Obsernia",
@@ -33,7 +33,8 @@
   "assets": {
     "css": [
       "widget.css",
-      "operations.css"
+      "operations.css",
+      "enterprise.css"
     ],
     "js": [
       "fortigate-metrics.js",
@@ -45,6 +46,8 @@
       "fortigate-reports.js",
       "fortigate-charts.js",
       "fortigate-i18n.js",
+      "fortigate-analytics.js",
+      "fortigate-enterprise.js",
       "class.widget.js"
     ]
   }

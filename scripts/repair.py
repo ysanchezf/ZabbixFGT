@@ -1,5 +1,6 @@
 """Offline Zabbix 8 layout repair for Rocky Linux. Package with scripts/package.py."""
 import argparse
+from datetime import datetime, timezone
 import fcntl
 import hashlib
 import json
@@ -51,7 +52,7 @@ def plan(root, package, laka_only):
         print("LAKA 2.0 no detectado. Se omite.")
     if not laka_only:
         version = installed(root, ZFG, ZFG)
-        if version in ("1.4", "1.5.0", "1.5.1"):
+        if version in ("1.4", "1.5.0", "1.5.1", "1.6.0"):
             for name in package.namelist():
                 if name.startswith(ZFG + "/"):
                     path = checked(root, name)
@@ -155,7 +156,12 @@ def main():
     parser.add_argument("command", nargs="?", choices=manage.COMMANDS)
     parser.add_argument("key", nargs="?")
     parser.add_argument("--sha256")
+    parser.add_argument("--modules", type=Path)
+    parser.add_argument("--auto", action="store_true")
+    parser.add_argument("--yes", action="store_true")
     args = parser.parse_args()
+    if args.auto and args.command != "update":
+        parser.error("--auto requiere update")
     if Path(sys.argv[0]) == manage.COMMAND and not args.command:
         args.command = "status"
     if args.command and (args.install_cli or args.restore or args.laka_only):
@@ -165,31 +171,44 @@ def main():
     if os.geteuid() != 0:
         raise SystemExit("Ejecute el instalador con sudo.")
     os.umask(0o022)
-    if not TARGET.is_dir():
-        raise SystemExit(f"No se encontró {TARGET}. Ejecute el instalador en el frontend de Zabbix.")
-    root = TARGET.resolve()
+    candidates = [args.modules] if args.modules else [TARGET, Path("/usr/share/zabbix/modules"), Path("/var/www/html/zabbix/modules")]
+    root = manage.root_path(candidates, ZFG)
+    if root.name != "modules":
+        raise SystemExit("El directorio debe llamarse modules.")
     BACKUPS.mkdir(mode=0o700, parents=True, exist_ok=True)
     if BACKUPS.is_symlink() or BACKUPS.stat().st_uid != 0 or BACKUPS.stat().st_mode & 0o077:
         raise SystemExit(f"{BACKUPS} debe pertenecer a root y tener permisos 700.")
     with (BACKUPS / ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if args.command:
-            manage.run(args, root, BACKUPS, ZFG, LAKA, CSS, MARKER, installed, checked, digest, apply, undo)
-            return
-        if args.restore:
-            undo(root, BACKUPS, args.restore)
-            return
-        with ZipFile(sys.argv[0]) as package:
-            updates = plan(root, package, args.laka_only)
-        if CSS in updates:
-            print("Se aplicará el ajuste de diseño de LAKA 2.0.")
-        if any(name.startswith(ZFG + "/") for name in updates):
-            print("Se actualizará ZabbixFGT a la versión 1.6.0.")
-        backup = apply(root, BACKUPS, updates)
-        if args.install_cli:
-            manage.install(sys.argv[0], replace)
-        if backup:
-            print(f"Para revertir, ejecute el mismo instalador con --restore {backup.name}")
+        cmd = args.command or ("rollback" if args.restore else "upgrade")
+        def record(result):
+            if cmd != "logs":
+                with (BACKUPS / "operations.log").open("a") as log:
+                    print(datetime.now(timezone.utc).isoformat(), cmd, root, result, file=log)
+
+        try:
+            with ZipFile(sys.argv[0]) as package:
+                if args.restore:
+                    undo(root, BACKUPS, args.restore)
+                elif args.command in ("install", "uninstall", "repair", "validate", "logs", "health", "config"):
+                    manage.local_action(args, root, BACKUPS, package, ZFG, installed, checked, apply, plan, digest)
+                elif args.command:
+                    manage.run(args, root, BACKUPS, ZFG, LAKA, CSS, MARKER, installed, checked, digest, apply, undo)
+                else:
+                    updates = plan(root, package, args.laka_only)
+                    if CSS in updates:
+                        print("Se aplicará el ajuste de diseño de LAKA 2.0.")
+                    if any(name.startswith(ZFG + "/") for name in updates):
+                        print("Se actualizará ZabbixFGT a la versión 2.1.0.")
+                    backup = apply(root, BACKUPS, updates)
+                    if backup:
+                        print(f"Para revertir, ejecute el mismo instalador con --restore {backup.name}")
+                    if args.install_cli:
+                        manage.install(sys.argv[0], replace)
+        except BaseException as e:
+            record("ERROR " + type(e).__name__)
+            raise
+        record("OK")
 
 
 if __name__ == "__main__":

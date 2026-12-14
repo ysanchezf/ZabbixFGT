@@ -27,13 +27,16 @@ final class SiteConfig {
 			$key = $row['macro'];
 			$value = trim($row['value']);
 			$id = $row['hostid'];
-			if (preg_match('/^\{\$FGT\.(SITE|WAN|EXCLUDE)\}$/D', $key, $m)) {
+			if (preg_match('/^\{\$FGT\.(SITE|WAN|EXCLUDE|SUPPORT|EOS|FORTICARE|FORTIGUARD)\}$/D', $key, $m)) {
 				$config[$id][strtolower($m[1])] = $value;
 			}
-			elseif (preg_match('/^\{\$FGT\.WAN\.(ISP|DOWNLOAD|UPLOAD|LATENCY|LOSS|JITTER):"?([^"{}]+)"?\}$/D', $key, $m)) {
+			elseif (preg_match('/^\{\$FGT\.VPN\.SITE:"?([^"{}]+)"?\}$/D', $key, $m)) {
+				$config[$id]['vpn'][strtolower(trim($m[1]))] = $value;
+			}
+			elseif (preg_match('/^\{\$FGT\.WAN\.(ISP|LOGO|SLA|ROLE|DOWNLOAD|UPLOAD|LATENCY|LOSS|JITTER):"?([^"{}]+)"?\}$/D', $key, $m)) {
 				$field = strtolower($m[1]);
 				$port = strtolower(trim($m[2]));
-				if ($field === 'isp') {
+				if (in_array($field, ['isp', 'logo', 'role'], true)) {
 					$config[$id]['links'][$port][$field] = $value;
 				}
 				elseif (in_array($field, ['download', 'upload'], true)) {
@@ -44,7 +47,7 @@ final class SiteConfig {
 						}
 					}
 				}
-				elseif (is_numeric($value) && (float) $value >= 0 && (float) $value <= ($field === 'loss' ? 100 : 60000)) {
+				elseif (is_numeric($value) && (float) $value >= 0 && (float) $value <= (in_array($field, ['loss', 'sla'], true) ? 100 : 60000)) {
 					$config[$id]['links'][$port][$field] = (float) $value;
 				}
 			}

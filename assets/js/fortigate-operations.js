@@ -122,17 +122,32 @@ class ZabbixFgtOps {
 			row[m[1]] = view._num(item);
 			entries.set(id, row);
 		}
+		const notice = Number(view._payload.settings.renew_days) || 90;
+		for (const [key, label] of Object.entries({
+			forticare: 'FortiCare',
+			fortiguard: 'FortiGuard',
+			support: 'Soporte',
+			eos: 'Fin de soporte'
+		})) {
+			const day = host.config?.[key];
+			if (!/^\d{4}-\d\d-\d\d$/.test(day)) continue;
+			const stamp = Date.parse(day + 'T23:59:59Z');
+			if (Number.isFinite(stamp) && new Date(stamp).toISOString().startsWith(day))
+				entries.set('manual:' + key, { name: label + ' · inventario', expire: stamp / 1000 });
+		}
 		return [...entries.values()]
 			.map((row) => {
 				const days = row.expire > 0 ? Math.ceil((row.expire - view._now()) / 86400) : null;
 				const code = row.license;
-				const alert = days !== null ? [7, 30, 60, 90].find((d) => days <= d) : null;
+				const alert =
+					days !== null ? [7, 30, 60, notice].filter((x) => x <= notice).find((d) => days <= d) : null;
 				const level =
-					[10, 12, 13, 14, 22, 23, 26, 28].includes(code) || alert === 7
+					[10, 12, 13, 14, 22, 23, 26, 28].includes(code) ||
+					(days !== null && days <= Math.min(7, notice))
 						? 'crit'
 						: alert || [7, 8, 11, 15, 16, 18, 24, 25].includes(code)
 							? 'warn'
-							: [0, 1, 2, 5].includes(code) || days > 90
+							: [0, 1, 2, 5].includes(code) || days > notice
 								? 'ok'
 								: 'nodata';
 				return {
@@ -147,7 +162,7 @@ class ZabbixFgtOps {
 								? 'Vencida'
 								: alert
 									? '≤ ' + alert + ' d'
-									: '> 90 d'
+									: '> ' + notice + ' d'
 				};
 			})
 			.sort((a, b) => (a.days ?? Infinity) - (b.days ?? Infinity));
@@ -168,7 +183,7 @@ class ZabbixFgtOps {
 		];
 		return `<div class="zfg-panel"><div class="zfg-facts">${facts.map(([label, val]) => v._fact(label, val || '—', 'neutral')).join('')}</div></div>
       <div class="zfg-panel zfg-section"><h3>Licencias y servicios</h3>
-      <p>Ventanas de aviso de 90, 60, 30 y 7 días</p>
+      <p>Aviso desde ${Number(v._payload.settings.renew_days) || 90} días antes del vencimiento</p>
       ${
 			d.licenses.length
 				? `<div class="zfg-table-wrap"><table class="zfg-table"><thead><tr><th>Servicio</th><th>Estado</th><th>Vencimiento</th><th>Días</th><th>Aviso</th></tr></thead>

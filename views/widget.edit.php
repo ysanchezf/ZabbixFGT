@@ -20,6 +20,12 @@ $form
 	->addField(new CWidgetFieldIntegerBoxView($data['fields']['history_hours']))
 	->addField(new CWidgetFieldIntegerBoxView($data['fields']['stale_minutes']))
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['enable_auto_rotation']))
+	->addField(new CWidgetFieldIntegerBoxView($data['fields']['executive']))
+	->addField(new CWidgetFieldTextBoxView($data['fields']['brand']))
+	->addField(new CWidgetFieldTextBoxView($data['fields']['logo']))
+	->addField(new CWidgetFieldTextBoxView($data['fields']['accent']))
+	->addField(new CWidgetFieldIntegerBoxView($data['fields']['min_coverage']))
+	->addField(new CWidgetFieldIntegerBoxView($data['fields']['renew_days']))
 	->addField(new CWidgetFieldNumericBoxView($data['fields']['page_display_period']))
 	->addFieldset(
 		(new CWidgetFormFieldsetCollapsibleView(_('Visible sections')))

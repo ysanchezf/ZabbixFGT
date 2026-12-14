@@ -1,5 +1,15 @@
 # Cambios
 
+## 2.1.0
+
+- Integra la salud operativa WAN, VPN, HA, SD-WAN y licencias en los indicadores aunque no haya triggers abiertos.
+- Unifica los criterios de la tabla global y los informes con las macros compartidas. Añade tarjetas y columnas configurables, detalle lateral y tendencias de CPU por equipo.
+- Agrupa y pagina el histórico en periodos de hasta 365 días, sin el corte anterior de 50.000 muestras por serie. Añade cobertura mínima, contratos, MTTR, MTBF, saturación y previsión de capacidad.
+- Compara enlaces SD-WAN y periodos completos. Añade cambios de ruta observados, calidad de enlaces, topología IPsec, comparación HA y calendario de soporte.
+- Incluye una plantilla SNMP complementaria opcional para Zabbix 8.0 y entradas desactivadas para fuentes externas.
+- Añade resúmenes para los informes programados de Zabbix y mejora Excel, impresión y personalización corporativa.
+- Amplía la CLI de Rocky con detección de rutas, instalación, comprobaciones, reparación, registros, actualización automática opcional y desinstalación reversible.
+
 ## 1.6.0
 
 - Permite seleccionar equipos y grupos, filtrar y ordenar la vista global, situar sedes en un mapa local y usar pantalla completa en modo NOC.

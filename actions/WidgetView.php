@@ -20,6 +20,12 @@ use Modules\ObserniaFortiGateOverview\Includes\ReportService;
 
 class WidgetView extends CControllerDashboardWidgetView {
 	private const DEFAULTS = [
+		'executive' => 0,
+		'brand' => 'ZabbixFGT',
+		'logo' => '',
+		'accent' => '',
+		'min_coverage' => 95,
+		'renew_days' => 90,
 		'show_overview' => 1,
 		'show_interface_map' => 1,
 		'show_interfaces' => 1,
@@ -66,6 +72,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 		parent::init();
 		$this->addValidationRules([
 			'fg_mode' => 'in summary,detail,history,events,report',
+			'fg_batch' => 'in 0,1',
 			'fg_page' => 'int32|ge 1|le 100000',
 			'fg_dashboard' => 'in 0,1',
 			'fg_from' => 'int32|ge 1',
@@ -166,7 +173,8 @@ class WidgetView extends CControllerDashboardWidgetView {
 				'net.if.status[', 'net.if.in[', 'net.if.out[', 'net.if.speed[',
 				'fgate.netif.status[', 'fgate.netif.in[', 'fgate.netif.out[', 'fgate.netif.speed[',
 				'vpn.tunnel.status[', 'vpn.tunnel.in[', 'vpn.tunnel.out[', 'ha.primary.serialnumber[',
-				'ha.hostname[', 'ha.sync.status[', 'fgate.service.expire[', 'fgate.service.license[',
+				'ha.hostname[', 'ha.sync.status[', 'ha.serialnumber[', 'zfg.sdwan.active',
+				'zfg.vpn.peer[', 'zfg.vpn.phase[', 'zfg.ha.synced[', 'fgate.service.expire[', 'fgate.service.license[',
 				'sdwan_health.state[', 'fgate.sdwan_health.status['
 			];
 			foreach (['latency', 'jitter', 'loss'] as $metric) {
@@ -237,7 +245,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 				continue;
 			}
 			if (in_array($key, self::SUMMARY_KEYS, true)
-					|| preg_match('/^(?:system\.hw|vm\.memory|vfs\.fs|net\.if|vpn|ips|ha|hw\.sensor|sdwan_health|vdom|fgate\.(?:device|memory|fs|netif|sdwan_health|service))\./', $key)) {
+					|| preg_match('/^(?:zfg|system\.hw|vm\.memory|vfs\.fs|net\.if|vpn|ips|ha|hw\.sensor|sdwan_health|vdom|fgate\.(?:device|memory|fs|netif|sdwan_health|service))\./', $key)) {
 				$ids[] = $row['itemid'];
 			}
 		}
@@ -246,7 +254,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 
 	private function history(string $id, array $settings, int $now, ?array $dashboard, bool $report): array {
 		$ids = $this->getInput('fg_items', []);
-		if (!$ids || count($ids) > ($report ? 1 : 12)) {
+		if (!$ids || count($ids) > ($report && !$this->getInput('fg_batch', 0) ? 1 : 12)) {
 			return ['unavailable' => true];
 		}
 		foreach ($ids as $itemid) {
@@ -282,6 +290,9 @@ class WidgetView extends CControllerDashboardWidgetView {
 				return ['unavailable' => true];
 			}
 			try {
+				if ($this->getInput('fg_batch', 0)) {
+					return ReportService::page($items, $start, $end);
+				}
 				return ReportService::read(reset($items), $start, $end, $settings['stale_minutes'] * 60, $limit);
 			}
 			catch (\Exception $e) {

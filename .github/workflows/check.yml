@@ -35,6 +35,7 @@ jobs:
         with:
           name: ZabbixFGT
           path: |
+            templates/ZabbixFGT-Advanced.json
             dist/*.zip
             dist/*.pyz
             dist/*.sha256
@@ -63,4 +64,4 @@ jobs:
           installer="repair-rocky-$version.pyz"
           sha256sum -c "$zip.sha256" "$installer.sha256"
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "ZabbixFGT $version" \
-            "$zip" "$zip.sha256" "$installer" "$installer.sha256"
+            "$zip" "$zip.sha256" "$installer" "$installer.sha256" ../templates/ZabbixFGT-Advanced.json
