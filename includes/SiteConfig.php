@@ -27,15 +27,18 @@ final class SiteConfig {
 			$key = $row['macro'];
 			$value = trim($row['value']);
 			$id = $row['hostid'];
-			if (preg_match('/^\{\$FGT\.(SITE|WAN|EXCLUDE|SUPPORT|EOS|FORTICARE|FORTIGUARD)\}$/D', $key, $m)) {
+			if (preg_match('/^\{\$FGT\.(SITE|WAN|EXCLUDE|DYNAMIC|SUPPORT|EOS|FORTICARE|FORTIGUARD)\}$/D', $key, $m)) {
 				$config[$id][strtolower($m[1])] = $value;
 			}
-			elseif (preg_match('/^\{\$FGT\.VPN\.(SITE|PHASE1):"?([^"{}]+)"?\}$/D', $key, $m)) {
+			elseif (preg_match('/^\{\$FGT\.VPN\.(SITE|PHASE1|VDOM):"?([^"{}]+)"?\}$/D', $key, $m)) {
 				$name = trim($m[2]);
-				if ($m[1] === 'PHASE1') {
+				if ($m[1] === 'VDOM' && preg_match('/^[0-9]+(?:[.][0-9]+)*$/D', $name)) {
+					$config[$id]['vdom'][$name] = $value;
+				}
+				elseif ($m[1] === 'PHASE1') {
 					$config[$id]['phase1'][$name] = $value;
 				}
-				else {
+				elseif ($m[1] === 'SITE') {
 					$config[$id]['vpn'][strtolower($name)] = $value;
 				}
 			}

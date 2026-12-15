@@ -1,0 +1,3539 @@
+{
+  "zabbix_export": {
+    "version": "8.0",
+    "template_groups": [
+      {
+        "uuid": "36bff6c29af64692839d077febfc7079",
+        "name": "Templates/Network devices"
+      }
+    ],
+    "templates": [
+      {
+        "uuid": "dd24946e87834f22988ecec6fccb2c0c",
+        "template": "ZabbixFGT Enterprise SNMP Standalone",
+        "name": "ZabbixFGT Enterprise SNMP Standalone",
+        "groups": [
+          {
+            "name": "Templates/Network devices"
+          }
+        ],
+        "description": "Plantilla autónoma para FortiGate con interfaz SNMP. Vincular por separado de FortiGate by SNMP y del complemento ZabbixFGT Advanced. Las entradas locales IKE, ruta y firmware HA son opcionales.",
+        "vendor": {
+          "name": "ZabbixFGT",
+          "version": "3.0.0"
+        },
+        "items": [
+          {
+            "uuid": "a487372d1a1f4fcd8c0382445b458f49",
+            "name": "Disponibilidad SNMP",
+            "type": "INTERNAL",
+            "key": "zabbix[host,snmp,available]",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "health"
+              }
+            ],
+            "delay": "1m",
+            "valuemap": {
+              "name": "Disponibilidad"
+            },
+            "triggers": [
+              {
+                "uuid": "c0ac5da032f94040b4fd6aa3ef1f4de4",
+                "name": "FortiGate · SNMP sin respuesta durante 5 min",
+                "priority": "HIGH",
+                "expression": "max(/ZabbixFGT Enterprise SNMP Standalone/zabbix[host,snmp,available],5m)=0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "health"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "0041c1f3936146eb9d698baba0a14fcb",
+            "name": "Respuesta ICMP",
+            "type": "SIMPLE",
+            "key": "icmpping",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "health"
+              }
+            ],
+            "status": "DISABLED",
+            "delay": "1m",
+            "valuemap": {
+              "name": "Disponibilidad"
+            }
+          },
+          {
+            "uuid": "1481a524cc9640259be7cdc687fa0c96",
+            "name": "Pérdida ICMP",
+            "type": "SIMPLE",
+            "key": "icmppingloss",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "health"
+              }
+            ],
+            "status": "DISABLED",
+            "delay": "1m",
+            "units": "%"
+          },
+          {
+            "uuid": "8248838fb94f44dc85b10feb8d8608f3",
+            "name": "Latencia ICMP",
+            "type": "SIMPLE",
+            "key": "icmppingsec",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "health"
+              }
+            ],
+            "status": "DISABLED",
+            "delay": "1m",
+            "units": "s"
+          },
+          {
+            "uuid": "5710093db81f4d12990b00fe3fbb453f",
+            "name": "Nombre del sistema",
+            "type": "SNMP_AGENT",
+            "key": "system.name",
+            "value_type": "CHAR",
+            "history": "30d",
+            "trends": "0",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "inventory"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.2.1.1.5.0]",
+            "delay": "15m",
+            "preprocessing": [
+              {
+                "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                "parameters": [
+                  "1h"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "e515a849c07148bf92d76ded318a232b",
+            "name": "Modelo",
+            "type": "SNMP_AGENT",
+            "key": "system.hw.model",
+            "value_type": "CHAR",
+            "history": "30d",
+            "trends": "0",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "inventory"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.2.1.47.1.2.1.1.2.1]",
+            "delay": "15m",
+            "preprocessing": [
+              {
+                "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                "parameters": [
+                  "1h"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "56e5f6cdea8b454d8af623a6652b5092",
+            "name": "Número de serie",
+            "type": "SNMP_AGENT",
+            "key": "system.hw.serialnumber",
+            "value_type": "CHAR",
+            "history": "30d",
+            "trends": "0",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "inventory"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.2.1.47.1.1.1.1.11.1]",
+            "delay": "15m",
+            "preprocessing": [
+              {
+                "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                "parameters": [
+                  "1h"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "47377721e7bc405aa2a0b4a92044e4fe",
+            "name": "Versión de FortiOS",
+            "type": "SNMP_AGENT",
+            "key": "system.hw.firmware",
+            "value_type": "CHAR",
+            "history": "30d",
+            "trends": "0",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "inventory"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.4.1.1.0]",
+            "delay": "15m",
+            "preprocessing": [
+              {
+                "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                "parameters": [
+                  "1h"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "879e5a5dc6d5411983d5c67840f838c7",
+            "name": "Versión de firmas IPS",
+            "type": "SNMP_AGENT",
+            "key": "ips.database.version[fgSysVersionIps.0]",
+            "value_type": "CHAR",
+            "history": "30d",
+            "trends": "0",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "inventory"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.4.2.2.0]",
+            "delay": "15m",
+            "preprocessing": [
+              {
+                "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                "parameters": [
+                  "1h"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "6d9c36b33466468799ff52b991eb7796",
+            "name": "Tiempo activo",
+            "type": "SNMP_AGENT",
+            "key": "system.uptime[fgSysUpTime.0]",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "system"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.4.1.20.0]",
+            "delay": "1m",
+            "units": "uptime",
+            "preprocessing": [
+              {
+                "type": "MULTIPLIER",
+                "parameters": [
+                  "0.01"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "3a34a673727d40ab8538eafc75d44049",
+            "name": "CPU",
+            "type": "SNMP_AGENT",
+            "key": "system.cpu.util[fgSysCpuUsage.0]",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "system"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.4.1.3.0]",
+            "delay": "1m",
+            "units": "%",
+            "triggers": [
+              {
+                "uuid": "dbaff989e0be45eb8a9a45bea9c67ca0",
+                "name": "FortiGate · CPU elevada",
+                "priority": "WARNING",
+                "expression": "min(/ZabbixFGT Enterprise SNMP Standalone/system.cpu.util[fgSysCpuUsage.0],5m)>{$ZFG.CPU.HIGH}",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "system"
+                  }
+                ]
+              },
+              {
+                "uuid": "6a350963fc854577a74be46a3d1f1176",
+                "name": "FortiGate · Sin lecturas de CPU durante 15 min",
+                "priority": "AVERAGE",
+                "expression": "nodata(/ZabbixFGT Enterprise SNMP Standalone/system.cpu.util[fgSysCpuUsage.0],15m)=1",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "system"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "d965a21c1f7a4f0dbe8b183196907d08",
+            "name": "Memoria utilizada",
+            "type": "SNMP_AGENT",
+            "key": "vm.memory.util[memoryUsedPercentage.0]",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "system"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.4.1.4.0]",
+            "delay": "1m",
+            "units": "%",
+            "triggers": [
+              {
+                "uuid": "99d9c8ed845d447a9afe106f9d410361",
+                "name": "FortiGate · Memoria elevada",
+                "priority": "WARNING",
+                "expression": "min(/ZabbixFGT Enterprise SNMP Standalone/vm.memory.util[memoryUsedPercentage.0],5m)>{$ZFG.RAM.HIGH}",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "system"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "6f3ad608aa5d424fa6ac8f261c12168b",
+            "name": "Sesiones IPv4",
+            "type": "SNMP_AGENT",
+            "key": "net.ipv4.sessions[fgSysSesCount.0]",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "sessions"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.4.1.8.0]",
+            "delay": "1m"
+          },
+          {
+            "uuid": "ec2af72b1932404c958e7b456132994c",
+            "name": "Memoria total",
+            "type": "SNMP_AGENT",
+            "key": "vm.memory.total[fgSysMemCapacity.0]",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "system"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.4.1.5.0]",
+            "delay": "1m",
+            "units": "B",
+            "preprocessing": [
+              {
+                "type": "MULTIPLIER",
+                "parameters": [
+                  "1000"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "1b98c65163a74658af05d06c5b0d1b34",
+            "name": "Memoria en uso",
+            "type": "CALCULATED",
+            "key": "vm.memory.used[fgSysMemUsage.0]",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "system"
+              }
+            ],
+            "params": "last(//vm.memory.total[fgSysMemCapacity.0])*last(//vm.memory.util[memoryUsedPercentage.0])/100",
+            "delay": "1m",
+            "units": "B"
+          },
+          {
+            "uuid": "2bbdb23ecef34398a18c51f9635f9885",
+            "name": "Disco · Capacidad",
+            "type": "SNMP_AGENT",
+            "key": "vfs.fs.total[fgSysDiskCapacity.0]",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "storage"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.4.1.7.0]",
+            "delay": "5m",
+            "units": "B",
+            "preprocessing": [
+              {
+                "type": "MULTIPLIER",
+                "parameters": [
+                  "1048576"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "5751040026744657bbefabb7e6322991",
+            "name": "Disco · Uso",
+            "type": "SNMP_AGENT",
+            "key": "vfs.fs.used[fgSysDiskUsage.0]",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "storage"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.4.1.6.0]",
+            "delay": "5m",
+            "units": "B",
+            "preprocessing": [
+              {
+                "type": "MULTIPLIER",
+                "parameters": [
+                  "1048576"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "6a8b6410d5ba4e9793d2b79fa6c82250",
+            "name": "Disco libre",
+            "type": "CALCULATED",
+            "key": "vfs.fs.free",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "storage"
+              }
+            ],
+            "params": "last(//vfs.fs.total[fgSysDiskCapacity.0])-last(//vfs.fs.used[fgSysDiskUsage.0])",
+            "delay": "5m",
+            "units": "B"
+          },
+          {
+            "uuid": "2780d20b2f0a4782b31245d51c29d3a8",
+            "name": "Porcentaje libre en disco",
+            "type": "CALCULATED",
+            "key": "vfs.fs.pfree",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "storage"
+              }
+            ],
+            "params": "100-100*last(//vfs.fs.used[fgSysDiskUsage.0])/last(//vfs.fs.total[fgSysDiskCapacity.0])",
+            "description": "En modelos sin disco o con capacidad cero el porcentaje no está disponible.",
+            "delay": "5m",
+            "units": "%"
+          },
+          {
+            "uuid": "4e510f6dd6624af39fff38c78eda7c0e",
+            "name": "IPsec activos según FortiGate",
+            "type": "SNMP_AGENT",
+            "key": "vpn.tunnel.active[fgVpnTunnelUpCount.0]",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "vpn"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.12.1.1.0]",
+            "description": "Contador agregado del equipo. No representa grupos de fase 1 ni confirma caídas.",
+            "delay": "1m"
+          },
+          {
+            "uuid": "6f36905807ed4208a527e366fd4cb6fa",
+            "name": "Usuarios SSL-VPN",
+            "type": "SNMP_AGENT",
+            "key": "vpn.users.count[fgVpnSslStatsLoginUsers.0]",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "vpn"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.12.2.3.1.2.1]",
+            "delay": "1m"
+          },
+          {
+            "uuid": "39f64d5aa7774f79ba95a6e6443db980",
+            "name": "HA · Modo",
+            "type": "SNMP_AGENT",
+            "key": "ha.mode[fgHaSystemMode.0]",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "ha"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.13.1.1.0]",
+            "delay": "1m",
+            "valuemap": {
+              "name": "HA modo"
+            }
+          },
+          {
+            "uuid": "2f4bd4357fb64a4a97aa26526987a451",
+            "name": "HA · ID de grupo",
+            "type": "SNMP_AGENT",
+            "key": "ha.cluster.group_id[fgHaGroupId.0]",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "ha"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.13.1.2.0]",
+            "delay": "1m"
+          },
+          {
+            "uuid": "272c7366890e4119988dc955fadf8be0",
+            "name": "HA · Sincronización automática",
+            "type": "SNMP_AGENT",
+            "key": "ha.auto.sync[fgHaAutoSync.0]",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "ha"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.13.1.5.0]",
+            "delay": "1m"
+          },
+          {
+            "uuid": "c7090ec1f91c4df88a64add46644e91e",
+            "name": "HA · Grupo",
+            "type": "SNMP_AGENT",
+            "key": "ha.cluster.group_name[fgHaGroupName.0]",
+            "value_type": "CHAR",
+            "history": "30d",
+            "trends": "0",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "ha"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.13.1.7.0]",
+            "delay": "1m"
+          },
+          {
+            "uuid": "425167ef91484c3d8cb4c3314bfd8cce",
+            "name": "IPS · detected.total",
+            "type": "SNMP_AGENT",
+            "key": "ips.detected.total[fgIpsIntrusionsDetected.0]",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "ips"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.9.2.1.1.1.1]",
+            "delay": "1m",
+            "units": "eps",
+            "preprocessing": [
+              {
+                "type": "CHANGE_PER_SECOND"
+              }
+            ]
+          },
+          {
+            "uuid": "a82a663503d94bc8919738f0c68183e3",
+            "name": "IPS · blocked",
+            "type": "SNMP_AGENT",
+            "key": "ips.blocked[fgIpsIntrusionsBlocked.0]",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "ips"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.9.2.1.1.2.1]",
+            "delay": "1m",
+            "units": "eps",
+            "preprocessing": [
+              {
+                "type": "CHANGE_PER_SECOND"
+              }
+            ]
+          },
+          {
+            "uuid": "103dd3e83f474c5ca76a7523bee9d2bd",
+            "name": "IPS · detected.crit",
+            "type": "SNMP_AGENT",
+            "key": "ips.detected.crit[fgIpsCritSevDetections.0]",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "ips"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.9.2.1.1.3.1]",
+            "delay": "1m",
+            "units": "eps",
+            "preprocessing": [
+              {
+                "type": "CHANGE_PER_SECOND"
+              }
+            ]
+          },
+          {
+            "uuid": "835bffa9475147c8985d101dd6be9382",
+            "name": "IPS · detected.high",
+            "type": "SNMP_AGENT",
+            "key": "ips.detected.high[fgIpsHighSevDetections.0]",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "ips"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.9.2.1.1.4.1]",
+            "delay": "1m",
+            "units": "eps",
+            "preprocessing": [
+              {
+                "type": "CHANGE_PER_SECOND"
+              }
+            ]
+          },
+          {
+            "uuid": "1007476f6b1a46c6a652f6734337f655",
+            "name": "IPS · detected.med",
+            "type": "SNMP_AGENT",
+            "key": "ips.detected.med[fgIpsMedSevDetections.0]",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "ips"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.9.2.1.1.5.1]",
+            "delay": "1m",
+            "units": "eps",
+            "preprocessing": [
+              {
+                "type": "CHANGE_PER_SECOND"
+              }
+            ]
+          },
+          {
+            "uuid": "1610d1c70e0b491dba17be3022115bd0",
+            "name": "IPS · detected.low",
+            "type": "SNMP_AGENT",
+            "key": "ips.detected.low[fgIpsLowSevDetections.0]",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "ips"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.9.2.1.1.6.1]",
+            "delay": "1m",
+            "units": "eps",
+            "preprocessing": [
+              {
+                "type": "CHANGE_PER_SECOND"
+              }
+            ]
+          },
+          {
+            "uuid": "22291821e3434b20898a883eaf62364c",
+            "name": "IPS · detected.info",
+            "type": "SNMP_AGENT",
+            "key": "ips.detected.info[fgIpsInfoSevDetections.0]",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "ips"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.9.2.1.1.7.1]",
+            "delay": "1m",
+            "units": "eps",
+            "preprocessing": [
+              {
+                "type": "CHANGE_PER_SECOND"
+              }
+            ]
+          },
+          {
+            "uuid": "7c16d4ee15504de59a75039535aac86c",
+            "name": "IPS · detected.sign",
+            "type": "SNMP_AGENT",
+            "key": "ips.detected.sign[fgIpsSignatureDetections.0]",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "ips"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.9.2.1.1.8.1]",
+            "delay": "1m",
+            "units": "eps",
+            "preprocessing": [
+              {
+                "type": "CHANGE_PER_SECOND"
+              }
+            ]
+          },
+          {
+            "uuid": "45a80fc2791c4a5d9c4684b83e4a7e06",
+            "name": "IPS · detected.anomaly",
+            "type": "SNMP_AGENT",
+            "key": "ips.detected.anomaly[fgIpsAnomalyDetections.0]",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "ips"
+              }
+            ],
+            "snmp_oid": "get[1.3.6.1.4.1.12356.101.9.2.1.1.9.1]",
+            "delay": "1m",
+            "units": "eps",
+            "preprocessing": [
+              {
+                "type": "CHANGE_PER_SECOND"
+              }
+            ]
+          },
+          {
+            "uuid": "e4014028281c490390f6344e3c326a5b",
+            "name": "Interfaces · tabla SNMP",
+            "type": "SNMP_AGENT",
+            "key": "net.if.walk",
+            "value_type": "TEXT",
+            "history": "0",
+            "trends": "0",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "raw"
+              }
+            ],
+            "snmp_oid": "walk[1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.2.2.1.3,1.3.6.1.2.1.2.2.1.7,1.3.6.1.2.1.2.2.1.8,1.3.6.1.2.1.2.2.1.13,1.3.6.1.2.1.2.2.1.14,1.3.6.1.2.1.2.2.1.19,1.3.6.1.2.1.2.2.1.20,1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.31.1.1.1.6,1.3.6.1.2.1.31.1.1.1.10,1.3.6.1.2.1.31.1.1.1.15,1.3.6.1.2.1.31.1.1.1.18]",
+            "delay": "1m"
+          },
+          {
+            "uuid": "debd1fd20e674f58a9053ad7422a0491",
+            "name": "Interfaces · filas recibidas",
+            "type": "DEPENDENT",
+            "key": "zfg.lld.count[interfaces]",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "discovery"
+              }
+            ],
+            "master_item": {
+              "key": "net.if.walk"
+            },
+            "description": "Filas del walk antes de validar sus campos. Compruebe también el estado de la regla.",
+            "preprocessing": [
+              {
+                "type": "SNMP_WALK_TO_JSON",
+                "parameters": [
+                  "{#IFNAME}",
+                  "1.3.6.1.2.1.31.1.1.1.1",
+                  "0",
+                  "{#IFALIAS}",
+                  "1.3.6.1.2.1.31.1.1.1.18",
+                  "0",
+                  "{#IFDESCR}",
+                  "1.3.6.1.2.1.2.2.1.2",
+                  "0",
+                  "{#IFOPERSTATUS}",
+                  "1.3.6.1.2.1.2.2.1.8",
+                  "0"
+                ]
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "var r=JSON.parse(value); if (!Array.isArray(r)) throw 'Formato no válido'; return r.length;"
+                ]
+              }
+            ],
+            "triggers": [
+              {
+                "uuid": "9abd4eeaf689403aa497328ba9d6247d",
+                "name": "FortiGate · Sin inventario de interfaces",
+                "priority": "AVERAGE",
+                "expression": "nodata(/ZabbixFGT Enterprise SNMP Standalone/zfg.lld.count[interfaces],15m)=1 or max(/ZabbixFGT Enterprise SNMP Standalone/zfg.lld.count[interfaces],5m)=0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "discovery"
+                  }
+                ]
+              },
+              {
+                "uuid": "b85ef87f1b6140919ddbad4f154c1513",
+                "name": "Interfaces · Se recibió menos de la mitad del inventario reciente",
+                "priority": "WARNING",
+                "expression": "max(/ZabbixFGT Enterprise SNMP Standalone/zfg.lld.count[interfaces],10m)*2<max(/ZabbixFGT Enterprise SNMP Standalone/zfg.lld.count[interfaces],1h) and nodata(/ZabbixFGT Enterprise SNMP Standalone/zfg.lld.count[interfaces],10m)=0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "discovery"
+                  }
+                ],
+                "description": "Compare el walk con la regla de descubrimiento antes de modificar recursos."
+              }
+            ]
+          },
+          {
+            "uuid": "37a6e8e893ce402fae947999402b25a2",
+            "name": "SD-WAN · tabla SNMP",
+            "type": "SNMP_AGENT",
+            "key": "sdwan_health.walk",
+            "value_type": "TEXT",
+            "history": "0",
+            "trends": "0",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "raw"
+              }
+            ],
+            "snmp_oid": "walk[1.3.6.1.4.1.12356.101.4.9.2.1.2,1.3.6.1.4.1.12356.101.4.9.2.1.4,1.3.6.1.4.1.12356.101.4.9.2.1.5,1.3.6.1.4.1.12356.101.4.9.2.1.6,1.3.6.1.4.1.12356.101.4.9.2.1.7,1.3.6.1.4.1.12356.101.4.9.2.1.8,1.3.6.1.4.1.12356.101.4.9.2.1.9,1.3.6.1.4.1.12356.101.4.9.2.1.14]",
+            "delay": "1m"
+          },
+          {
+            "uuid": "2c42403ab41343ca9cac8abef04aa6cd",
+            "name": "SD-WAN · filas recibidas",
+            "type": "DEPENDENT",
+            "key": "zfg.lld.count[sdwan]",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "discovery"
+              }
+            ],
+            "master_item": {
+              "key": "sdwan_health.walk"
+            },
+            "description": "Filas del walk antes de validar sus campos. Compruebe también el estado de la regla.",
+            "preprocessing": [
+              {
+                "type": "SNMP_WALK_TO_JSON",
+                "parameters": [
+                  "{#HNAME}",
+                  "1.3.6.1.4.1.12356.101.4.9.2.1.2",
+                  "0",
+                  "{#IFNAME}",
+                  "1.3.6.1.4.1.12356.101.4.9.2.1.14",
+                  "0"
+                ]
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "var r=JSON.parse(value); if (!Array.isArray(r)) throw 'Formato no válido'; return r.length;"
+                ]
+              }
+            ],
+            "triggers": [
+              {
+                "uuid": "7832908550534f3da49d109570a94b8f",
+                "name": "SD-WAN · Se recibió menos de la mitad del inventario reciente",
+                "priority": "WARNING",
+                "expression": "max(/ZabbixFGT Enterprise SNMP Standalone/zfg.lld.count[sdwan],10m)*2<max(/ZabbixFGT Enterprise SNMP Standalone/zfg.lld.count[sdwan],1h) and nodata(/ZabbixFGT Enterprise SNMP Standalone/zfg.lld.count[sdwan],10m)=0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "discovery"
+                  }
+                ],
+                "description": "Compare el walk con la regla de descubrimiento antes de modificar recursos."
+              }
+            ]
+          },
+          {
+            "uuid": "712624aa325a4c748dfe5daa0684ba1e",
+            "name": "IPsec · selectores · tabla SNMP",
+            "type": "SNMP_AGENT",
+            "key": "vpn.tunnel.walk",
+            "value_type": "TEXT",
+            "history": "0",
+            "trends": "0",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "raw"
+              }
+            ],
+            "snmp_oid": "walk[1.3.6.1.4.1.12356.101.12.2.2.1.2,1.3.6.1.4.1.12356.101.12.2.2.1.3,1.3.6.1.4.1.12356.101.12.2.2.1.4,1.3.6.1.4.1.12356.101.12.2.2.1.18,1.3.6.1.4.1.12356.101.12.2.2.1.19,1.3.6.1.4.1.12356.101.12.2.2.1.20]",
+            "delay": "1m"
+          },
+          {
+            "uuid": "6d9e2df1b45f4d8a9a037e8ee1732b6f",
+            "name": "IPsec · selectores · filas recibidas",
+            "type": "DEPENDENT",
+            "key": "zfg.lld.count[vpn]",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "discovery"
+              }
+            ],
+            "master_item": {
+              "key": "vpn.tunnel.walk"
+            },
+            "description": "Filas del walk antes de validar sus campos. Compruebe también el estado de la regla.",
+            "preprocessing": [
+              {
+                "type": "SNMP_WALK_TO_JSON",
+                "parameters": [
+                  "{#VPN.NAME}",
+                  "1.3.6.1.4.1.12356.101.12.2.2.1.3",
+                  "0",
+                  "{#VPN.STATUS}",
+                  "1.3.6.1.4.1.12356.101.12.2.2.1.20",
+                  "0"
+                ]
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "var r=JSON.parse(value); if (!Array.isArray(r)) throw 'Formato no válido'; return r.length;"
+                ]
+              }
+            ],
+            "triggers": [
+              {
+                "uuid": "e808a2381e704397902d2355e218d6d2",
+                "name": "IPsec · selectores · Se recibió menos de la mitad del inventario reciente",
+                "priority": "WARNING",
+                "expression": "max(/ZabbixFGT Enterprise SNMP Standalone/zfg.lld.count[vpn],10m)*2<max(/ZabbixFGT Enterprise SNMP Standalone/zfg.lld.count[vpn],1h) and nodata(/ZabbixFGT Enterprise SNMP Standalone/zfg.lld.count[vpn],10m)=0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "discovery"
+                  }
+                ],
+                "description": "Compare el walk con la regla de descubrimiento antes de modificar recursos."
+              }
+            ]
+          },
+          {
+            "uuid": "9bef62e666414db681e929bc4d57bd27",
+            "name": "IPsec · asociación a fase 1 · copia de la tabla IPsec",
+            "type": "DEPENDENT",
+            "key": "zfg.vpn.walk",
+            "value_type": "TEXT",
+            "history": "0",
+            "trends": "0",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "phase1"
+              }
+            ],
+            "master_item": {
+              "key": "vpn.tunnel.walk"
+            }
+          },
+          {
+            "uuid": "e4c0099e22894307ad20009fabaf2371",
+            "name": "IPsec · asociación a fase 1 · filas recibidas",
+            "type": "DEPENDENT",
+            "key": "zfg.lld.count[phase1]",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "discovery"
+              }
+            ],
+            "master_item": {
+              "key": "zfg.vpn.walk"
+            },
+            "description": "Filas del walk antes de validar sus campos. Compruebe también el estado de la regla.",
+            "preprocessing": [
+              {
+                "type": "SNMP_WALK_TO_JSON",
+                "parameters": [
+                  "{#PHASE1}",
+                  "1.3.6.1.4.1.12356.101.12.2.2.1.2",
+                  "0"
+                ]
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "var r=JSON.parse(value); if (!Array.isArray(r)) throw 'Formato no válido'; return r.length;"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "f3b43ccbb1434f978789dbb160eea1b5",
+            "name": "Alta disponibilidad · tabla SNMP",
+            "type": "SNMP_AGENT",
+            "key": "ha.members.walk",
+            "value_type": "TEXT",
+            "history": "0",
+            "trends": "0",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "raw"
+              }
+            ],
+            "snmp_oid": "walk[1.3.6.1.4.1.12356.101.13.2.1.1]",
+            "delay": "1m"
+          },
+          {
+            "uuid": "8890794ae13944349994803c550dc069",
+            "name": "Alta disponibilidad · filas recibidas",
+            "type": "DEPENDENT",
+            "key": "zfg.lld.count[ha]",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "discovery"
+              }
+            ],
+            "master_item": {
+              "key": "ha.members.walk"
+            },
+            "description": "Filas del walk antes de validar sus campos. Compruebe también el estado de la regla.",
+            "preprocessing": [
+              {
+                "type": "SNMP_WALK_TO_JSON",
+                "parameters": [
+                  "{#HA.SN}",
+                  "1.3.6.1.4.1.12356.101.13.2.1.1.2",
+                  "0"
+                ]
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "var r=JSON.parse(value); if (!Array.isArray(r)) throw 'Formato no válido'; return r.length;"
+                ]
+              }
+            ],
+            "triggers": [
+              {
+                "uuid": "306190b6c6e7412c9f6b83bfdead8cf7",
+                "name": "Alta disponibilidad · Se recibió menos de la mitad del inventario reciente",
+                "priority": "WARNING",
+                "expression": "max(/ZabbixFGT Enterprise SNMP Standalone/zfg.lld.count[ha],10m)*2<max(/ZabbixFGT Enterprise SNMP Standalone/zfg.lld.count[ha],1h) and nodata(/ZabbixFGT Enterprise SNMP Standalone/zfg.lld.count[ha],10m)=0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "discovery"
+                  }
+                ],
+                "description": "Compare el walk con la regla de descubrimiento antes de modificar recursos."
+              }
+            ]
+          },
+          {
+            "uuid": "e50245cc0ccb4cfa9609a5bca60df80c",
+            "name": "Sensores · tabla SNMP",
+            "type": "SNMP_AGENT",
+            "key": "hw.sensor.walk",
+            "value_type": "TEXT",
+            "history": "0",
+            "trends": "0",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "raw"
+              }
+            ],
+            "snmp_oid": "walk[1.3.6.1.4.1.12356.101.4.3.2.1]",
+            "delay": "1m"
+          },
+          {
+            "uuid": "3a6c70baf9ad4caabf2d95b9dfe9bd86",
+            "name": "Sensores · filas recibidas",
+            "type": "DEPENDENT",
+            "key": "zfg.lld.count[sensors]",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "discovery"
+              }
+            ],
+            "master_item": {
+              "key": "hw.sensor.walk"
+            },
+            "description": "Filas del walk antes de validar sus campos. Compruebe también el estado de la regla.",
+            "preprocessing": [
+              {
+                "type": "SNMP_WALK_TO_JSON",
+                "parameters": [
+                  "{#SENSOR.NAME}",
+                  "1.3.6.1.4.1.12356.101.4.3.2.1.2",
+                  "0"
+                ]
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "var r=JSON.parse(value); if (!Array.isArray(r)) throw 'Formato no válido'; return r.length;"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "85409d4a32ba453aa1d601708c6c344a",
+            "name": "Dominios virtuales · tabla SNMP",
+            "type": "SNMP_AGENT",
+            "key": "vdom.walk",
+            "value_type": "TEXT",
+            "history": "0",
+            "trends": "0",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "raw"
+              }
+            ],
+            "snmp_oid": "walk[1.3.6.1.4.1.12356.101.3.2.1.1]",
+            "delay": "1m"
+          },
+          {
+            "uuid": "479914ae366e42ed91305f01e29be8f1",
+            "name": "Dominios virtuales · filas recibidas",
+            "type": "DEPENDENT",
+            "key": "zfg.lld.count[vdom]",
+            "value_type": "UNSIGNED",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "discovery"
+              }
+            ],
+            "master_item": {
+              "key": "vdom.walk"
+            },
+            "description": "Filas del walk antes de validar sus campos. Compruebe también el estado de la regla.",
+            "preprocessing": [
+              {
+                "type": "SNMP_WALK_TO_JSON",
+                "parameters": [
+                  "{#VDOM.NAME}",
+                  "1.3.6.1.4.1.12356.101.3.2.1.1.2",
+                  "0"
+                ]
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "var r=JSON.parse(value); if (!Array.isArray(r)) throw 'Formato no válido'; return r.length;"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "69f145db1522419aa253996a725ecee9",
+            "name": "SD-WAN · interfaz seleccionada por la política monitorizada",
+            "type": "TRAP",
+            "key": "zfg.sdwan.active",
+            "value_type": "CHAR",
+            "status": "DISABLED",
+            "trends": "0",
+            "allowed_hosts": "127.0.0.1",
+            "history": "90d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "sdwan"
+              }
+            ]
+          },
+          {
+            "uuid": "c1b92166ef164f50a24026bbfd24b85f",
+            "name": "IKE · sesiones por fase 1",
+            "type": "TRAP",
+            "key": "zfg.ike.raw",
+            "value_type": "TEXT",
+            "status": "DISABLED",
+            "history": "0",
+            "trends": "0",
+            "allowed_hosts": "127.0.0.1",
+            "description": "Entrada opcional. Lista JSON de objetos con phase y up (0 o 1). Nunca envíe secretos ni salidas completas de diagnóstico.",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "ike"
+              }
+            ],
+            "preprocessing": [
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "var rows = JSON.parse(value), seen = {};\nif (!Array.isArray(rows) || !rows.length) throw 'Sin observaciones IKE';\nfor (var i = 0; i < rows.length; i++) {\n    var row = rows[i];\n    if (!row || typeof row.phase !== 'string' || !/^[A-Za-z0-9_ .:/@+-]{1,80}$/.test(row.phase)\n        || !row.phase.trim() || row.phase !== row.phase.trim() || seen['#' + row.phase]\n        || (row.up !== 0 && row.up !== 1)) throw 'Fase duplicada o lectura IKE inválida';\n    seen['#' + row.phase] = true;\n}\nreturn JSON.stringify(rows);"
+                ]
+              }
+            ]
+          }
+        ],
+        "discovery_rules": [
+          {
+            "uuid": "0d627f924f9a4cb5a9e8f7aa387dab61",
+            "name": "Interfaces · descubrimiento",
+            "key": "net.if.discovery",
+            "type": "DEPENDENT",
+            "master_item": {
+              "key": "net.if.walk"
+            },
+            "lifetime_type": "DELETE_NEVER",
+            "enabled_lifetime_type": "DISABLE_AFTER",
+            "enabled_lifetime": "7d",
+            "preprocessing": [
+              {
+                "type": "SNMP_WALK_TO_JSON",
+                "parameters": [
+                  "{#IFNAME}",
+                  "1.3.6.1.2.1.31.1.1.1.1",
+                  "0",
+                  "{#IFALIAS}",
+                  "1.3.6.1.2.1.31.1.1.1.18",
+                  "0",
+                  "{#IFDESCR}",
+                  "1.3.6.1.2.1.2.2.1.2",
+                  "0",
+                  "{#IFOPERSTATUS}",
+                  "1.3.6.1.2.1.2.2.1.8",
+                  "0"
+                ]
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "var rows = JSON.parse(value), seen = {};\nfunction clean(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''; }\nif (!Array.isArray(rows) || !rows.length) throw 'Inventario vacío. Revise el walk SNMP.';\nfor (var i = 0; i < rows.length; i++) {\n    var row = rows[i], id = row && clean(row['{#SNMPINDEX}']);\n    if (!id || !/^\\d+(\\.\\d+)*$/.test(id) || seen[id]) throw 'Índice SNMP inválido o duplicado';\n    seen[id] = true;\n    row['{#IFNAME}'] = clean(row['{#IFNAME}']) || clean(row['{#IFDESCR}']) || 'ifIndex-' + id;\n    row['{#IFALIAS}'] = clean(row['{#IFALIAS}']);\n    row['{#ZFG.ROLE}'] = /wan|internet|isp|outside|uplink|broadband/i.test(\n        row['{#IFNAME}'] + ' ' + row['{#IFALIAS}']) ? 'wan' : 'other';\n    var required = [\"{#IFOPERSTATUS}\"];\n    for (var j = 0; j < required.length; j++) {\n        if (!clean(row[required[j]])) throw 'Fila incompleta en ' + required[j];\n    }\n}\nreturn JSON.stringify(rows);"
+                ]
+              },
+              {
+                "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                "parameters": [
+                  "15m"
+                ]
+              }
+            ],
+            "item_prototypes": [
+              {
+                "uuid": "5faf605a981d481995789530d6183d09",
+                "name": "Interface {#IFNAME}({#IFALIAS}): Estado operativo",
+                "type": "DEPENDENT",
+                "key": "net.if.status[ifOperStatus.{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "interfaces"
+                  },
+                  {
+                    "tag": "interface",
+                    "value": "{#IFNAME}"
+                  },
+                  {
+                    "tag": "role",
+                    "value": "{#ZFG.ROLE}"
+                  }
+                ],
+                "master_item": {
+                  "key": "net.if.walk"
+                },
+                "valuemap": {
+                  "name": "IF-MIB operativo"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.2.1.2.2.1.8.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "845891005d114684bcd61bd95926ed4b",
+                "name": "Interface {#IFNAME}({#IFALIAS}): Estado administrativo",
+                "type": "DEPENDENT",
+                "key": "net.if.adminstatus[ifAdminStatus.{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "interfaces"
+                  },
+                  {
+                    "tag": "interface",
+                    "value": "{#IFNAME}"
+                  },
+                  {
+                    "tag": "role",
+                    "value": "{#ZFG.ROLE}"
+                  }
+                ],
+                "master_item": {
+                  "key": "net.if.walk"
+                },
+                "valuemap": {
+                  "name": "IF-MIB administrativo"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.2.1.2.2.1.7.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "dc3bcb273db04ff6996e1275c4557568",
+                "name": "Interface {#IFNAME}({#IFALIAS}): Tipo",
+                "type": "DEPENDENT",
+                "key": "net.if.type[ifType.{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "interfaces"
+                  },
+                  {
+                    "tag": "interface",
+                    "value": "{#IFNAME}"
+                  },
+                  {
+                    "tag": "role",
+                    "value": "{#ZFG.ROLE}"
+                  }
+                ],
+                "master_item": {
+                  "key": "net.if.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.2.1.2.2.1.3.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "c6e8465212e247c99e6b5b5ccf4dd1c5",
+                "name": "Interface {#IFNAME}({#IFALIAS}): Velocidad",
+                "type": "DEPENDENT",
+                "key": "net.if.speed[ifHighSpeed.{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "interfaces"
+                  },
+                  {
+                    "tag": "interface",
+                    "value": "{#IFNAME}"
+                  },
+                  {
+                    "tag": "role",
+                    "value": "{#ZFG.ROLE}"
+                  }
+                ],
+                "master_item": {
+                  "key": "net.if.walk"
+                },
+                "units": "bps",
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.2.1.31.1.1.1.15.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  },
+                  {
+                    "type": "MULTIPLIER",
+                    "parameters": [
+                      "1000000"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "ce28b25a17aa414197aedfd76103b913",
+                "name": "Interface {#IFNAME}({#IFALIAS}): Entrada",
+                "type": "DEPENDENT",
+                "key": "net.if.in[ifHCInOctets.{#SNMPINDEX}]",
+                "value_type": "FLOAT",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "interfaces"
+                  },
+                  {
+                    "tag": "interface",
+                    "value": "{#IFNAME}"
+                  },
+                  {
+                    "tag": "role",
+                    "value": "{#ZFG.ROLE}"
+                  }
+                ],
+                "master_item": {
+                  "key": "net.if.walk"
+                },
+                "units": "bps",
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.2.1.31.1.1.1.6.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  },
+                  {
+                    "type": "CHANGE_PER_SECOND"
+                  },
+                  {
+                    "type": "MULTIPLIER",
+                    "parameters": [
+                      "8"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "601f370acacc442a94947bfb6aed20d9",
+                "name": "Interface {#IFNAME}({#IFALIAS}): Salida",
+                "type": "DEPENDENT",
+                "key": "net.if.out[ifHCOutOctets.{#SNMPINDEX}]",
+                "value_type": "FLOAT",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "interfaces"
+                  },
+                  {
+                    "tag": "interface",
+                    "value": "{#IFNAME}"
+                  },
+                  {
+                    "tag": "role",
+                    "value": "{#ZFG.ROLE}"
+                  }
+                ],
+                "master_item": {
+                  "key": "net.if.walk"
+                },
+                "units": "bps",
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.2.1.31.1.1.1.10.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  },
+                  {
+                    "type": "CHANGE_PER_SECOND"
+                  },
+                  {
+                    "type": "MULTIPLIER",
+                    "parameters": [
+                      "8"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "5be49b2f974c44eaaab2cb63d7b0f7be",
+                "name": "Interface {#IFNAME}({#IFALIAS}): Errores de entrada",
+                "type": "DEPENDENT",
+                "key": "net.if.in.errors[ifInErrors.{#SNMPINDEX}]",
+                "value_type": "FLOAT",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "interfaces"
+                  },
+                  {
+                    "tag": "interface",
+                    "value": "{#IFNAME}"
+                  },
+                  {
+                    "tag": "role",
+                    "value": "{#ZFG.ROLE}"
+                  }
+                ],
+                "master_item": {
+                  "key": "net.if.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.2.1.2.2.1.14.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  },
+                  {
+                    "type": "CHANGE_PER_SECOND"
+                  }
+                ]
+              },
+              {
+                "uuid": "bb6b0c3cef5b4fd7a79459b45fd13b50",
+                "name": "Interface {#IFNAME}({#IFALIAS}): Errores de salida",
+                "type": "DEPENDENT",
+                "key": "net.if.out.errors[ifOutErrors.{#SNMPINDEX}]",
+                "value_type": "FLOAT",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "interfaces"
+                  },
+                  {
+                    "tag": "interface",
+                    "value": "{#IFNAME}"
+                  },
+                  {
+                    "tag": "role",
+                    "value": "{#ZFG.ROLE}"
+                  }
+                ],
+                "master_item": {
+                  "key": "net.if.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.2.1.2.2.1.20.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  },
+                  {
+                    "type": "CHANGE_PER_SECOND"
+                  }
+                ]
+              },
+              {
+                "uuid": "0918d65a13954bf1b090489cf9d2ae76",
+                "name": "Interface {#IFNAME}({#IFALIAS}): Descartes de entrada",
+                "type": "DEPENDENT",
+                "key": "net.if.in.discards[ifInDiscards.{#SNMPINDEX}]",
+                "value_type": "FLOAT",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "interfaces"
+                  },
+                  {
+                    "tag": "interface",
+                    "value": "{#IFNAME}"
+                  },
+                  {
+                    "tag": "role",
+                    "value": "{#ZFG.ROLE}"
+                  }
+                ],
+                "master_item": {
+                  "key": "net.if.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.2.1.2.2.1.13.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  },
+                  {
+                    "type": "CHANGE_PER_SECOND"
+                  }
+                ]
+              },
+              {
+                "uuid": "81c4dc112c794deb890b3b8f166e35e8",
+                "name": "Interface {#IFNAME}({#IFALIAS}): Descartes de salida",
+                "type": "DEPENDENT",
+                "key": "net.if.out.discards[ifOutDiscards.{#SNMPINDEX}]",
+                "value_type": "FLOAT",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "interfaces"
+                  },
+                  {
+                    "tag": "interface",
+                    "value": "{#IFNAME}"
+                  },
+                  {
+                    "tag": "role",
+                    "value": "{#ZFG.ROLE}"
+                  }
+                ],
+                "master_item": {
+                  "key": "net.if.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.2.1.2.2.1.19.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  },
+                  {
+                    "type": "CHANGE_PER_SECOND"
+                  }
+                ]
+              }
+            ],
+            "graph_prototypes": [
+              {
+                "uuid": "23f4e5bd8f2e4d46a6c94338a7be7dc5",
+                "name": "Tráfico · {#IFNAME} [{#SNMPINDEX}]",
+                "graph_items": [
+                  {
+                    "sortorder": "0",
+                    "color": "17997C",
+                    "item": {
+                      "host": "ZabbixFGT Enterprise SNMP Standalone",
+                      "key": "net.if.in[ifHCInOctets.{#SNMPINDEX}]"
+                    }
+                  },
+                  {
+                    "sortorder": "1",
+                    "color": "326BD1",
+                    "item": {
+                      "host": "ZabbixFGT Enterprise SNMP Standalone",
+                      "key": "net.if.out[ifHCOutOctets.{#SNMPINDEX}]"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "c34d2f64d9f44210923180042f913c0a",
+            "name": "SD-WAN · descubrimiento",
+            "key": "sdwan_health.discovery",
+            "type": "DEPENDENT",
+            "master_item": {
+              "key": "sdwan_health.walk"
+            },
+            "lifetime_type": "DELETE_NEVER",
+            "enabled_lifetime_type": "DISABLE_AFTER",
+            "enabled_lifetime": "7d",
+            "preprocessing": [
+              {
+                "type": "SNMP_WALK_TO_JSON",
+                "parameters": [
+                  "{#HNAME}",
+                  "1.3.6.1.4.1.12356.101.4.9.2.1.2",
+                  "0",
+                  "{#IFNAME}",
+                  "1.3.6.1.4.1.12356.101.4.9.2.1.14",
+                  "0"
+                ]
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "var rows = JSON.parse(value), seen = {};\nfunction clean(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''; }\nif (!Array.isArray(rows) || !rows.length) throw 'Inventario vacío. Revise el walk SNMP.';\nfor (var i = 0; i < rows.length; i++) {\n    var row = rows[i], id = row && clean(row['{#SNMPINDEX}']);\n    if (!id || !/^\\d+(\\.\\d+)*$/.test(id) || seen[id]) throw 'Índice SNMP inválido o duplicado';\n    seen[id] = true;\n    \n    var required = [\"{#HNAME}\", \"{#IFNAME}\"];\n    for (var j = 0; j < required.length; j++) {\n        if (!clean(row[required[j]])) throw 'Fila incompleta en ' + required[j];\n    }\n}\nreturn JSON.stringify(rows);"
+                ]
+              },
+              {
+                "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                "parameters": [
+                  "15m"
+                ]
+              }
+            ],
+            "item_prototypes": [
+              {
+                "uuid": "498c63c26c7a47b49d7ea3df9016eaa0",
+                "name": "SD-WAN [{#HNAME}]:[{#IFNAME}]: Estado",
+                "type": "DEPENDENT",
+                "key": "sdwan_health.state[fgVWLHealthCheckLinkState.{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "sdwan"
+                  }
+                ],
+                "master_item": {
+                  "key": "sdwan_health.walk"
+                },
+                "valuemap": {
+                  "name": "SD-WAN"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.4.9.2.1.4.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ],
+                "trigger_prototypes": [
+                  {
+                    "uuid": "3a87219c49f144a1be18dbaf38ef34d3",
+                    "name": "SD-WAN · {#HNAME} en {#IFNAME} no disponible",
+                    "priority": "AVERAGE",
+                    "expression": "min(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.state[fgVWLHealthCheckLinkState.{#SNMPINDEX}],5m)>0",
+                    "tags": [
+                      {
+                        "tag": "component",
+                        "value": "sdwan"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "821c0bf80d81436784e21d2318b69d28",
+                "name": "SD-WAN [{#HNAME}]:[{#IFNAME}]: Latencia",
+                "type": "DEPENDENT",
+                "key": "sdwan_health.latency[fgVWLHealthCheckLinkLatency.{#SNMPINDEX}]",
+                "value_type": "FLOAT",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "sdwan"
+                  }
+                ],
+                "master_item": {
+                  "key": "sdwan_health.walk"
+                },
+                "units": "ms",
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.4.9.2.1.5.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "9b6e0a4909cd4d0d8452273402637fe8",
+                "name": "SD-WAN [{#HNAME}]:[{#IFNAME}]: Variación",
+                "type": "DEPENDENT",
+                "key": "sdwan_health.jitter[fgVWLHealthCheckLinkJitter.{#SNMPINDEX}]",
+                "value_type": "FLOAT",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "sdwan"
+                  }
+                ],
+                "master_item": {
+                  "key": "sdwan_health.walk"
+                },
+                "units": "ms",
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.4.9.2.1.6.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "e1b22afe707c438dbdb984146c0be365",
+                "name": "SD-WAN [{#HNAME}]:[{#IFNAME}]: Pérdida",
+                "type": "DEPENDENT",
+                "key": "sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}]",
+                "value_type": "FLOAT",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "sdwan"
+                  }
+                ],
+                "master_item": {
+                  "key": "sdwan_health.walk"
+                },
+                "units": "%",
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.4.9.2.1.9.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ],
+                "trigger_prototypes": [
+                  {
+                    "uuid": "86e9284000cf4d2f8c69a9a1b0baa8d5",
+                    "name": "SD-WAN · Pérdida elevada en {#HNAME} por {#IFNAME}",
+                    "priority": "WARNING",
+                    "expression": "min(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}],5m)>{$ZFG.LOSS.HIGH}",
+                    "tags": [
+                      {
+                        "tag": "component",
+                        "value": "sdwan"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "c56460d1239a4e82b94058bfa88430a4",
+                "name": "SD-WAN [{#HNAME}]:[{#IFNAME}]: Paquetes enviados por segundo",
+                "type": "DEPENDENT",
+                "key": "sdwan_health.sent[fgVWLHealthCheckLinkPacketSend.{#SNMPINDEX}]",
+                "value_type": "FLOAT",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "sdwan"
+                  }
+                ],
+                "master_item": {
+                  "key": "sdwan_health.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.4.9.2.1.7.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  },
+                  {
+                    "type": "CHANGE_PER_SECOND"
+                  }
+                ]
+              },
+              {
+                "uuid": "eac839822b0e4323b68d622879f1772d",
+                "name": "SD-WAN [{#HNAME}]:[{#IFNAME}]: Paquetes recibidos por segundo",
+                "type": "DEPENDENT",
+                "key": "sdwan_health.received[fgVWLHealthCheckLinkPacketRecv.{#SNMPINDEX}]",
+                "value_type": "FLOAT",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "sdwan"
+                  }
+                ],
+                "master_item": {
+                  "key": "sdwan_health.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.4.9.2.1.8.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  },
+                  {
+                    "type": "CHANGE_PER_SECOND"
+                  }
+                ]
+              }
+            ],
+            "graph_prototypes": [
+              {
+                "uuid": "9c29076c292943d58d3d0f65551ff4ae",
+                "name": "SD-WAN · {#HNAME} / {#IFNAME} [{#SNMPINDEX}]",
+                "graph_items": [
+                  {
+                    "sortorder": "0",
+                    "color": "17997C",
+                    "item": {
+                      "host": "ZabbixFGT Enterprise SNMP Standalone",
+                      "key": "sdwan_health.latency[fgVWLHealthCheckLinkLatency.{#SNMPINDEX}]"
+                    }
+                  },
+                  {
+                    "sortorder": "1",
+                    "color": "326BD1",
+                    "item": {
+                      "host": "ZabbixFGT Enterprise SNMP Standalone",
+                      "key": "sdwan_health.jitter[fgVWLHealthCheckLinkJitter.{#SNMPINDEX}]"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "fb5c07ff216d4f79a302e7b88afb707a",
+            "name": "IPsec · selectores · descubrimiento",
+            "key": "vpn.tunnel.discovery",
+            "type": "DEPENDENT",
+            "master_item": {
+              "key": "vpn.tunnel.walk"
+            },
+            "lifetime_type": "DELETE_NEVER",
+            "enabled_lifetime_type": "DISABLE_AFTER",
+            "enabled_lifetime": "7d",
+            "preprocessing": [
+              {
+                "type": "SNMP_WALK_TO_JSON",
+                "parameters": [
+                  "{#VPN.NAME}",
+                  "1.3.6.1.4.1.12356.101.12.2.2.1.3",
+                  "0",
+                  "{#VPN.STATUS}",
+                  "1.3.6.1.4.1.12356.101.12.2.2.1.20",
+                  "0"
+                ]
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "var rows = JSON.parse(value), seen = {};\nfunction clean(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''; }\nif (!Array.isArray(rows) || !rows.length) throw 'Inventario vacío. Revise el walk SNMP.';\nfor (var i = 0; i < rows.length; i++) {\n    var row = rows[i], id = row && clean(row['{#SNMPINDEX}']);\n    if (!id || !/^\\d+(\\.\\d+)*$/.test(id) || seen[id]) throw 'Índice SNMP inválido o duplicado';\n    seen[id] = true;\n    row['{#VPN.NAME}'] = clean(row['{#VPN.NAME}']) || 'selector-' + id;\n    var required = [\"{#VPN.NAME}\", \"{#VPN.STATUS}\"];\n    for (var j = 0; j < required.length; j++) {\n        if (!clean(row[required[j]])) throw 'Fila incompleta en ' + required[j];\n    }\n}\nreturn JSON.stringify(rows);"
+                ]
+              },
+              {
+                "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                "parameters": [
+                  "15m"
+                ]
+              }
+            ],
+            "item_prototypes": [
+              {
+                "uuid": "e5762cccf473415d9e5d7f558744ad5a",
+                "name": "VPN {#VPN.NAME}: Tunnel Status",
+                "type": "DEPENDENT",
+                "key": "vpn.tunnel.status[fgVpnTunEntStatus.{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "vpn"
+                  }
+                ],
+                "master_item": {
+                  "key": "vpn.tunnel.walk"
+                },
+                "valuemap": {
+                  "name": "IPsec selector"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.12.2.2.1.20.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "87c6719e8c9e4723b89f575b555de455",
+                "name": "VPN {#VPN.NAME}: Entrada",
+                "type": "DEPENDENT",
+                "key": "vpn.tunnel.in[fgVpnTunEntStatus.{#SNMPINDEX}]",
+                "value_type": "FLOAT",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "vpn"
+                  }
+                ],
+                "master_item": {
+                  "key": "vpn.tunnel.walk"
+                },
+                "units": "bps",
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.12.2.2.1.18.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  },
+                  {
+                    "type": "CHANGE_PER_SECOND"
+                  },
+                  {
+                    "type": "MULTIPLIER",
+                    "parameters": [
+                      "8"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "6d2659b7f86e431797cadb1cdc532851",
+                "name": "VPN {#VPN.NAME}: Salida",
+                "type": "DEPENDENT",
+                "key": "vpn.tunnel.out[fgVpnTunEntStatus.{#SNMPINDEX}]",
+                "value_type": "FLOAT",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "vpn"
+                  }
+                ],
+                "master_item": {
+                  "key": "vpn.tunnel.walk"
+                },
+                "units": "bps",
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.12.2.2.1.19.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  },
+                  {
+                    "type": "CHANGE_PER_SECOND"
+                  },
+                  {
+                    "type": "MULTIPLIER",
+                    "parameters": [
+                      "8"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "graph_prototypes": [
+              {
+                "uuid": "07e7d884f3aa48b7baef522bf5794e62",
+                "name": "IPsec · {#VPN.NAME} [{#SNMPINDEX}]",
+                "graph_items": [
+                  {
+                    "sortorder": "0",
+                    "color": "17997C",
+                    "item": {
+                      "host": "ZabbixFGT Enterprise SNMP Standalone",
+                      "key": "vpn.tunnel.in[fgVpnTunEntStatus.{#SNMPINDEX}]"
+                    }
+                  },
+                  {
+                    "sortorder": "1",
+                    "color": "326BD1",
+                    "item": {
+                      "host": "ZabbixFGT Enterprise SNMP Standalone",
+                      "key": "vpn.tunnel.out[fgVpnTunEntStatus.{#SNMPINDEX}]"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "a6f12d56fcac4eb2b8f4de69b4886bfd",
+            "name": "IPsec · asociación a fase 1 · descubrimiento",
+            "key": "zfg.vpn.discovery",
+            "type": "DEPENDENT",
+            "master_item": {
+              "key": "zfg.vpn.walk"
+            },
+            "lifetime_type": "DELETE_NEVER",
+            "enabled_lifetime_type": "DISABLE_AFTER",
+            "enabled_lifetime": "7d",
+            "preprocessing": [
+              {
+                "type": "SNMP_WALK_TO_JSON",
+                "parameters": [
+                  "{#PHASE1}",
+                  "1.3.6.1.4.1.12356.101.12.2.2.1.2",
+                  "0"
+                ]
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "var rows = JSON.parse(value), seen = {};\nfunction clean(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''; }\nif (!Array.isArray(rows) || !rows.length) throw 'Inventario vacío. Revise el walk SNMP.';\nfor (var i = 0; i < rows.length; i++) {\n    var row = rows[i], id = row && clean(row['{#SNMPINDEX}']);\n    if (!id || !/^\\d+(\\.\\d+)*$/.test(id) || seen[id]) throw 'Índice SNMP inválido o duplicado';\n    seen[id] = true;\n    \n    var required = [\"{#PHASE1}\"];\n    for (var j = 0; j < required.length; j++) {\n        if (!clean(row[required[j]])) throw 'Fila incompleta en ' + required[j];\n    }\n}\nreturn JSON.stringify(rows);"
+                ]
+              },
+              {
+                "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                "parameters": [
+                  "15m"
+                ]
+              }
+            ],
+            "item_prototypes": [
+              {
+                "uuid": "a41cdf0696c74793871d03b1b72128e9",
+                "name": "IPsec {#PHASE1} [{#SNMPINDEX}] · Fase 1",
+                "type": "DEPENDENT",
+                "key": "zfg.vpn.phase[{#SNMPINDEX}]",
+                "value_type": "CHAR",
+                "history": "30d",
+                "trends": "0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "phase1"
+                  }
+                ],
+                "master_item": {
+                  "key": "zfg.vpn.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.12.2.2.1.2.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  },
+                  {
+                    "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                    "parameters": [
+                      "1h"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "2dddaba610384e219386ed3604d3faf4",
+                "name": "IPsec {#PHASE1} [{#SNMPINDEX}] · Extremo remoto",
+                "type": "DEPENDENT",
+                "key": "zfg.vpn.peer[{#SNMPINDEX}]",
+                "value_type": "CHAR",
+                "history": "30d",
+                "trends": "0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "phase1"
+                  }
+                ],
+                "master_item": {
+                  "key": "zfg.vpn.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.12.2.2.1.4.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  },
+                  {
+                    "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                    "parameters": [
+                      "1h"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "677edeb7f8bb4966ae5b872fc515f444",
+            "name": "Alta disponibilidad · descubrimiento",
+            "key": "ha.discovery",
+            "type": "DEPENDENT",
+            "master_item": {
+              "key": "ha.members.walk"
+            },
+            "lifetime_type": "DELETE_NEVER",
+            "enabled_lifetime_type": "DISABLE_AFTER",
+            "enabled_lifetime": "7d",
+            "preprocessing": [
+              {
+                "type": "SNMP_WALK_TO_JSON",
+                "parameters": [
+                  "{#HA.SN}",
+                  "1.3.6.1.4.1.12356.101.13.2.1.1.2",
+                  "0"
+                ]
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "var rows = JSON.parse(value), seen = {};\nfunction clean(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''; }\nif (!Array.isArray(rows) || !rows.length) throw 'Inventario vacío. Revise el walk SNMP.';\nfor (var i = 0; i < rows.length; i++) {\n    var row = rows[i], id = row && clean(row['{#SNMPINDEX}']);\n    if (!id || !/^\\d+(\\.\\d+)*$/.test(id) || seen[id]) throw 'Índice SNMP inválido o duplicado';\n    seen[id] = true;\n    \n    var required = [\"{#HA.SN}\"];\n    for (var j = 0; j < required.length; j++) {\n        if (!clean(row[required[j]])) throw 'Fila incompleta en ' + required[j];\n    }\n}\nreturn JSON.stringify(rows);"
+                ]
+              },
+              {
+                "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                "parameters": [
+                  "15m"
+                ]
+              }
+            ],
+            "item_prototypes": [
+              {
+                "uuid": "bdb98edfdcc14d7baad2b4ebc4320170",
+                "name": "HA {#HA.SN}: Número de serie",
+                "type": "DEPENDENT",
+                "key": "ha.serialnumber[fgHaStatsSerial.{#SNMPINDEX}]",
+                "value_type": "CHAR",
+                "history": "30d",
+                "trends": "0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ha"
+                  }
+                ],
+                "master_item": {
+                  "key": "ha.members.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.13.2.1.1.2.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  },
+                  {
+                    "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                    "parameters": [
+                      "1h"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "9ca37a94000e4f4c91dff6f2c34aac5a",
+                "name": "HA {#HA.SN}: Nombre",
+                "type": "DEPENDENT",
+                "key": "ha.hostname[fgHaStatsHostname.{#SNMPINDEX}]",
+                "value_type": "CHAR",
+                "history": "30d",
+                "trends": "0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ha"
+                  }
+                ],
+                "master_item": {
+                  "key": "ha.members.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.13.2.1.1.11.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  },
+                  {
+                    "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                    "parameters": [
+                      "1h"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "8b986f98c8954ecc9f471c0481a1e284",
+                "name": "HA {#HA.SN}: Serie del primario",
+                "type": "DEPENDENT",
+                "key": "ha.primary.serialnumber[fgHaStatsMasterSerial.{#SNMPINDEX}]",
+                "value_type": "CHAR",
+                "history": "30d",
+                "trends": "0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ha"
+                  }
+                ],
+                "master_item": {
+                  "key": "ha.members.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.13.2.1.1.16.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "2210ba2cd5d74a7f967ea152f13ef329",
+                "name": "HA {#HA.SN}: Checksum global",
+                "type": "DEPENDENT",
+                "key": "ha.checksum.global[fgHaStatsGlobalChecksum.{#SNMPINDEX}]",
+                "value_type": "CHAR",
+                "history": "30d",
+                "trends": "0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ha"
+                  }
+                ],
+                "master_item": {
+                  "key": "ha.members.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.13.2.1.1.15.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "3e4bb026c95c462782f6f3ce51fe0edb",
+                "name": "HA {#HA.SN}: Sincronización",
+                "type": "DEPENDENT",
+                "key": "ha.sync.status[fgHaStatsSyncStatus.{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ha"
+                  }
+                ],
+                "master_item": {
+                  "key": "ha.members.walk"
+                },
+                "valuemap": {
+                  "name": "HA sincronización"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.13.2.1.1.12.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ],
+                "trigger_prototypes": [
+                  {
+                    "uuid": "ec7865b8ac644327856d2e16a2025160",
+                    "name": "HA · Miembro {#HA.SN} sin sincronización",
+                    "priority": "HIGH",
+                    "expression": "max(/ZabbixFGT Enterprise SNMP Standalone/ha.sync.status[fgHaStatsSyncStatus.{#SNMPINDEX}],5m)=0",
+                    "tags": [
+                      {
+                        "tag": "component",
+                        "value": "ha"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "9290f93180c54df3b541b0021153bd9f",
+                "name": "HA {#HA.SN}: CPU",
+                "type": "DEPENDENT",
+                "key": "ha.cpu.usage[fgHaStatsCpuUsage.{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ha"
+                  }
+                ],
+                "master_item": {
+                  "key": "ha.members.walk"
+                },
+                "units": "%",
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.13.2.1.1.3.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "7780ca976c1b4b34941254feee928bb0",
+                "name": "HA {#HA.SN}: Memoria",
+                "type": "DEPENDENT",
+                "key": "ha.mem.usage[fgHaStatsMemUsage.{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ha"
+                  }
+                ],
+                "master_item": {
+                  "key": "ha.members.walk"
+                },
+                "units": "%",
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.13.2.1.1.4.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "300c1022b912431b88d44955976ad487",
+                "name": "HA {#HA.SN}: Tráfico",
+                "type": "DEPENDENT",
+                "key": "ha.net.usage[fgHaStatsNetUsage.{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ha"
+                  }
+                ],
+                "master_item": {
+                  "key": "ha.members.walk"
+                },
+                "units": "bps",
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.13.2.1.1.5.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  },
+                  {
+                    "type": "MULTIPLIER",
+                    "parameters": [
+                      "1024"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "05d92250445742e78ac11e42a148dfc8",
+                "name": "HA {#HA.SN}: Sesiones",
+                "type": "DEPENDENT",
+                "key": "ha.session.count[fgHaStatsSesCount.{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ha"
+                  }
+                ],
+                "master_item": {
+                  "key": "ha.members.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.13.2.1.1.6.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "0054ffbf9958463ea1f73c9100ed07c7",
+                "name": "HA {#HA.SN}: Paquetes por segundo",
+                "type": "DEPENDENT",
+                "key": "ha.packets.rate[fgHaStatsPktCount.{#SNMPINDEX}]",
+                "value_type": "FLOAT",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ha"
+                  }
+                ],
+                "master_item": {
+                  "key": "ha.members.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.13.2.1.1.7.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  },
+                  {
+                    "type": "CHANGE_PER_SECOND"
+                  }
+                ]
+              },
+              {
+                "uuid": "0e3e428248194f24b93ca53cbbe484be",
+                "name": "HA {#HA.SN}: Eventos IPS por segundo",
+                "type": "DEPENDENT",
+                "key": "ha.ips.events[fgHaStatsIdsCount.{#SNMPINDEX}]",
+                "value_type": "FLOAT",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ha"
+                  }
+                ],
+                "master_item": {
+                  "key": "ha.members.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.13.2.1.1.9.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  },
+                  {
+                    "type": "CHANGE_PER_SECOND"
+                  }
+                ]
+              },
+              {
+                "uuid": "36c94a41b44949eb9ccb5b94b3d610da",
+                "name": "HA {#HA.SN}: Eventos antivirus por segundo",
+                "type": "DEPENDENT",
+                "key": "ha.av.events[fgHaStatsAvCount.{#SNMPINDEX}]",
+                "value_type": "FLOAT",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ha"
+                  }
+                ],
+                "master_item": {
+                  "key": "ha.members.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.13.2.1.1.10.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  },
+                  {
+                    "type": "CHANGE_PER_SECOND"
+                  }
+                ]
+              },
+              {
+                "uuid": "5f0955a18fe641edac58e3feac7cadf4",
+                "name": "ha {#HA.SN} · Última sincronización correcta",
+                "type": "DEPENDENT",
+                "key": "zfg.ha.synced[{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "master_item": {
+                  "key": "ha.members.walk"
+                },
+                "history": "90d",
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.13.2.1.1.13.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  },
+                  {
+                    "type": "JAVASCRIPT",
+                    "parameters": [
+                      "var raw=value.replace(/^Hex-STRING:\\s*/i, '').trim();\nif(!/^(?:[0-9a-f]{2}[\\s:]*){8}(?:(?:[0-9a-f]{2}[\\s:]*){3})?$/i.test(raw)) throw 'DateAndTime inválido';\nvar a=raw.match(/[a-f0-9]{2}/gi).map(function(x){return parseInt(x,16)});\nvar year=256*a[0]+a[1];\nif(year<1970 || a[2]<1 || a[2]>12 || a[3]<1 || a[3]>31 || a[4]>23 || a[5]>59 || a[6]>60)throw 'Fecha inválida';\nvar offset=Number('{$ZFG.UTC.MINUTES}');\nif(a.length===11)offset=(a[8]===45?-1:1)*(60*a[9]+a[10]);\nreturn Date.UTC(year,a[2]-1,a[3],a[4],a[5]-offset,a[6])/1000;"
+                    ],
+                    "error_handler": "DISCARD_VALUE"
+                  },
+                  {
+                    "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                    "parameters": [
+                      "1h"
+                    ]
+                  }
+                ],
+                "units": "unixtime",
+                "trends": "0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ha"
+                  }
+                ]
+              },
+              {
+                "uuid": "d99aa522072f470192a65a2bc13051a5",
+                "name": "HA {#HA.SN} · Versión de FortiOS",
+                "type": "TRAP",
+                "key": "ha.firmware[fgHaStatsFirmware.{#SNMPINDEX}]",
+                "value_type": "CHAR",
+                "status": "DISABLED",
+                "trends": "0",
+                "allowed_hosts": "127.0.0.1",
+                "history": "90d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ha"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "735f200acd61461e91838a6eb798f617",
+            "name": "Sensores · descubrimiento",
+            "key": "hw.sensor.discovery",
+            "type": "DEPENDENT",
+            "master_item": {
+              "key": "hw.sensor.walk"
+            },
+            "lifetime_type": "DELETE_NEVER",
+            "enabled_lifetime_type": "DISABLE_AFTER",
+            "enabled_lifetime": "7d",
+            "preprocessing": [
+              {
+                "type": "SNMP_WALK_TO_JSON",
+                "parameters": [
+                  "{#SENSOR.NAME}",
+                  "1.3.6.1.4.1.12356.101.4.3.2.1.2",
+                  "0"
+                ]
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "var rows = JSON.parse(value), seen = {};\nfunction clean(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''; }\nif (!Array.isArray(rows) || !rows.length) throw 'Inventario vacío. Revise el walk SNMP.';\nfor (var i = 0; i < rows.length; i++) {\n    var row = rows[i], id = row && clean(row['{#SNMPINDEX}']);\n    if (!id || !/^\\d+(\\.\\d+)*$/.test(id) || seen[id]) throw 'Índice SNMP inválido o duplicado';\n    seen[id] = true;\n    \n    var required = [\"{#SENSOR.NAME}\"];\n    for (var j = 0; j < required.length; j++) {\n        if (!clean(row[required[j]])) throw 'Fila incompleta en ' + required[j];\n    }\n}\nreturn JSON.stringify(rows);"
+                ]
+              },
+              {
+                "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                "parameters": [
+                  "15m"
+                ]
+              }
+            ],
+            "item_prototypes": [
+              {
+                "uuid": "fd0982521f87444f9b112ee54d4e815a",
+                "name": "Sensor {#SENSOR.NAME}: Lectura",
+                "type": "DEPENDENT",
+                "key": "hw.sensor.value[fgHwSensorEntValue.{#SNMPINDEX}]",
+                "value_type": "CHAR",
+                "history": "30d",
+                "trends": "0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "sensors"
+                  }
+                ],
+                "master_item": {
+                  "key": "hw.sensor.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.4.3.2.1.3.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "3904839046b1496ea6dbfd86fc5480c7",
+                "name": "Sensor {#SENSOR.NAME}: Estado",
+                "type": "DEPENDENT",
+                "key": "hw.sensor.status[fgHwSensorEntAlarmStatus.{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "sensors"
+                  }
+                ],
+                "master_item": {
+                  "key": "hw.sensor.walk"
+                },
+                "valuemap": {
+                  "name": "Sensor"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.4.3.2.1.4.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ],
+                "trigger_prototypes": [
+                  {
+                    "uuid": "7b46a4c0ba064c9fbc1077135bf1385d",
+                    "name": "FortiGate · Alarma del sensor {#SENSOR.NAME}",
+                    "priority": "AVERAGE",
+                    "expression": "min(/ZabbixFGT Enterprise SNMP Standalone/hw.sensor.status[fgHwSensorEntAlarmStatus.{#SNMPINDEX}],#2)=1",
+                    "tags": [
+                      {
+                        "tag": "component",
+                        "value": "sensors"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "a3489d73e37447469dc3dbb259aabea1",
+            "name": "Dominios virtuales · descubrimiento",
+            "key": "vdom.discovery",
+            "type": "DEPENDENT",
+            "master_item": {
+              "key": "vdom.walk"
+            },
+            "lifetime_type": "DELETE_NEVER",
+            "enabled_lifetime_type": "DISABLE_AFTER",
+            "enabled_lifetime": "7d",
+            "preprocessing": [
+              {
+                "type": "SNMP_WALK_TO_JSON",
+                "parameters": [
+                  "{#VDOM.NAME}",
+                  "1.3.6.1.4.1.12356.101.3.2.1.1.2",
+                  "0"
+                ]
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "var rows = JSON.parse(value), seen = {};\nfunction clean(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''; }\nif (!Array.isArray(rows) || !rows.length) throw 'Inventario vacío. Revise el walk SNMP.';\nfor (var i = 0; i < rows.length; i++) {\n    var row = rows[i], id = row && clean(row['{#SNMPINDEX}']);\n    if (!id || !/^\\d+(\\.\\d+)*$/.test(id) || seen[id]) throw 'Índice SNMP inválido o duplicado';\n    seen[id] = true;\n    \n    var required = [\"{#VDOM.NAME}\"];\n    for (var j = 0; j < required.length; j++) {\n        if (!clean(row[required[j]])) throw 'Fila incompleta en ' + required[j];\n    }\n}\nreturn JSON.stringify(rows);"
+                ]
+              },
+              {
+                "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                "parameters": [
+                  "15m"
+                ]
+              }
+            ],
+            "item_prototypes": [
+              {
+                "uuid": "0d137c93d5af4db19587995609064d91",
+                "name": "VDOM {#VDOM.NAME}: Modo",
+                "type": "DEPENDENT",
+                "key": "vdom.op_mode[fgVdEntOpMode.{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "vdom"
+                  }
+                ],
+                "master_item": {
+                  "key": "vdom.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.3.2.1.1.3.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "a6e00bb84df24e5fb29032f508b64c14",
+                "name": "VDOM {#VDOM.NAME}: Estado HA",
+                "type": "DEPENDENT",
+                "key": "vdom.ha.state[fgVdEntHaState.{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "vdom"
+                  }
+                ],
+                "master_item": {
+                  "key": "vdom.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.3.2.1.1.4.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "7388b1afe05d421592966234b91e4f9c",
+                "name": "VDOM {#VDOM.NAME}: CPU",
+                "type": "DEPENDENT",
+                "key": "vdom.cpu.usage[fgVdEntCpuUsage.{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "vdom"
+                  }
+                ],
+                "master_item": {
+                  "key": "vdom.walk"
+                },
+                "units": "%",
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.3.2.1.1.5.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "d5f6bc6e41a545e0b8b2568d2d3ed4b7",
+                "name": "VDOM {#VDOM.NAME}: Memoria",
+                "type": "DEPENDENT",
+                "key": "vdom.mem.usage[fgVdEntMemUsage.{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "vdom"
+                  }
+                ],
+                "master_item": {
+                  "key": "vdom.walk"
+                },
+                "units": "%",
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.3.2.1.1.6.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "5567da9d9184483f810320c6010aa5e7",
+                "name": "VDOM {#VDOM.NAME}: Sesiones",
+                "type": "DEPENDENT",
+                "key": "vdom.sessions[fgVdEntSesCount.{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "vdom"
+                  }
+                ],
+                "master_item": {
+                  "key": "vdom.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.3.2.1.1.7.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ]
+              },
+              {
+                "uuid": "7a9407c2f6984547a6d409953590c7e3",
+                "name": "VDOM {#VDOM.NAME}: Sesiones por segundo",
+                "type": "DEPENDENT",
+                "key": "vdom.sessions.rate[fgVdEntSesRate.{#SNMPINDEX}]",
+                "value_type": "FLOAT",
+                "history": "30d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "vdom"
+                  }
+                ],
+                "master_item": {
+                  "key": "vdom.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.3.2.1.1.8.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "67eb347eebf04724a7f79136374e4957",
+            "name": "IKE · descubrimiento",
+            "key": "zfg.ike.discovery",
+            "type": "DEPENDENT",
+            "master_item": {
+              "key": "zfg.ike.raw"
+            },
+            "lld_macro_paths": [
+              {
+                "lld_macro": "{#PHASE}",
+                "path": "$.phase"
+              }
+            ],
+            "item_prototypes": [
+              {
+                "uuid": "0dfda8cf8d5a434eb1e62424232941b9",
+                "name": "IKE {#PHASE} · estado de fase 1",
+                "type": "DEPENDENT",
+                "key": "zfg.ike.status[\"{#PHASE}\"]",
+                "value_type": "UNSIGNED",
+                "history": "90d",
+                "trends": "0",
+                "master_item": {
+                  "key": "zfg.ike.raw"
+                },
+                "preprocessing": [
+                  {
+                    "type": "JSONPATH",
+                    "parameters": [
+                      "$[?(@.phase == \"{#PHASE}\")].up.first()"
+                    ]
+                  },
+                  {
+                    "type": "IN_RANGE",
+                    "parameters": [
+                      "0",
+                      "1"
+                    ]
+                  }
+                ],
+                "valuemap": {
+                  "name": "IKE"
+                },
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ike"
+                  }
+                ]
+              }
+            ],
+            "lifetime_type": "DELETE_NEVER",
+            "enabled_lifetime_type": "DISABLE_AFTER",
+            "enabled_lifetime": "7d"
+          }
+        ],
+        "valuemaps": [
+          {
+            "uuid": "786f566c60454cf9af6dc82f1952aca3",
+            "name": "IPsec selector",
+            "mappings": [
+              {
+                "value": "1",
+                "newvalue": "Inactivo"
+              },
+              {
+                "value": "2",
+                "newvalue": "Activo"
+              }
+            ]
+          },
+          {
+            "uuid": "02dccd93bb384f98bdab77b3ae27e7a2",
+            "name": "IKE",
+            "mappings": [
+              {
+                "value": "0",
+                "newvalue": "DOWN"
+              },
+              {
+                "value": "1",
+                "newvalue": "UP"
+              }
+            ]
+          },
+          {
+            "uuid": "cb1fd736d4324339a45fcf5a4bfc870b",
+            "name": "IF-MIB operativo",
+            "mappings": [
+              {
+                "value": "1",
+                "newvalue": "UP"
+              },
+              {
+                "value": "2",
+                "newvalue": "DOWN"
+              },
+              {
+                "value": "3",
+                "newvalue": "Prueba"
+              },
+              {
+                "value": "4",
+                "newvalue": "Desconocido"
+              },
+              {
+                "value": "5",
+                "newvalue": "En espera"
+              },
+              {
+                "value": "6",
+                "newvalue": "Ausente"
+              },
+              {
+                "value": "7",
+                "newvalue": "Capa inferior caída"
+              }
+            ]
+          },
+          {
+            "uuid": "5fdfe6c176314196b9661e1e0467d914",
+            "name": "IF-MIB administrativo",
+            "mappings": [
+              {
+                "value": "1",
+                "newvalue": "Habilitado"
+              },
+              {
+                "value": "2",
+                "newvalue": "Deshabilitado"
+              },
+              {
+                "value": "3",
+                "newvalue": "Prueba"
+              }
+            ]
+          },
+          {
+            "uuid": "ee6681bb38eb405ebde137a6d46e0728",
+            "name": "SD-WAN",
+            "mappings": [
+              {
+                "value": "0",
+                "newvalue": "Disponible"
+              },
+              {
+                "value": "1",
+                "newvalue": "Caída"
+              },
+              {
+                "value": "2",
+                "newvalue": "Error"
+              }
+            ]
+          },
+          {
+            "uuid": "eb416d8338e24a8b94c73b9603f1963f",
+            "name": "HA sincronización",
+            "mappings": [
+              {
+                "value": "0",
+                "newvalue": "Sin sincronizar"
+              },
+              {
+                "value": "1",
+                "newvalue": "Sincronizado"
+              }
+            ]
+          },
+          {
+            "uuid": "b5d770ab9a4c45ebbb3999c22a298f65",
+            "name": "HA modo",
+            "mappings": [
+              {
+                "value": "1",
+                "newvalue": "Individual"
+              },
+              {
+                "value": "2",
+                "newvalue": "Activo-Activo"
+              },
+              {
+                "value": "3",
+                "newvalue": "Activo-Pasivo"
+              }
+            ]
+          },
+          {
+            "uuid": "8b6b72c7b20648778647849f969435b8",
+            "name": "Sensor",
+            "mappings": [
+              {
+                "value": "0",
+                "newvalue": "Normal"
+              },
+              {
+                "value": "1",
+                "newvalue": "Alarma"
+              }
+            ]
+          },
+          {
+            "uuid": "c3697e2bc999495384c58e6c72b20c58",
+            "name": "Disponibilidad",
+            "mappings": [
+              {
+                "value": "0",
+                "newvalue": "No disponible"
+              },
+              {
+                "value": "1",
+                "newvalue": "Disponible"
+              },
+              {
+                "value": "2",
+                "newvalue": "Desconocida"
+              }
+            ]
+          }
+        ],
+        "macros": [
+          {
+            "macro": "{$ZFG.CPU.HIGH}",
+            "value": "90",
+            "description": "CPU mínima durante cinco minutos para generar aviso, en %."
+          },
+          {
+            "macro": "{$ZFG.RAM.HIGH}",
+            "value": "90",
+            "description": "Uso mínimo de memoria durante cinco minutos, en %."
+          },
+          {
+            "macro": "{$ZFG.LOSS.HIGH}",
+            "value": "20",
+            "description": "Pérdida sostenida de la sonda SD-WAN, en %."
+          },
+          {
+            "macro": "{$ZFG.UTC.MINUTES}",
+            "value": "0",
+            "description": "Desfase UTC en minutos para la fecha HA sin zona horaria."
+          }
+        ],
+        "dashboards": [
+          {
+            "uuid": "946526ef4b774223b45192e2b2e69163",
+            "name": "ZabbixFGT · SNMP",
+            "pages": [
+              {
+                "name": "Estado y descubrimiento",
+                "widgets": [
+                  {
+                    "type": "item",
+                    "name": "SNMP",
+                    "width": "18",
+                    "height": "4",
+                    "x": "0",
+                    "y": "0",
+                    "fields": [
+                      {
+                        "type": "ITEM",
+                        "name": "itemid.0",
+                        "value": {
+                          "host": "ZabbixFGT Enterprise SNMP Standalone",
+                          "key": "zabbix[host,snmp,available]"
+                        }
+                      },
+                      {
+                        "type": "INTEGER",
+                        "name": "show.0",
+                        "value": "2"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "item",
+                    "name": "CPU",
+                    "width": "18",
+                    "height": "4",
+                    "x": "18",
+                    "y": "0",
+                    "fields": [
+                      {
+                        "type": "ITEM",
+                        "name": "itemid.0",
+                        "value": {
+                          "host": "ZabbixFGT Enterprise SNMP Standalone",
+                          "key": "system.cpu.util[fgSysCpuUsage.0]"
+                        }
+                      },
+                      {
+                        "type": "INTEGER",
+                        "name": "show.0",
+                        "value": "2"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "item",
+                    "name": "RAM",
+                    "width": "18",
+                    "height": "4",
+                    "x": "36",
+                    "y": "0",
+                    "fields": [
+                      {
+                        "type": "ITEM",
+                        "name": "itemid.0",
+                        "value": {
+                          "host": "ZabbixFGT Enterprise SNMP Standalone",
+                          "key": "vm.memory.util[memoryUsedPercentage.0]"
+                        }
+                      },
+                      {
+                        "type": "INTEGER",
+                        "name": "show.0",
+                        "value": "2"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "item",
+                    "name": "Sesiones",
+                    "width": "18",
+                    "height": "4",
+                    "x": "54",
+                    "y": "0",
+                    "fields": [
+                      {
+                        "type": "ITEM",
+                        "name": "itemid.0",
+                        "value": {
+                          "host": "ZabbixFGT Enterprise SNMP Standalone",
+                          "key": "net.ipv4.sessions[fgSysSesCount.0]"
+                        }
+                      },
+                      {
+                        "type": "INTEGER",
+                        "name": "show.0",
+                        "value": "2"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "item",
+                    "name": "Interfaces",
+                    "width": "18",
+                    "height": "4",
+                    "x": "0",
+                    "y": "4",
+                    "fields": [
+                      {
+                        "type": "ITEM",
+                        "name": "itemid.0",
+                        "value": {
+                          "host": "ZabbixFGT Enterprise SNMP Standalone",
+                          "key": "zfg.lld.count[interfaces]"
+                        }
+                      },
+                      {
+                        "type": "INTEGER",
+                        "name": "show.0",
+                        "value": "2"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "item",
+                    "name": "Sondas SD-WAN",
+                    "width": "18",
+                    "height": "4",
+                    "x": "18",
+                    "y": "4",
+                    "fields": [
+                      {
+                        "type": "ITEM",
+                        "name": "itemid.0",
+                        "value": {
+                          "host": "ZabbixFGT Enterprise SNMP Standalone",
+                          "key": "zfg.lld.count[sdwan]"
+                        }
+                      },
+                      {
+                        "type": "INTEGER",
+                        "name": "show.0",
+                        "value": "2"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "item",
+                    "name": "Selectores IPsec",
+                    "width": "18",
+                    "height": "4",
+                    "x": "36",
+                    "y": "4",
+                    "fields": [
+                      {
+                        "type": "ITEM",
+                        "name": "itemid.0",
+                        "value": {
+                          "host": "ZabbixFGT Enterprise SNMP Standalone",
+                          "key": "zfg.lld.count[vpn]"
+                        }
+                      },
+                      {
+                        "type": "INTEGER",
+                        "name": "show.0",
+                        "value": "2"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "item",
+                    "name": "Miembros HA",
+                    "width": "18",
+                    "height": "4",
+                    "x": "54",
+                    "y": "4",
+                    "fields": [
+                      {
+                        "type": "ITEM",
+                        "name": "itemid.0",
+                        "value": {
+                          "host": "ZabbixFGT Enterprise SNMP Standalone",
+                          "key": "zfg.lld.count[ha]"
+                        }
+                      },
+                      {
+                        "type": "INTEGER",
+                        "name": "show.0",
+                        "value": "2"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "graphs": [
+      {
+        "uuid": "53fb21036b0c40b98e17673e01a3d38a",
+        "name": "FortiGate · CPU y memoria",
+        "graph_items": [
+          {
+            "sortorder": "0",
+            "color": "17997C",
+            "item": {
+              "host": "ZabbixFGT Enterprise SNMP Standalone",
+              "key": "system.cpu.util[fgSysCpuUsage.0]"
+            }
+          },
+          {
+            "sortorder": "1",
+            "color": "326BD1",
+            "item": {
+              "host": "ZabbixFGT Enterprise SNMP Standalone",
+              "key": "vm.memory.util[memoryUsedPercentage.0]"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,7 +1,7 @@
 /* ZabbixFGT · exports remain in the browser */
 class ZabbixFgtExport {
 	static controls() {
-		return ['CSV', 'Excel', 'PDF']
+		return ['CSV', 'JSON', 'Excel', 'PDF']
 			.map((k) => `<button type="button" data-export="${k}">${k}</button>`)
 			.join('');
 	}
@@ -14,12 +14,14 @@ class ZabbixFgtExport {
 					const format = b.dataset.export;
 					if (format === 'PDF') return this.print(rows, title, settings);
 					const excel = format === 'Excel';
-					const file = excel
+					const file = format === 'JSON'
+						? new Blob([JSON.stringify({ columns: rows[0], rows: rows.slice(1) })], {type: 'application/json'})
+						: excel
 						? this.xlsx(rows)
 						: new Blob(['\ufeff', this.csv(rows)], { type: 'text/csv;charset=utf-8' });
 					const link = document.createElement('a');
 					link.download =
-						'ZabbixFGT-' + new Date().toISOString().slice(0, 10) + (excel ? '.xlsx' : '.csv');
+						'ZabbixFGT-' + new Date().toISOString().slice(0, 10) + (format === 'JSON' ? '.json' : excel ? '.xlsx' : '.csv');
 					link.href = URL.createObjectURL(file);
 					link.click();
 					setTimeout(() => URL.revokeObjectURL(link.href), 30000);

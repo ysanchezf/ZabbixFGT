@@ -26,6 +26,7 @@ class ZabbixFgtMetrics {
 	static numeric(item) {
 		if (
 			!item ||
+			Number(item.status ?? 0) !== 0 ||
 			Number(item.lastclock) === 0 ||
 			Number(item.state ?? 0) !== 0 ||
 			!String(item.lastvalue ?? '').trim()

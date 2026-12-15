@@ -1,5 +1,13 @@
 # Cambios
 
+## 3.0.0 · Enterprise – SNMP Edition
+
+- Evalúa fases 2 mediante SNMP por defecto cuando falta IKE. Separa F2 inactivas de caídas confirmadas y mantiene un modo estricto. Añade agrupación por VDOM declarado, estado obsoleto y clasificación por tráfico.
+- Incluye una plantilla SNMP autónoma para Zabbix 8 con ocho reglas, contadores de descubrimiento, protección frente a inventarios vacíos y dashboard nativo. El complemento anterior se conserva por separado.
+- Amplía indicadores, filtros de interfaces y problemas, paginación, modo NOC y exportaciones JSON. Excluye Admin DOWN de las incidencias WAN. Evita asignar roles HA ante referencias contradictorias.
+- Reduce las consultas de resumen por lotes, compacta respuestas de flotas grandes y conserva el detalle bajo demanda.
+- Añade pruebas de migración desde 2.2.2, reglas LLD, evaluación sin IKE, escenarios con VDOM y flotas de hasta 250 equipos.
+
 ## 2.2.2
 
 - Usa la misma selección de métricas operativas en la tabla y en el detalle de cada equipo. Mantiene los límites por lote y separa los errores por host.

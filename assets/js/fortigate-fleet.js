@@ -11,7 +11,7 @@ class ZabbixFgtFleet {
 		'WAN ↑',
 		'Uso WAN %',
 		'Proveedor',
-		'VPN caídas / evaluadas',
+		'F2 inactivas · IKE caídas',
 		'SLA',
 		'HA',
 		'Licencias',
@@ -21,7 +21,7 @@ class ZabbixFgtFleet {
 		const data = v._prepare(host, true),
 			health = ZabbixFgtMetrics.health(host, v._now(), v._payload.settings.stale_minutes),
 			settings = v._settings(host);
-		const wan = data.wan.filter((r) => !r.expected_down);
+		const wan = data.wan.filter((r) => !r.expected_down && !r.adminDown);
 		const levels = wan.map((r) => v._interfaceStatus(r.status, r).class.split(' ')[0]);
 		const down = levels.filter((s) => ['down', 'not-present', 'lower-down'].includes(s)).length;
 		const traffic = wan.map((r) => ZabbixFgtOps.capacity(v, r).util).filter((x) => x !== null);
@@ -38,6 +38,7 @@ class ZabbixFgtFleet {
 		const review =
 			vpn.conflict ||
 			vpn.partial ||
+			vpn.inactive ||
 			vpn.idle ||
 			data.vpnGroups.some((g) => g.ikeState === 'down' && g.outcome === 'unknown');
 		const vpnFault = vpn.down || review;
@@ -50,7 +51,7 @@ class ZabbixFgtFleet {
 		const bad = sla.includes('crit'),
 			badSync = sync.includes(0);
 		const ratio = (values, match, unknown) =>
-			values.length
+			values.some((x) => x !== unknown)
 				? `${values.filter((x) => x === match).length}/${values.length}${values.includes(unknown) ? ' ?' : ''}`
 				: null;
 		const cpu = v._num(data.cpu),
@@ -75,6 +76,8 @@ class ZabbixFgtFleet {
 			host.problem_count
 		];
 		const flags = [];
+		const counters = ZabbixFgtSnmp.read(v, host, data, settings);
+		for (const [id] of ZabbixFgtSnmp.cards) if (counters[id] > 0 && id !== 'ha') flags.push(id);
 		if (down) flags.push('wan');
 		if (data.firmwareUpdates > 0) flags.push('firmware');
 		if (vpn.down) flags.push('vpn');
@@ -89,6 +92,12 @@ class ZabbixFgtFleet {
 		);
 		const allDown = wan.length > 0 && down === wan.length;
 		const alert = down || bad || badSync || vpnFault || alerts || flags.includes('load');
+		if (host.enabled && !host.maintenance && health.level === 'ok' &&
+			(counters.criticalLinks || counters.diskLow || counters.cpuHigh || counters.ramHigh)) {
+			Object.assign(health, { level: counters.criticalLinks || counters.diskLow ? 'crit' : 'warn',
+				label: counters.criticalLinks ? 'Enlace crítico caído' : counters.diskLow ? 'Disco crítico' :
+					counters.cpuHigh ? 'CPU alta' : 'RAM alta' });
+		}
 		if (host.enabled && !host.maintenance && health.level !== 'crit') {
 			if (allDown) Object.assign(health, { level: 'crit', label: 'Todas las WAN caídas' });
 			else if (alert && health.level === 'ok')
@@ -103,7 +112,7 @@ class ZabbixFgtFleet {
 									? 'IKE y F2 inconsistentes'
 									: vpn.partial
 										? 'VPN parcial'
-										: vpn.idle
+										: vpn.idle || vpn.inactive
 											? 'F2 inactivas'
 											: 'Revisar IKE'
 							: badSync
@@ -137,10 +146,11 @@ class ZabbixFgtFleet {
 			peak,
 			down,
 			priority: ['crit', 'warn', 'nodata', 'maintenance', 'ok'].indexOf(health.level),
-			issues: flags.length,
+			issues: flags.filter((x) => !['ifUp','vpnActive','vpnTotal','snmpUp'].includes(x)).length,
 			stats: {
+				...counters,
 				vpnDown: vpn.down,
-				vpnEvaluated: vpn.evaluated,
+				vpnEvaluated: vpn.ikeEvaluated,
 				vpnPending: vpn.pending,
 				alive,
 				offline: Number(
@@ -210,6 +220,7 @@ class ZabbixFgtFleet {
 		];
 		const conditions = [
 			...levels,
+			...ZabbixFgtSnmp.cards.filter(([id]) => id !== 'ha'),
 			['alive', 'ICMP activo'],
 			['offline', 'ICMP caído'],
 			['wan', 'WAN caída'],
@@ -249,7 +260,7 @@ class ZabbixFgtFleet {
 	)}
     <button data-reset>Limpiar</button></div>
     <div class="zfg-content zfg-fleet"><div class="zfg-summary"></div><div data-fleet-body></div></div>
-    <div class="zfg-footer"><span data-visible></span><span>↑ activos / total · ? sin datos · HA sincronizados · SLA cumplidos</span></div>`;
+    <div class="zfg-footer"><span data-visible></span><span data-pagination></span><span>↑ activos / total · ? sin datos · HA sincronizados · SLA cumplidos</span></div>`;
 		const body = main.querySelector('[data-fleet-body]');
 		const redraw = () => this.render(v, main, hosts);
 		let filtered = [];
@@ -269,7 +280,17 @@ class ZabbixFgtFleet {
 					r.haystack.includes(v._query.trim().toLowerCase())
 			);
 			filtered = this.sorted(matches, state.noc ? { sort: 1 } : state);
-			const visible = state.noc ? this.nocRows(filtered, v) : filtered;
+			const size = Number(v._payload.settings.fleet_size) || 50;
+			const pages = Math.max(1, Math.ceil(filtered.length / size));
+			if (state.search !== v._query) state.page = 0;
+			state.search = v._query;
+			state.page = Math.min(state.page || 0, pages - 1);
+			const visible = state.noc ? this.nocRows(filtered, v) : filtered.slice(state.page * size, (state.page + 1) * size);
+			const pager = main.querySelector('[data-pagination]');
+			pager.hidden = state.noc || pages === 1;
+			pager.innerHTML = `<button data-back ${!state.page ? 'disabled' : ''}>Anterior</button> ${state.page+1} / ${pages} <button data-forward ${state.page+1 >= pages ? 'disabled' : ''}>Siguiente</button>`;
+			pager.querySelector('[data-back]').onclick = () => { state.page--; paint(); };
+			pager.querySelector('[data-forward]').onclick = () => { state.page++; paint(); };
 			main.querySelector('[data-visible]').textContent =
 				`${filtered.length} / ${hosts.length} · ${v._age(v._payload.generated_at)}`;
 			const cols = state.noc
@@ -316,6 +337,7 @@ class ZabbixFgtFleet {
 						const col = Number(b.dataset.sort);
 						state.desc = state.sort === col ? !state.desc : false;
 						state.sort = col;
+						state.page = 0;
 						paint();
 					})
 			);
@@ -350,14 +372,17 @@ class ZabbixFgtFleet {
 			(s) =>
 				(s.onchange = () => {
 					state[s.dataset.choice] = s.value;
-					redraw();
+					state.page = 0;
+					paint();
 				})
 		);
 		main.querySelector('.zfg-summary').onclick = (e) => {
 			const b = e.target.closest('[data-condition]');
 			if (!b) return;
 			state.filter = state.filter === b.dataset.condition ? '' : b.dataset.condition;
-			redraw();
+			state.page = 0;
+			main.querySelector('[data-choice="filter"]').value = state.filter;
+			paint();
 		};
 		ZabbixFgtEnterprise.bind(v, main, all, redraw);
 		main.querySelector('[data-reset]').onclick = () => {
@@ -457,7 +482,7 @@ class ZabbixFgtFleet {
 							);
 							if (peers.length !== 1) return '';
 							const dest = peers[0],
-								state = ['conflict', 'idle'].includes(t.outcome) ? 'partial' : t.outcome;
+								state = ZabbixFgtVpn.style(t.outcome);
 							return `<line class="${state}" x1="${source.x}" y1="${source.y}" x2="${dest.x}" y2="${dest.y}"><title>${v._e(t.name)} · ${ZabbixFgtVpn.outcomes[t.outcome]} · IKE ${t.ikeState}</title></line>`;
 						})
 						.join('')

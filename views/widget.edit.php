@@ -12,6 +12,10 @@
 $form = new CWidgetFormView($data);
 
 $form
+	->addField(new CWidgetFieldSelectView($data['fields']['source_mode']))
+	->addField(new CWidgetFieldTextBoxView($data['fields']['critical_vpn']))
+	->addField(new CWidgetFieldTextBoxView($data['fields']['critical_if']))
+	->addField(new CWidgetFieldSelectView($data['fields']['fleet_size']))
 	->addField(new CWidgetFieldMultiSelectGroupView($data['fields']['groupids']))
 	->addField(new CWidgetFieldTimePeriodView($data['fields']['time_period']))
 	->addField(new CWidgetFieldMultiSelectHostView($data['fields']['hostids']))

@@ -15,6 +15,7 @@ use Zabbix\Widgets\Fields\CWidgetFieldMultiSelectHost;
 use Zabbix\Widgets\Fields\CWidgetFieldNumericBox;
 use Zabbix\Widgets\Fields\CWidgetFieldIntegerBox;
 use Zabbix\Widgets\Fields\CWidgetFieldTextBox;
+use Zabbix\Widgets\Fields\CWidgetFieldSelect;
 
 use CWidgetsData;
 use Zabbix\Widgets\Fields\CWidgetFieldTimePeriod;
@@ -32,6 +33,14 @@ class WidgetForm extends CWidgetForm {
 
 	public function addFields(): self {
 		return $this
+			->addField((new CWidgetFieldSelect('source_mode', _('Monitoring mode'), [
+				0 => _('Automatic'), 1 => 'SNMP Only', 2 => 'IKE + IPsec'
+			]))->setDefault(0))
+			->addField((new CWidgetFieldTextBox('critical_vpn', _('Critical VPNs (phase 1, CSV)')))->setDefault(''))
+			->addField((new CWidgetFieldTextBox('critical_if', _('Critical interfaces (CSV)')))->setDefault(''))
+			->addField((new CWidgetFieldSelect('fleet_size', _('Firewalls per page'), [
+				25 => '25', 50 => '50', 100 => '100', 250 => '250'
+			]))->setDefault(50))
 			->addField((new CWidgetFieldIntegerBox('executive', _('Executive PDF (0 off, 1 day, 2 week, 3 month)'), 0, 3))->setDefault(0))
 			->addField((new CWidgetFieldTextBox('brand', _('Organization')))->setDefault('ZabbixFGT'))
 			->addField((new CWidgetFieldTextBox('logo', _('Logo (local path /images/logo.png)')))->setDefault(''))

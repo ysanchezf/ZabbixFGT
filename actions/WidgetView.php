@@ -21,6 +21,10 @@ use Modules\ObserniaFortiGateOverview\Includes\ReportService;
 
 class WidgetView extends CControllerDashboardWidgetView {
 	private const DEFAULTS = [
+		'source_mode' => 0,
+		'critical_vpn' => '',
+		'critical_if' => '',
+		'fleet_size' => 50,
 		'executive' => 0,
 		'brand' => 'ZabbixFGT',
 		'logo' => '',
@@ -65,7 +69,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 		'system.cpu.util[fgSysCpuUsage.0]', 'fgate.cpu.util',
 		'vm.memory.util[memoryUsedPercentage.0]', 'fgate.memory.util',
 		'system.uptime[fgSysUpTime.0]', 'fgate.uptime', 'net.ipv4.sessions[fgSysSesCount.0]',
-		'system.hw.model', 'fgate.device.model', 'system.hw.firmware', 'fgate.device.firmware',
+		'vfs.fs.pfree', 'fgate.fs.util', 'system.hw.model', 'fgate.device.model', 'system.hw.firmware', 'fgate.device.firmware',
 		'vpn.tunnel.active[fgVpnTunnelUpCount.0]', 'fgate.device.firmwares_avail', 'ha.mode[fgHaSystemMode.0]'
 	];
 
@@ -74,6 +78,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 		$this->addValidationRules([
 			'fg_mode' => 'in summary,detail,history,events,report,discovery',
 			'fg_batch' => 'in 0,1',
+			'fg_severity' => 'int32|ge 0|le 5',
 			'fg_page' => 'int32|ge 1|le 100000',
 			'fg_dashboard' => 'in 0,1',
 			'fg_from' => 'int32|ge 1',
@@ -134,6 +139,8 @@ class WidgetView extends CControllerDashboardWidgetView {
 		elseif ($mode === 'events') {
 			try {
 				$events = ProblemService::byHost([$selected])[$selected] ?? [];
+				$min = (int) $this->getInput('fg_severity', 0);
+				$events = array_values(array_filter($events, static fn($e) => $e['severity'] >= $min));
 			}
 			catch (\Exception $e) {
 				$events = null;
@@ -161,7 +168,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			return null;
 		}
 		$value = trim((string) @file_get_contents($file, false, null, 0, 64));
-		return preg_match('/^\d+\.\d+\.\d+$/D', $value) && version_compare($value, '2.2.2', '>') ? $value : null;
+		return preg_match('/^\d+\.\d+\.\d+$/D', $value) && version_compare($value, '3.0.0', '>') ? $value : null;
 	}
 
 	private function hosts(array $ids, string $selected): array {
@@ -194,7 +201,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			$others[] = $selected;
 		}
 		// Match discovered items by the same metadata path as detail, then read only dashboard values.
-		foreach (array_chunk($others, 10) as $batch) {
+		foreach (array_chunk($others, 16) as $batch) {
 			try {
 				$rows = $this->deviceItems($batch, false);
 			}
@@ -208,7 +215,8 @@ class WidgetView extends CControllerDashboardWidgetView {
 					catch (\Exception $e) {
 						$failed[$id] = true;
 						try {
-							array_push($rows, ...$this->items(['hostids' => [$id], 'filter' => ['key_' => self::SUMMARY_KEYS]]));
+							$keys = array_values(array_filter(self::SUMMARY_KEYS, [$this, 'allowedSource']));
+							array_push($rows, ...$this->items(['hostids' => [$id], 'filter' => ['key_' => $keys]]));
 						}
 						catch (\Exception $e) {
 							// The host remains visible with query_failed set.
@@ -217,7 +225,13 @@ class WidgetView extends CControllerDashboardWidgetView {
 				}
 			}
 			foreach ($rows as $item) {
-				$by_host[$item['hostid']][] = $item;
+				$id = $item['hostid'];
+				if (count($hosts) > 10) {
+					// Wire format is confined to large fleet summaries. Keep detail API unchanged.
+					$item = [$item['itemid'], $item['key_'], $item['lastvalue'], $item['lastclock'],
+						$item['state'], $item['name'], $item['units'] ?? ''];
+				}
+				$by_host[$id][] = $item;
 			}
 		}
 		try {
@@ -270,6 +284,11 @@ class WidgetView extends CControllerDashboardWidgetView {
 		return $this->deviceItems([$id], true);
 	}
 
+	private function allowedSource(string $key): bool {
+		return (int) ($this->fields_values['source_mode'] ?? 0) !== 1
+			|| !preg_match('/^(?:fgate\.|zfg\.ike\.|zfg\.sdwan\.active$|ha\.firmware\[|icmpping)/', $key);
+	}
+
 	private static function displayKey(string $key, bool $detail): bool {
 		if (str_contains($key, '.walk') || str_contains($key, '.get_data')
 				|| str_contains($key, '.data_errors') || $key === 'zfg.ike.raw') {
@@ -278,14 +297,17 @@ class WidgetView extends CControllerDashboardWidgetView {
 		if (in_array($key, self::SUMMARY_KEYS, true) || $key === 'zfg.sdwan.active') {
 			return true;
 		}
-		if (preg_match('/^(?:(?:net\.if|fgate\.netif)\.(?:status|in|out|speed|type|adminstatus|admin_status)'
+		if (preg_match('/^(?:(?:net\.if|fgate\.netif)\.(?:status|in|out|(?:in|out)\.(?:errors|discards)|speed|type|adminstatus|admin_status)'
 				.'|(?:fgate\.)?sdwan_health\.(?:state|status|latency|jitter|loss)'
 				.'|vpn\.tunnel\.(?:status|in|out)|zfg\.(?:ike\.status|vpn\.(?:peer|phase)|ha\.synced)'
 				.'|ha\.(?:primary\.serialnumber|hostname|sync\.status|serialnumber)'
 				.'|fgate\.service\.(?:expire|license))\[/', $key)) {
 			return true;
 		}
-		return $detail && preg_match('/^(?:zfg|system\.hw|vm\.memory|vfs\.fs|net\.if|vpn|ips|ha|hw\.sensor|sdwan_health|vdom|fgate\.(?:device|memory|fs|netif|sdwan_health|service))\./', $key);
+		if (preg_match('/(?:[.](?:raw|secret|token|password|community|credentials?|private|auth|headers?)(?:[.\[]|$))/i', $key)) {
+			return false;
+		}
+		return $detail && preg_match('/^(?:zfg\.lld|system\.hw|vm\.memory|vfs\.fs|net\.if|vpn|ips|ha|hw\.sensor|sdwan_health|vdom|fgate\.(?:device|memory|fs|netif|sdwan_health|service))\./', $key);
 	}
 
 	private function deviceItems(array $hosts, bool $detail): array {
@@ -299,13 +321,13 @@ class WidgetView extends CControllerDashboardWidgetView {
 		}
 		$ids = [];
 		foreach ($rows as $row) {
-			if (self::displayKey($row['key_'], $detail)) {
+			if ($this->allowedSource($row['key_']) && self::displayKey($row['key_'], $detail)) {
 				$ids[] = $row['itemid'];
 			}
 		}
 		unset($rows);
 		$items = [];
-		foreach (array_chunk($ids, 500) as $batch) {
+		foreach (array_chunk($ids, $detail ? 500 : 1000) as $batch) {
 			$values = $this->items(['hostids' => $hosts, 'itemids' => $batch]);
 			if (count($values) !== count($batch)) {
 				throw new \RuntimeException('Incomplete item response');
@@ -344,12 +366,16 @@ class WidgetView extends CControllerDashboardWidgetView {
 		if (!is_array($items) || count($items) !== count(array_unique($ids))) {
 			return ['unavailable' => true];
 		}
+		foreach ($items as $item) {
+			if (!$this->allowedSource($item['key_']) || ($report && !ReportService::kind($item['key_']))) {
+				return ['unavailable' => true];
+			}
+		}
 		if ($report) {
 			$start = (int) $this->getInput('fg_from', 0);
 			$end = min($now, (int) $this->getInput('fg_until', 0));
 			$limit = (float) $this->getInput('fg_limit', '0');
-			if ($start <= 0 || $end <= $start || $end - $start > 32 * 86400 || !is_finite($limit)
-					|| !ReportService::kind(reset($items)['key_'])) {
+			if ($start <= 0 || $end <= $start || $end - $start > 32 * 86400 || !is_finite($limit)) {
 				return ['unavailable' => true];
 			}
 			try {

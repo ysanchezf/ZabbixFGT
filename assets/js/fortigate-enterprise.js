@@ -47,6 +47,10 @@ class ZabbixFgtEnterprise {
 		} catch {}
 	}
 	static cards = [
+		...ZabbixFgtSnmp.cards.slice(0, 2),
+		['f2Inactive', 'F2 inactivas'],
+		['vpn', 'IKE caídas / evaluadas'],
+		['ha', 'HA sin sincronizar'],
 		['alive', 'ICMP ↑'],
 		['offline', 'ICMP ↓'],
 		['reach', 'Alcance ICMP'],
@@ -54,7 +58,7 @@ class ZabbixFgtEnterprise {
 		['warn', 'Advertencias'],
 		['nodata', 'Sin datos'],
 		['wan', 'WAN ↑'],
-		['vpn', 'VPN caídas / evaluadas'],
+		...ZabbixFgtSnmp.cards.filter(([id]) => !['f2Inactive', 'snmpUp', 'snmpDown', 'ha'].includes(id)),
 		['sla', 'Fuera de SLA'],
 		['license', 'Licencias en aviso']
 	];
@@ -73,15 +77,28 @@ class ZabbixFgtEnterprise {
 					[0, 0]
 				);
 		return this.cards
-			.filter(([id]) => !prefs.cards.includes(id))
+			.filter(([id]) => !prefs.cards.includes(id) &&
+				(!state.noc || ['snmpUp','snmpDown','crit','f2Inactive','vpn','ha','sla'].includes(id)) &&
+				(Number(v._payload.settings.source_mode) !== 1 || !['alive','offline','reach','vpn','license'].includes(id)))
 			.map(([id, label]) => {
+				if (ZabbixFgtSnmp.cards.some(([key]) => key === id)) {
+					const values = all.map((r) => r.stats[id]).filter((x) => x != null);
+					const n = values.reduce((a,b) => a+b, 0);
+					const level = !values.length ? 'nodata' : !n || ['snmpUp','ifUp','vpnActive','vpnTotal'].includes(id)
+						? 'ok' : ['snmpDown','criticalLinks'].includes(id) ? 'crit' : 'warn';
+					return `<button class="${level} ${state.filter === id ? 'chosen' : ''}" data-condition="${id}"
+						title="${values.length}/${all.length} equipos con datos"><small>${label}</small><b>${values.length ? n : '—'}</b></button>`;
+				}
 				const count = ['offline', 'alive'].includes(id)
 					? total(id)
 					: all.filter((r) => r.health.level === id || r.flags.includes(id)).length;
 				const ratio =
 					id === 'wan' ? sum(7) : id === 'vpn' ? [total('vpnDown'), total('vpnEvaluated')] : null;
 				const sampled = total('alive') + total('offline');
-				const value =
+				const unknown = (['offline', 'alive'].includes(id) && !sampled) ||
+					(id === 'sla' && !all.some((r) => r.values[11] !== null)) ||
+					(id === 'license' && !all.some((r) => r.values[13] !== null));
+				const value = unknown ? '—' :
 					id === 'reach'
 						? sampled
 							? ((total('alive') * 100) / sampled).toFixed(1) + '%'
@@ -293,10 +310,9 @@ class ZabbixFgtEnterprise {
 	static ha(v, d) {
 		return `<div class="zfg-cluster">${d.ha
 			.map((r) => {
-				const serial = r.serial?.lastvalue,
-					ref = r.primary?.lastvalue || d.ha.find((h) => h.primary?.lastvalue)?.primary.lastvalue;
+				const serial = r.serial?.lastvalue;
 				const sync = v._num(r.synced);
-				return `<article class="zfg-panel"><strong>${v._e(r.hostname?.lastvalue || serial || r.id)} · ${!serial || !ref ? '—' : ref === serial ? 'Primario' : 'Secundario'}</strong>
+				return `<article class="zfg-panel"><strong>${v._e(r.hostname?.lastvalue || serial || r.id)} · ${r.role}</strong>
     ${[
 		['CPU', r.cpu],
 		['RAM', r.memory]
@@ -306,7 +322,7 @@ class ZabbixFgtEnterprise {
 				`<div class="zfg-line">${name}<meter value="${v._num(item) ?? 0}" min="0" max="100"></meter>${v._value(item, '%')}</div>`
 		)
 		.join('')}
-    <small>Última sincronización correcta · ${sync > 0 ? v._age(sync) : 'Sin datos'}</small></article>`;
+    <small>Checksum · ${r.hashStatus}</small><small>Última sincronización correcta · ${sync > 0 && sync <= v._now() ? v._age(sync) : 'Sin datos'}</small></article>`;
 			})
 			.join('')}</div>`;
 	}

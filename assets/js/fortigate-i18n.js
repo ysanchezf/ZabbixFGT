@@ -8,7 +8,37 @@ class ZabbixFgtI18n {
 		return 'es';
 	}
 	static words = new Map(
-		`Todos los firewalls|All firewalls|Todos os firewalls
+		`F2 inactivas · IKE caídas|Inactive F2 · IKE outages|F2 inativas · quedas IKE
+VPN · F2 inactivas / IKE caídas|VPN · Inactive F2 / IKE outages|VPN · F2 inativas / quedas IKE
+IKE caídas / evaluadas|IKE outages / assessed|Quedas IKE / avaliadas
+F2 inactivas|Inactive F2|F2 inativas
+F2 inactivas · SNMP|Inactive F2 · SNMP|F2 inativas · SNMP
+F2 activas · SNMP|Active F2 · SNMP|F2 ativas · SNMP
+F2 inactivas · IKE UP|Inactive F2 · IKE UP|F2 inativas · IKE UP
+Grupos VPN|VPN groups|Grupos VPN
+VPN pendientes|Pending VPNs|VPN pendentes
+VPN activas|Active VPNs|VPN ativas
+VPN parciales|Partial VPNs|VPN parciais
+Datos obsoletos|Stale data|Dados desatualizados
+Inconsistente|Conflicting data|Dados inconsistentes
+Sin confirmar|Unconfirmed|Sem confirmação
+Caída confirmada|Confirmed outage|Queda confirmada
+Parcial|Partial|Parcial
+CPU alta|High CPU|CPU alta
+RAM alta|High memory|RAM alta
+Disco crítico|Critical storage|Disco crítico
+Con errores|With errors|Com erros
+Enlaces críticos ↓|Critical links ↓|Links críticos ↓
+Interfaces saturadas|Saturated interfaces|Interfaces saturadas
+Problemas por equipo|Host problems|Problemas por dispositivo
+Buscar interfaz|Find interface|Buscar interface
+Interfaz o alias|Interface or alias|Interface ou alias
+Estado de interfaz|Interface state|Estado da interface
+Tipo de interfaz|Interface type|Tipo de interface
+Errores/s|Errors/s|Erros/s
+Descartes/s|Discards/s|Descartes/s
+Página actual|Current page|Página atual
+Todos los firewalls|All firewalls|Todos os firewalls
 Buscar firewall…|Search firewall…|Buscar firewall…
 Rotación automática|Auto rotation|Rotação automática
 Resumen|Overview|Visão geral
@@ -135,7 +165,7 @@ Sin coordenadas|No coordinates|Sem coordenadas`
 			return word ? s.replace(key, word) : s;
 		};
 		for (const el of root.querySelectorAll(
-			'h3,th,button,option,.zfg-tabs span,.zfg-health,.zfg-rotation small,.zfg-facts span,.zfg-sla-values span,.zfg-kpi span,.zfg-fleet-button span,.zfg-fleet .zfg-title h2,[placeholder],[aria-label],[title]'
+			'h3,th,button,option,.zfg-summary small,.zfg-state,.zfg-tabs span,.zfg-health,.zfg-rotation small,.zfg-facts span,.zfg-sla-values span,.zfg-kpi span,.zfg-fleet-button span,.zfg-fleet .zfg-title h2,[placeholder],[aria-label],[title]'
 		)) {
 			if (
 				el.matches(

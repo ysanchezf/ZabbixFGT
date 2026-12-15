@@ -21,7 +21,7 @@ class ZabbixFgtReports {
 				});
 			};
 			add('ICMP', 'ICMP', 'Estado', d.ping);
-			for (const row of d.interfaces.filter((r) => r.is_wan && !r.expected_down)) {
+			for (const row of d.interfaces.filter((r) => r.is_wan && !r.expected_down && !r.adminDown)) {
 				for (const [key, label] of [
 					['status', 'Estado'],
 					['in', '↓ bps'],
@@ -51,7 +51,7 @@ class ZabbixFgtReports {
 					);
 			}
 			for (const group of d.vpnGroups)
-				if (group.ike) add('VPN', group.name, 'IKE', group.ike, '', null, { phase: group.phase });
+				if (group.ike) add('VPN', group.name, 'IKE', group.ike, '', null, { phase: group.name });
 			for (const row of d.vpns) {
 				for (const [key, label] of [
 					['status', 'Estado'],
@@ -60,12 +60,12 @@ class ZabbixFgtReports {
 				])
 					add(
 						'VPN',
-						`${row.phase ? row.phase + ' › ' : ''}${row.name} #${row.index}`,
+						`${row.phase ? row.group + ' › ' : ''}${row.name} #${row.index}`,
 						label,
 						row[key],
 						'',
 						null,
-						{ phase: row.phase }
+						{ phase: row.phase ? row.group : '' }
 					);
 			}
 			for (const row of d.ha) {
@@ -108,7 +108,7 @@ class ZabbixFgtReports {
    ${executive ? ZabbixFgtMonitor.executive(v, hosts) : ''}
    <div class="zfg-toolbar">
    <select data-window aria-label="Periodo"><option value="1">24 h</option><option value="-3">Última hora</option><option value="7">7 d</option>
-    <option value="30">30 d</option><option value="0">Mes anterior</option><option value="-1">Hoy</option><option value="-2">Mes en curso</option><option value="365">365 d</option></select>
+    <option value="30">30 d</option><option value="90">90 d</option><option value="0">Mes anterior</option><option value="-1">Hoy</option><option value="-2">Mes en curso</option><option value="365">365 d</option></select>
    <select data-scope aria-label="Métrica">${executive ? '<option value="Executive">Disponibilidad ICMP y WAN</option>' : ''}<option value="">Todas</option>${['ICMP', 'WAN', 'SD-WAN', 'VPN', 'HA'].map((x) => `<option>${x}</option>`).join('')}</select>
    <label><input type="checkbox" data-compare> Comparar los dos últimos meses completos</label><button data-run>Generar</button><button data-stop hidden>Cancelar</button>
    <span data-progress role="status"></span></div>

@@ -305,6 +305,14 @@ with sync_playwright() as tool:
     expect(group.locator('summary')).to_contain_text('Parcial')
     expect(group.locator('summary')).to_contain_text('IKE · UP')
     expect(page.locator('.zfg-vpn')).to_contain_text('Caídas confirmadas · 0')
+    page.evaluate('widget._payload.settings.source_mode=1; refresh()')
+    expect(group.locator('summary')).to_contain_text('SNMP · F2')
+    expect(page.locator('.zfg-vpn')).to_contain_text('Pendientes 0')
+    with page.expect_download() as snapshot:
+        page.locator('.zfg-downloads [data-export="JSON"]').click()
+    rows = json.loads(snapshot.value.path().read_text())['rows']
+    assert len(rows) == 2 and all(row[6] == 'unknown' for row in rows)
+    page.evaluate('widget._payload.settings.source_mode=0; refresh()')
     page.locator('[aria-label="Estado VPN"]').select_option('down')
     expect(group).to_be_hidden()
     page.locator('[aria-label="Estado VPN"]').select_option('partial')
@@ -462,14 +470,18 @@ with sync_playwright() as tool:
     expect(page.locator('.zfg-executive')).to_contain_text('100.000%')
     page.evaluate("widget._payload.settings.executive=0;refresh()")
     print("OK: saved columns, drawer, calendar, previous period and scheduled report readiness")
-    for size in (10, 50, 100):
+    for size in (5, 10, 25, 50, 100, 250):
         page.evaluate("""n=>{
             const host=widget._payload.hosts[0];
             widget._payload.hosts=Array.from({length:n},(_,i)=>({...host,hostid:String(i+1),name:'Sede '+i}));
             refresh();
         }""", size)
-        expect(page.locator(".zfg-fleet tbody tr")).to_have_count(size)
-    print("OK: HA roles, differing versions, 10/50/100 hosts in Chromium")
+        expect(page.locator(".zfg-fleet tbody tr")).to_have_count(min(size, 50))
+        if size > 50:
+            page.locator('[data-forward]').click()
+            expect(page.locator('[data-pagination]')).to_contain_text("2 /")
+            page.locator('[data-back]').click()
+    print("OK: HA roles, differing versions, 5/10/25/50/100/250 hosts in Chromium")
     page.evaluate("""() => {
         widget._fleet=false;
         widget._selected_tab='overview';

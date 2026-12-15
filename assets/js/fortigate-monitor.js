@@ -23,6 +23,21 @@ class ZabbixFgtMonitor {
 				? String(active.lastvalue).trim()
 				: '';
 		const byProbe = new Map();
+		const validText = (it) => it && !Number(it.state) && it.lastclock > 0 && it.lastclock <= v._now()+60 &&
+			v._now()-it.lastclock <= Math.max(125, v._payload.settings.stale_minutes || 15)*60
+			? String(it.lastvalue || '').trim() : '';
+		const primaries = new Set(d.ha.map((r) => validText(r.primary)).filter(Boolean));
+		const checksums = new Set(d.ha.map((r) => validText(r.checksum)).filter(Boolean));
+		d.haConflict = primaries.size > 1;
+		d.hashMismatch = checksums.size > 1;
+		const primary = primaries.size === 1 ? [...primaries][0] : null;
+		const known = primary && d.ha.some((r) => validText(r.serial) === primary);
+		for (const r of d.ha) {
+			const serial = validText(r.serial);
+			r.role = known && serial ? (serial === primary ? 'Primario' : 'Secundario') : '—';
+			r.hashStatus = checksums.size > 1 ? 'Diferentes' :
+				d.ha.length > 1 && d.ha.every((m) => validText(m.checksum)) ? 'Coinciden' : '—';
+		}
 		for (const r of d.wan) {
 			r.contract = { ...this.metadata(r.alias), ...r.contract };
 			const rates = [v._num(r.in), v._num(r.out)];
@@ -36,6 +51,7 @@ class ZabbixFgtMonitor {
 		}
 		for (const probe of d.sdwan) {
 			const wan = byProbe.get(probe.id);
+			probe.link = wan;
 			if (wan) probe.contract = { ...wan.contract, ...probe.contract };
 		}
 	}
@@ -45,6 +61,18 @@ class ZabbixFgtMonitor {
 			settings = v._settings(host);
 		const collection = ZabbixFgtMetrics.collection(host, v._now(), settings.stale_minutes);
 		if (collection.warning) notes.push(collection.warning);
+		if (d.haConflict) notes.push('HA · Referencias de primario contradictorias. Revise el rol en FortiGate.');
+		if (d.hashMismatch) notes.push('HA · Checksum global diferente. Revise la sincronización.');
+		if (!(host.interfaces_meta || []).some((it) => String(it.type) === '2') && d.source !== 'HTTP API')
+			notes.push('Sin interfaz SNMP visible. Revise la interfaz y los permisos del equipo.');
+		if (!d.cpu || !d.memory_util)
+			notes.push('Faltan CPU o RAM. Verifique las claves y la plantilla vinculada al equipo.');
+		for (const it of host.items || []) {
+			if (!it.key_.startsWith('zfg.lld.count[')) continue;
+			const n = v._num(it);
+			if (n === 0 || n === null)
+				notes.push(`${it.key_} · ${n === 0 ? 'Tabla vacía' : 'Sin lectura reciente'}. Revise el maestro y la regla si usa esta función.`);
+		}
 		for (const it of collection.gaps)
 			notes.push(
 				`${it.key_} · ${Number(it.state) === 1 ? 'No soportado' : 'Sin lectura válida reciente'} · ${v._itemAge(it)}`
@@ -53,6 +81,7 @@ class ZabbixFgtMonitor {
 			notes.push('Sin interfaces visibles. Revise el descubrimiento de puertos y las exclusiones.');
 		else if (!d.wan.length) notes.push('Sin enlaces WAN identificados. Seleccione el puerto en el asistente.');
 		for (const r of d.wan) {
+			if (r.adminDown) continue;
 			if (r.sdwan_only) {
 				notes.push(
 					`${r.name} · Solo SD-WAN. Compruebe el nombre o alias y el descubrimiento de la interfaz.`
@@ -102,7 +131,9 @@ class ZabbixFgtMonitor {
 			if (group.outcome === 'unknown' && group.ikeState === 'down')
 				notes.push(`${group.name} · IKE DOWN, faltan lecturas de fase 2.`);
 		}
-		if (d.vpnStats.missingIke)
+		if (d.vpnStats.missingIke && d.vpnStats.f2Evaluated && !d.vpnGroups.some((g) => g.strict))
+			notes.push('SNMP · Fase 2 disponible sin IKE. El trapper opcional recibe datos y no admite Ejecutar ahora.');
+		else if (d.vpnStats.missingIke && d.vpnGroups.some((g) => g.strict))
 			notes.push(`${d.vpnStats.missingIke} fases 1 sin medición IKE reciente. Compruebe zfg.ike.status.`);
 		if (d.vpnStats.unmapped) notes.push(`${d.vpnStats.unmapped} selectores sin fase 1. No cuentan como VPN.`);
 		if (d.firmwareUpdates > 0)
@@ -136,7 +167,9 @@ class ZabbixFgtMonitor {
 				String(it.lastvalue ?? '').trim()
 		).length;
 		let note = '';
-		if (source.master_status !== 'Habilitado')
+		if (source.master === 'zfg.ike.raw' && Number(v._payload.settings.source_mode) !== 2 && !fresh)
+			note = 'Trapper opcional. No admite Ejecutar ahora. Se evalúa IPsec fase 2 por SNMP.';
+		else if (source.master_status !== 'Habilitado')
 			note = 'Revise el ítem maestro en Recopilación de datos → Equipos → Ítems.';
 		else if (source.rule_status !== 'Habilitado')
 			note = 'Revise la regla en Recopilación de datos → Equipos → Descubrimiento.';
@@ -204,7 +237,7 @@ class ZabbixFgtMonitor {
 			notes = this.issues(v, d, h);
 		const families = [
 			[
-				'FortiGate by SNMP',
+				'SNMP · FortiGate / Enterprise',
 				['system.cpu.util[fgSysCpuUsage.0]', 'net.if.status[', 'net.if.in[', 'net.if.out[']
 			],
 			[
@@ -373,7 +406,7 @@ class ZabbixFgtMonitor {
 				(host.items || []).some((it) => ZabbixFgtMetrics.collectors.includes(it.key_) && v._num(it) === 1)
 			)
 				operating++;
-			for (const r of d.wan.filter((x) => !x.expected_down)) {
+			for (const r of d.wan.filter((x) => !x.expected_down && !x.adminDown)) {
 				wan++;
 				const state = v._interfaceStatus(r.status, r).class;
 				if (state.startsWith('up')) up++;
@@ -382,7 +415,7 @@ class ZabbixFgtMonitor {
 				if (util !== null) measured++;
 				if (util !== null && util >= s.bandwidth_warn) over++;
 			}
-			phases += d.vpnStats.evaluated;
+			phases += d.vpnStats.ikeEvaluated;
 			confirmed += d.vpnStats.down;
 			pending += d.vpnStats.pending;
 			for (const g of d.vpnGroups.filter((g) => g.phase)) {
@@ -404,7 +437,7 @@ class ZabbixFgtMonitor {
 			['Equipos con colector activo', ratio(operating, hosts.length)],
 			['WAN activas', ratio(up, wan) + (unknown ? ` · ${unknown} ?` : '')],
 			['WAN sobre umbral / medidas', ratio(over, measured)],
-			['VPN caídas / evaluadas', ratio(confirmed, phases) + (pending ? ` · Pendientes ${pending}` : '')],
+			['IKE + F2 caídas / evaluadas', ratio(confirmed, phases) + (pending ? ` · Pendientes ${pending}` : '')],
 			['IKE · activas / medidas', ratio(ikeUp, ike)],
 			['FortiOS · con versiones / medidos', ratio(fw, checked)],
 			['Renovaciones próximas', renewKnown ? renew : '—']

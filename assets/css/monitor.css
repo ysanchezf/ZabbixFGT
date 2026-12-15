@@ -122,8 +122,7 @@
 	grid-template-rows: auto minmax(0, 1fr) auto;
 }
 .zfg-noc .zfg-filters,
-.zfg-noc .zfg-header .zfg-toolbar > :not([data-noc]),
-.zfg-noc .zfg-fleet .zfg-summary {
+.zfg-noc .zfg-header .zfg-toolbar > :not([data-noc]) {
 	display: none;
 }
 .zfg-noc .zfg-fleet .zfg-table :is(th, td, button, .zfg-health) {
@@ -190,4 +189,30 @@
 }
 .zfg-main .zfg-fleet button.zfg-inspect:hover {
 	color: var(--zfg-accent);
+}
+
+.obsernia-fortigate-root .zfg-downloads {
+	margin-block: 12px;
+	justify-content: flex-end;
+}
+.obsernia-fortigate-root .zfg-if-tools {
+	flex-wrap: wrap;
+	margin-block: 10px;
+}
+.obsernia-fortigate-root .zfg-state.stale {
+	color: var(--zfg-amber);
+	border: 1px dashed currentColor;
+}
+.obsernia-fortigate-root [data-vpn-open] strong {
+	white-space: normal;
+	font-size: clamp(14px, 1.25vw, 21px);
+	overflow-wrap: anywhere;
+}
+.obsernia-fortigate-root .zfg-if-tools input { min-width: 0; max-width: 100%; }
+.obsernia-fortigate-root [data-pagination][hidden],
+.obsernia-fortigate-root tr[data-link-id][hidden] { display: none; }
+.obsernia-fortigate-root [aria-pressed=true] { text-decoration: underline; }
+.obsernia-fortigate-root .zfg-main :focus-visible {
+	outline: 2px solid var(--zfg-accent);
+	outline-offset: 2px;
 }

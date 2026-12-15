@@ -190,6 +190,14 @@ foreach (['1','2'] as $sid) {
 	}
 }
 
+$only = new class extends WidgetView {
+	protected array $fields_values = ['hostids' => ['1','2'], 'source_mode'=>1];
+};
+foreach ($only->run([])['hosts'] as $entry) {
+	check(array_column($entry['items'], 'key_') === array_values(array_filter($keys,
+		fn($k) => !str_starts_with($k, 'fgate.') && !str_starts_with($k, 'zfg.ike.'))),
+		'SNMP Only skips HTTP and IKE before fetching values');
+}
 check($widget->run(['fg_mode' => 'discovery', 'fg_hostid' => '3'])['unavailable'], 'discovery requires widget scope');
 API::$handlers['DiscoveryRule'] = static fn($q) => [
 	['key_' => 'net.if.discovery', 'status' => '0', 'state' => '0', 'error' => ''],

@@ -62,8 +62,13 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		this._client?.close();
 		this._client = new ZabbixFgtClient(this);
 		this._payload = response.fortigate;
-		for (const host of this._payload?.hosts || [])
+		for (const host of this._payload?.hosts || []) {
 			host.interfaces_meta = Object.values(host.interfaces_meta || {});
+			if (Array.isArray(host.items?.[0])) {
+				host.items = host.items.map(([itemid, key_, lastvalue, lastclock, state, name, units]) =>
+					({ itemid, key_, lastvalue, lastclock, state, name, units, hostid: host.hostid }));
+			}
+		}
 		this._received = Date.now();
 		ZabbixFgtEnterprise.track(this);
 		if (!this._payload?.hosts?.some((host) => host.hostid === this._selected_hostid)) this._closeModal();
@@ -296,7 +301,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			(host.interfaces_meta || [])[0];
 		container.innerHTML = `
 			<div class="zfg-header">
-				<div class="zfg-title"><span class="zfg-status-icon ${health.level}">◆</span><div><h2>${this._e(host.name)}</h2><p>${this._e(data.model || host.technical_name)} · ${this._e(data.firmware || 'FortiOS sin datos')} · ${this._e(address ? (String(address.useip) === '0' ? address.dns : address.ip) : '')} <span class="zfg-source">${this._e(data.source)}</span></p></div></div>
+				<div class="zfg-title"><span class="zfg-status-icon ${health.level}">◆</span><div><h2>${this._e(host.name)}</h2><p>${this._e(data.model || host.technical_name)} · ${this._e(data.firmware || 'FortiOS sin datos')} · ${this._e(address ? (String(address.useip) === '0' ? address.dns : address.ip) : '')} <span class="zfg-source">${this._e(data.source)} · ${['Auto', 'SNMP Only', 'IKE + IPsec'][Number(settings.source_mode) || 0]}</span></p></div></div>
 				<div class="zfg-header-actions"><button data-report>Informes</button><span class="zfg-health ${health.level}">${this._e(health.label)}</span><a href="zabbix.php?action=problem.view&filter_set=1&hostids%5B%5D=${this._e(host.hostid)}" target="_blank">Problemas ${count}</a><a href="zabbix.php?action=latest.view&filter_set=1&hostids%5B%5D=${this._e(host.hostid)}" target="_blank">Últimos datos</a></div>
 			</div>
 			<nav class="zfg-tabs">${tabs.map((tab) => `<button data-tab="${tab.id}" class="${this._selected_tab === tab.id ? 'is-active' : ''}">${tab.icon}<span>${tab.label}</span>${tab.count !== null ? `<b>${tab.count}</b>` : ''}</button>`).join('')}</nav>
@@ -311,6 +316,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			this._selected_tab = 'vpn';
 			this._renderHost(container);
 		});
+		ZabbixFgtSnmp.filter(this, container, host.hostid);
 		container.querySelector('[data-report]').onclick = () => ZabbixFgtReports.open(this, [host]);
 		container.querySelectorAll('[data-chart-items]').forEach((el) => {
 			if (el.tagName !== 'BUTTON') {
@@ -358,6 +364,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		this._bindWanEditor(container, host, data);
 		this._bindInterfaceEditor(container, host);
 		if (this._selected_tab === 'vpn') ZabbixFgtVpn.bind(this, container, data, host.hostid);
+		ZabbixFgtSnmp.exportView(this, container.querySelector('.zfg-content'), this._selected_tab, host, data);
 		const active = this._ifFilters.get(host.hostid);
 		if (active) container.querySelector(`[data-if-filter="${active}"]`)?.click();
 		if (this._selected_tab === 'events')
@@ -459,14 +466,14 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			);
 		if (settings.show_vpn && (data.vpnGroups.length || data.vpn_active)) {
 			const s = data.vpnStats;
-			const level = s.down ? 'crit' : !s.evaluated || s.pending || s.unmapped ? 'nodata' : 'ok';
+			const level = s.down ? 'crit' : s.f2Inactive || s.partial || s.conflict ? 'warn' : !s.evaluated || s.pending || s.unmapped ? 'nodata' : 'ok';
 			const note = s.total
 				? `Evaluadas · ${s.evaluated} de ${s.total} · Pendientes · ${s.pending}`
 				: data.vpns.length
 					? 'Faltan asociaciones de fase 1'
 					: 'Sin selectores. Ver diagnóstico';
 			kpis.push(
-				`<button class="zfg-kpi ${level}" data-vpn-open><div class="zfg-kpi-head"><span>VPN caídas confirmadas</span><b class="zfg-dot ${level}"></b></div><strong>${s.evaluated ? s.down : '—'}</strong><p>${note}</p></button>`
+				`<button class="zfg-kpi ${level}" data-vpn-open><div class="zfg-kpi-head"><span>VPN · F2 inactivas / IKE caídas</span><b class="zfg-dot ${level}"></b></div><strong>${ZabbixFgtVpn.count(s)}</strong><p>${note}</p></button>`
 			);
 		}
 		if (settings.show_vpn && data.vpn_active)
@@ -534,12 +541,14 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		const down = states.filter((entry) =>
 			['down', 'not-present', 'lower-down'].includes(entry.state.class)
 		).length;
+		const known = states.some((entry) => entry.state.class !== 'unknown');
+		const measured = rows.some((r) => this._num(r.in_errors) !== null || this._num(r.out_errors) !== null);
 		const errors = rows.filter(
 			(row) => (this._num(row.in_errors) || 0) + (this._num(row.out_errors) || 0) > 0
 		).length;
 		return `<article class="zfg-panel zfg-wide zfg-interface-map">
 			<div class="zfg-panel-title zfg-map-title"><div><h3>Mapa de interfaces</h3><p>Estado actual, tráfico y función de cada puerto · clic para abrir el histórico</p></div>
-				<div class="zfg-map-controls"><div class="zfg-map-summary"><span><i class="up"></i>${up} UP</span><span><i class="down"></i>${down} DOWN</span><span><i class="expected"></i>${expected} esperadas</span><span><i class="errors"></i>${errors} con errores</span>${data.hidden_interfaces ? `<span>${data.hidden_interfaces} ocultas</span>` : ''}${data.grouped_interfaces ? `<span>${data.grouped_interfaces} agrupadas</span>` : ''}</div><button class="zfg-config-button" data-interface-editor-toggle>⚙ Filtrar mapa</button></div>
+				<div class="zfg-map-controls"><div class="zfg-map-summary"><span><i class="up"></i>${known ? up : '—'} UP</span><span><i class="down"></i>${known ? down : '—'} DOWN</span><span><i class="expected"></i>${expected} esperadas</span><span><i class="errors"></i>${measured ? errors : '—'} con errores</span>${data.hidden_interfaces ? `<span>${data.hidden_interfaces} ocultas</span>` : ''}${data.grouped_interfaces ? `<span>${data.grouped_interfaces} agrupadas</span>` : ''}</div><button class="zfg-config-button" data-interface-editor-toggle>⚙ Filtrar mapa</button></div>
 			</div>
 			${this._interfaceEditor(data)}
  ${!rows.length ? (data.discoveredInterfaces ? '<p>Hay interfaces ocultas. Revise Filtrar y la macro de exclusión del equipo.</p>' : ZabbixFgtMonitor.discoveryPanel('interfaces')) : ''}
@@ -650,9 +659,9 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			(a, b) => Number(b.is_wan) - Number(a.is_wan) || a.name.localeCompare(b.name)
 		);
 		return `<article class="zfg-panel zfg-wide"><div class="zfg-panel-title"><div><h3>Interfaces de red</h3><p>WAN destacadas, tráfico, velocidad y errores</p></div><div class="zfg-panel-actions"><span class="zfg-chip">${rows.length} visibles</span><button class="zfg-config-button" data-interface-editor-toggle>⚙ Filtrar</button></div></div>
-			${this._interfaceEditor(data)}
+			${this._interfaceEditor(data)}${ZabbixFgtSnmp.controls()}
  ${!rows.length ? (data.discoveredInterfaces ? '<p>Hay interfaces ocultas. Revise Filtrar y la macro de exclusión del equipo.</p>' : ZabbixFgtMonitor.discoveryPanel('interfaces')) : ''}
-			<div class="zfg-table-wrap"><table class="zfg-table"><thead><tr><th>Interfaz</th><th>Tipo</th><th>Estado</th><th>Velocidad</th><th>Entrada</th><th>Salida</th><th>Utilización</th><th>Errores</th></tr></thead><tbody>
+			<div class="zfg-table-wrap"><table class="zfg-table"><thead><tr><th>Interfaz</th><th>Tipo</th><th>Estado</th><th>Velocidad</th><th>Entrada</th><th>Salida</th><th>Utilización</th><th>Errores/s</th><th>Descartes/s</th></tr></thead><tbody>
 			${rows
 				.map((row) => {
 					const speed = this._num(row.speed),
@@ -662,23 +671,31 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 					const level = this._levelHigh(util, settings.bandwidth_warn, settings.bandwidth_crit);
 					const ids = [row.in?.itemid, row.out?.itemid].filter(Boolean);
 					const state = this._interfaceStatus(row.status, row);
-					return `<tr ${ids.length ? `data-chart-items="${ids.join(',')}" data-chart-title="Interfaz ${this._e(row.name)}" data-chart-units="bps"` : ''}><td><strong>${this._e(row.name)}</strong><small>${this._e(row.alias)}</small></td><td>${row.is_wan ? '<span class="zfg-chip wan">WAN</span>' : row.is_sdwan ? '<span class="zfg-chip sdwan">SD-WAN</span>' : row.is_physical ? 'Física' : 'Lógica / Otra'}</td><td><span class="zfg-state ${state.class}" title="${this._e(state.detail)}">${this._e(state.label)}</span></td><td>${this._bits(speed)}</td><td class="in">↓ ${this._bits(input)}</td><td class="out">↑ ${this._bits(output)}</td><td><span class="zfg-util ${level}"><i style="width:${Math.min(100, util || 0)}%"></i></span>${util === null ? '—' : this._fmt(util) + '%'}</td><td>${this._compact((this._num(row.in_errors) || 0) + (this._num(row.out_errors) || 0))}</td></tr>`;
+					const total = (a, b) => [a,b].includes(null) ? '—' : this._fmt(a + b);
+					const tags = [row.is_wan && 'WAN', row.lan && 'LAN', row.vlan && 'VLAN', row.critical && 'critical'].filter(Boolean);
+					const status = ['not-present','lower-down'].includes(state.class) ? 'down' : state.class.split(' ')[0];
+					return `<tr data-link-id="${this._e(row.id)}" data-utilization="${util ?? -1}" data-state="${status}" data-tags="${tags.join(' ')}" ${ids.length ? `data-chart-items="${ids.join(',')}" data-chart-title="Interfaz ${this._e(row.name)}" data-chart-units="bps"` : ''}><td><strong>${this._e(row.name)}</strong><small>${this._e(row.alias)}</small></td><td>${row.critical ? '★ ' : ''}${row.vlan ? 'VLAN ' : ''}${row.lan ? 'LAN ' : ''}${row.is_wan ? '<span class="zfg-chip wan">WAN</span>' : row.is_sdwan ? '<span class="zfg-chip sdwan">SD-WAN</span>' : row.is_physical ? 'Física' : 'Lógica / Otra'}</td><td><span class="zfg-state ${state.class}" title="${this._e(state.detail)}">${this._e(state.label)}</span></td><td>${this._bits(speed)}</td><td class="in">↓ ${this._bits(input)}</td><td class="out">↑ ${this._bits(output)}</td><td><span class="zfg-util ${level}"><i style="width:${Math.min(100, util || 0)}%"></i></span>${util === null ? '—' : this._fmt(util) + '%'}</td><td>${total(this._num(row.in_errors), this._num(row.out_errors))}</td><td>${total(this._num(row.in_discards), this._num(row.out_discards))}</td></tr>`;
 				})
 				.join('')}</tbody></table></div></article>`;
 	}
 
 	_sdwanView(data, settings) {
-		return `<div class="zfg-sdwan-grid">${data.sdwan
+		const ranked = [...data.sdwan].sort((a,b) =>
+			(this._num(a.loss) ?? Infinity) - (this._num(b.loss) ?? Infinity)
+			|| (this._num(a.latency) ?? Infinity) - (this._num(b.latency) ?? Infinity));
+		return `<p>Orden por pérdida y latencia · la selección de ruta requiere una medición independiente</p><div class="zfg-sdwan-grid">${ranked
 			.map((row) => {
 				const latency = this._num(row.latency),
 					jitter = this._num(row.jitter),
 					loss = this._num(row.loss);
+				const link = row.link;
 				const sla = ZabbixFgtOps.sla(this, row, settings),
 					level = sla.warning ? 'warn' : sla.level;
 				const ids = [row.latency?.itemid, row.jitter?.itemid, row.loss?.itemid].filter(Boolean);
 				return `<article class="zfg-panel zfg-sdwan ${level}" ${ids.length ? `data-chart-items="${ids.join(',')}" data-chart-title="SLA ${this._e(row.health)} · ${this._e(row.interface)}"` : ''}>
 				<div class="zfg-panel-title"><div><h3>${this._e(row.health)}</h3><p>${this._e(row.interface)}</p></div><span class="zfg-state ${this._sdwanState(row.state)}">${this._sdwanState(row.state)}</span></div>
 				<div class="zfg-toolbar"><span class="zfg-health ${level}">${sla.label}${sla.warning ? ' · Advertencia' : ''}</span>${this._e(row.contract?.isp || '')}</div>
+				${link ? `<p>${this._interfaceStatus(link.status, link).label} · ↓ ${this._bits(this._num(link.in))} · ↑ ${this._bits(this._num(link.out))} ${link.active ? '· Ruta activa' : ''}</p>` : ''}
                 <div class="zfg-sla-values"><div><span>Latencia</span><strong>${latency === null ? '—' : this._fmt(latency)} ms</strong><small>≤ ${sla.values[0].target} ms</small></div><div><span>Jitter</span><strong>${jitter === null ? '—' : this._fmt(jitter)} ms</strong><small>≤ ${sla.values[1].target} ms</small></div><div><span>Pérdida</span><strong>${loss === null ? '—' : this._fmt(loss)}%</strong><small>≤ ${sla.values[2].target}%</small></div></div>
 				<canvas class="zfg-chart tall" data-series="${ids.join(',')}"></canvas><p class="zfg-note">Promedios calculados por el health-check de FortiGate sobre sus últimas sondas.</p>
 			</article>`;
@@ -743,6 +760,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			const key = name.trim().toLowerCase();
 			return Object.hasOwn(links, key) ? links[key] : null;
 		};
+		const criticalIf = this._nameSet(this._payload.settings.critical_if);
 		const expectedDownRegex = this._regex(this._payload.settings.expected_down_regex || '(?!)');
 
 		(host.items || []).forEach((item) => {
@@ -797,7 +815,8 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			} else if (key.startsWith('ha.') && (match = key.match(/\[fgHaStats\w+\.([\d.]+)\]$/))) {
 				const id = match[1],
 					row = (groups.ha[id] ||= { id });
-				if (key.startsWith('ha.primary.serialnumber[')) row.primary = item;
+				if (key.startsWith('ha.checksum.global[')) row.checksum = item;
+				else if (key.startsWith('ha.primary.serialnumber[')) row.primary = item;
 				else if (key.startsWith('ha.uptime[')) row.uptime = item;
 				else if (key.startsWith('ha.firmware[')) row.firmware = item;
 				else if (key.startsWith('ha.serialnumber[')) row.serial = item;
@@ -833,10 +852,13 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		const pick = (keys, names = null) => this._pick(host, keys, names);
 		const http = items.some((item) => item.key_.startsWith('fgate.'));
 		const snmp = items.some((item) =>
-			/^(system\.cpu\.|zabbix\[host,snmp|net\.if\.|vm\.memory\.)/.test(item.key_)
+			/^(vpn\.tunnel\.|sdwan_health\.|system\.cpu\.|zabbix\[host,snmp|net\.if\.|vm\.memory\.)/.test(item.key_)
 		);
 		Object.assign(d, {
-			source: http && snmp ? 'HTTP + SNMP' : http ? 'HTTP API' : snmp ? 'SNMP' : 'Sin fuente',
+			source: http && snmp ? 'HTTP + SNMP' : http ? 'HTTP API' : snmp
+				? (exact['zfg.lld.count[interfaces]'] ? 'SNMP · Enterprise' :
+					items.some((it) => it.key_.startsWith('zfg.vpn.phase[')) ? 'SNMP + Advanced' : 'SNMP')
+				: 'Sin fuente',
 			model: pick(['system.hw.model', 'fgate.device.model'], /device model|hardware model/i)?.lastvalue,
 			firmware: pick(['system.hw.firmware', 'fgate.device.firmware'], /firmware version/i)?.lastvalue,
 			serial: pick(['system.hw.serialnumber', 'fgate.device.serialnumber'], /serial number/i)?.lastvalue,
@@ -886,7 +908,11 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 					probes: member?.probes,
 					is_physical:
 						/physical|ethernet|gigabit|fastether|^0$/.test(typeValue) ||
-						(!row.type && /^(port|wan|lan|dmz|x)\d+$/i.test(row.name)),
+						((!row.type || typeValue === '6') && /^(port|wan|lan|dmz|x)\d+$/i.test(row.name)),
+					critical: criticalIf.has(name),
+					adminDown: row.admin_status?.key_?.startsWith('net.if.') && this._num(row.admin_status) === 2,
+					vlan: typeValue === '135' || /^vlan/i.test(name),
+					lan: /^lan(?:[0-9]|$)/i.test(name),
 					expected_down: expectedDownRegex.test(identity)
 				};
 			});
@@ -1210,9 +1236,10 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		)
 			return null;
 		const live =
+			/^(?:ha\.(?:cpu\.usage|mem\.usage|net\.usage|session\.count|packets\.rate)|hw\.sensor\.|vdom\.|ips\.(?:blocked|detected\.))/.test(key) ||
 			ZabbixFgtMetrics.core.includes(key) ||
 			ZabbixFgtMetrics.collectors.includes(key) ||
-			/^(icmpping$|(?:fgate\.netif|net\.if)\.(?:in|out|status)\[|(?:fgate\.)?sdwan_health\.|vpn\.(?:tunnel\.(?:active|status|in|out)|users\.count)\[|ha\.(?:sync\.status|uptime)\[)/.test(
+			/^(icmpping$|(?:fgate\.netif|net\.if)\.(?:in|out|status|adminstatus|admin_status|(?:in|out)\.(?:errors|discards))\[|vfs\.fs\.|fgate\.fs\.|zfg\.lld\.|(?:fgate\.)?sdwan_health\.|vpn\.(?:tunnel\.(?:active|status|in|out)|users\.count)\[|ha\.(?:sync\.status|uptime)\[)/.test(
 				key
 			);
 		if (live && !ZabbixFgtMetrics.fresh(item, this._now(), this._payload.settings.stale_minutes)) return null;
@@ -1269,6 +1296,8 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		const v = this._num(item),
 			isHttp = item?.key_?.startsWith('fgate.netif.');
 		const admin = this._num(row?.admin_status);
+		if (row?.adminDown || (!isHttp && admin === 2))
+			return { class: 'disabled', label: 'Admin DOWN', detail: 'Interfaz deshabilitada administrativamente' };
 		if (item && v === null)
 			return {
 				class: 'unknown',
@@ -1363,6 +1392,8 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 	}
 	_yesNo(item) {
 		const v = this._num(item);
+		if (item?.key_ === 'ha.auto.sync[fgHaAutoSync.0]')
+			return v === 2 ? 'Habilitado' : v === 1 ? 'Deshabilitado' : '—';
 		return v === 1 ? 'Habilitado' : v === 0 ? 'Deshabilitado' : '—';
 	}
 	_uptime(seconds) {

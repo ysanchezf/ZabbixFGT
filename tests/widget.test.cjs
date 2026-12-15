@@ -363,7 +363,7 @@ test('IPsec groups selectors by exact per-host phase 1, keeping reports and fail
 	assert.equal(g.up, 1);
 	assert.deepEqual(g.sites, ['Centro']);
 	assert.equal(g.rows[1].peer, '192.0.2.2');
-	assert.equal(Fleet.row(v, h).values[10], '— · Pendientes 1');
+	assert.equal(Fleet.row(v, h).values[10], 'F2 0/1');
 	assert.equal(Fleet.row(v, h).health.label, 'VPN parcial');
 	assert.deepEqual(
 		Reports.jobs(v, [h], 'VPN').map((job) => job.name),
@@ -447,7 +447,7 @@ test('SD-WAN-only rows expose missing interface telemetry without inferring link
 	assert.equal(d.wan.length, 1);
 	assert.equal(d.wan[0].name, 'LTE');
 	assert.equal(d.wan[0].probes.length, 2);
-	assert.equal(Fleet.row(v, h).values[7], '0/1 ?');
+	assert.equal(Fleet.row(v, h).values[7], null);
 	assert.equal(Reports.jobs(v, [h], 'WAN').length, 0);
 	assert.equal(v._prepare({ ...h, config: { exclude: 'lte' } }).wan.length, 0);
 });
@@ -626,14 +626,20 @@ test('51 named VPNs with 35 inactive selectors and only three complete outages',
 	assert.equal(d.vpnStats.down, 3);
 	assert.equal(d.vpnStats.evaluated, 51);
 	assert.equal(d.vpnGroups[0].outcome, 'down');
-	assert.equal(Fleet.row(v, h).values[10], '3/51');
+	assert.equal(Fleet.row(v, h).values[10], 'F2 35/51 · IKE 3/51');
 	assert.match(v._tabContent('vpn', d, h, settings), /Caídas confirmadas · 3/);
 	assert.match(v._tabContent('vpn', d, h, settings), /Inactivos 35/);
 	h.items = h.items.filter((it) => !it.key_.startsWith('zfg.ike.'));
-	assert.equal(v._prepare(h).vpnStats.pending, 51);
+	assert.equal(v._prepare(h).vpnStats.pending, 0);
+	assert.equal(v._prepare(h).vpnStats.ikeEvaluated, 0);
+	assert.equal(v._prepare(h).vpnStats.inactive, 35);
+	assert.equal(v._prepare(h).vpnStats.active, 16);
 	assert.equal(v._prepare(h).vpnStats.unverifiedDown, 35);
 	assert.equal(Fleet.row(v, h).flags.includes('vpn'), false);
-	assert.equal(Fleet.row(v, h).values[10], '— · Pendientes 51');
+	assert.equal(Fleet.row(v, h).values[10], 'F2 35/51');
+	v._payload.settings = { ...settings, source_mode: 2 };
+	assert.equal(v._prepare(h).vpnStats.pending, 51);
+	assert.equal(Fleet.row(v, h).values[10], 'F2 35/51 · Pendientes 51');
 });
 
 test('incomplete, orphaned and contradictory observations never confirm a VPN outage', () => {
@@ -706,4 +712,74 @@ test('client limits loading time and distinguishes user cancellation from timeou
 	await assert.rejects(pending, { name: 'AbortError' });
 	mock.mock.mockImplementation(async () => new Response('<html>secret</html>'));
 	await assert.rejects(Client.post(view, {}, new AbortController().signal), /Respuesta no válida/);
+});
+
+test('SNMP fallback, strict IKE, stale selectors, repeated names and VDOM isolation', () => {
+	const v = widget();
+	const members = [item(snmp), item('zfg.ike.status["Site"]',0)];
+	for (const id of [1,2]) {
+		members.push(item(`zfg.vpn.phase[${id}]`, 'Site'),
+			item(`vpn.tunnel.status[fgVpnTunEntStatus.${id}]`,2,'VPN Repeated: Status'),
+			item(`vpn.tunnel.in[fgVpnTunEntStatus.${id}]`,0),
+			item(`vpn.tunnel.out[fgVpnTunEntStatus.${id}]`,0));
+	}
+	const h = {...host, items:members, config:{dynamic:'Site'}};
+	const read = (mode) => {
+		v._payload.settings = {...settings, source_mode:mode, critical_vpn:'Site'};
+		return v._prepare(h);
+	};
+	assert.equal(read(0).vpnStats.conflict,1);
+	assert.equal(read(2).vpnStats.evaluated,0);
+	const g = read(1).vpnGroups[0];
+	assert(g.duplicate && g.dynamic && g.critical);
+	assert.equal(g.rate,0);
+	assert.equal(g.ike,undefined);
+	assert.equal(g.outcome,'active');
+	members[1].lastclock = now-901;
+	assert.equal(read(0).vpnStats.active,1);
+	assert.equal(read(2).vpnStats.pending,1);
+	members[3].lastvalue = 1;
+	assert.equal(read(0).vpnStats.partial,1);
+	members[3].lastclock = now-901;
+	assert.equal(read(0).vpnStats.stale,1);
+	assert.equal(read(0).vpnStats.evaluated,0);
+	members[3].lastclock = members[1].lastclock = now;
+	h.config.vdom = {'1':'north','2':'south'};
+	const d = read(0);
+	assert.equal(d.vpnGroups.length,2);
+	assert.equal(d.vpnStats.down,0);
+	assert.equal(d.vpnStats.ikeEvaluated,0);
+	assert.equal(d.vpnStats.f2Inactive,1);
+	assert(d.vpnGroups.every((group) => group.ambiguous));
+	assert.equal(new Set(Reports.jobs(v,[h],'VPN').map((r) => r.phase)).size,2);
+});
+
+test('disabled ports and missing rates are never counted as measured failures', () => {
+	const v = widget();
+	const h = {...host,items:[item(snmp),item('net.if.status[ifOperStatus.9]',2,'Interface wan9(): State'),
+		item('net.if.adminstatus[ifAdminStatus.9]',2,'Interface wan9(): Admin')]};
+	const r = Fleet.row(v,h);
+	assert.equal(r.stats.errors,null);
+	assert.equal(r.stats.ifDown,null);
+	assert.equal(r.down,0);
+	assert.equal(r.stats.vpnTotal,null);
+	assert.equal(r.stats.snmpUp,1);
+	h.items[1].status = 1;
+	assert.equal(v._num(h.items[1]), null);
+	h.items[1].status = 0;
+	h.items[2].lastvalue = 1;
+	assert.equal(Fleet.row(v,h).stats.ifDown,1);
+});
+
+test('conflicting HA references do not assign a role or assume matching checksums', () => {
+	const v = widget();
+	const items = [item(snmp)];
+	for (let i=1;i<=2;i++) {
+		items.push(item(`ha.serialnumber[fgHaStatsSerial.${i}]`, 'SN'+i),
+			item(`ha.primary.serialnumber[fgHaStatsMasterSerial.${i}]`,'SN'+i),
+			item(`ha.checksum.global[fgHaStatsGlobalChecksum.${i}]`,'hash'+i));
+	}
+	const d = v._prepare({...host,items});
+	assert(d.haConflict && d.hashMismatch);
+	assert(d.ha.every((row)=>row.role==='—'));
 });

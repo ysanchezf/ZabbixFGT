@@ -336,7 +336,7 @@ const ZabbixFgtCharts = {
 				const stats = ZabbixFgtMetrics.statistics(data.history[id] || []);
 				const head = `<div><i style="background:${colors[index % colors.length]}"></i>
 				<strong>${this._e(item?.key_?.includes('sdwan_health.') ? item.name : this._shortItemName(item?.name || id))}</strong>`;
-				if (!stats) return head + `<span>${data.message || 'Sin histórico'}</span></div>`;
+				if (!stats) return head + `<span>${this._e(data.message || 'Sin histórico')}</span></div>`;
 				const values = [
 					['Actual', this._num(item)],
 					['Mín', stats.min],

@@ -1,10 +1,14 @@
-# ZabbixFGT · FortiGate Overview
+# ZabbixFGT Enterprise – SNMP Edition
 
-Widget para **Zabbix 8.0** que reúne varios FortiGate en un dashboard. Usa las plantillas oficiales **FortiGate by HTTP** y **FortiGate by SNMP**. Lee los datos desde Zabbix con los permisos de la sesión del usuario.
+Panel para **Zabbix 8.0**. El widget 3.0.0 lee los datos de Zabbix con los permisos de la sesión. En una red SNMP puedes mantener **FortiGate by SNMP + ZabbixFGT Advanced** y actualizar solo el módulo. Elige **SNMP Only** para prescindir de IKE, HTTP, SSH y agentes externos. El modo automático también evalúa IPsec sin IKE.
 
-**[Descargar módulo 2.2.2](https://github.com/ysanchezf/ZabbixFGT/raw/refs/heads/main/dist/ZabbixFGT-2.2.2.zip)** · [SHA-256](dist/ZabbixFGT-2.2.2.zip.sha256) · [Cambios](CHANGELOG.md)
+**[Guía de Enterprise y migración](docs/enterprise.md)** · [Auditoría y rendimiento](docs/auditoria-3.0.md) · [Plantilla independiente JSON](https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/templates/ZabbixFGT-Enterprise-SNMP-Standalone.json) · [SHA-256 de la plantilla](templates/ZabbixFGT-Enterprise-SNMP-Standalone.json.sha256)
 
-**Versión 2.2.2** · [Descubrimiento de recursos](#descubrimiento-de-recursos) · [VPN confirmadas](#vpn-ipsec-por-fase-1) · [Datos atrasados](#si-dejan-de-llegar-datos) · [Panel ejecutivo y diagnóstico](#panel-ejecutivo-y-diagnóstico) · [Medición de IKE y rutas](#medición-de-ike-y-rutas) · [Avisos de actualización](#avisos-de-actualización)
+> **Usa una sola configuración por host.** La nueva plantilla independiente comparte claves con las anteriores. Pruébala en un equipo paralelo sin plantillas. Para corregir el indicador VPN basta con actualizar el widget si ya recibes los estados y las asociaciones.
+
+**[Descargar módulo 3.0.0](https://github.com/ysanchezf/ZabbixFGT/raw/refs/heads/main/dist/ZabbixFGT-3.0.0.zip)** · [SHA-256](dist/ZabbixFGT-3.0.0.zip.sha256) · [Cambios](CHANGELOG.md)
+
+**Versión 3.0.0** · [Descubrimiento de recursos](#descubrimiento-de-recursos) · [VPN confirmadas](#vpn-ipsec-por-fase-1) · [Datos atrasados](#si-dejan-de-llegar-datos) · [Panel ejecutivo y diagnóstico](#panel-ejecutivo-y-diagnóstico) · [Medición de IKE y rutas](#medición-de-ike-y-rutas) · [Avisos de actualización](#avisos-de-actualización)
 
 ![Vista de varias sedes con filtros, estado de enlaces y problemas](docs/fleet-2.1.png)
 
@@ -20,16 +24,16 @@ Para instalaciones existentes en `/usr/share/zabbix/ui/modules/`, `/usr/share/za
 
 ```bash
 cd "$(mktemp -d)" &&
-curl -fsSLO https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/repair-rocky-2.2.2.pyz &&
-echo '972066a8e9ba1bbdae7dae992784b563d33ad1dc70c8eeec8052e7c690727bb8  repair-rocky-2.2.2.pyz' | sha256sum -c - &&
-sudo python3 -I repair-rocky-2.2.2.pyz
+curl -fsSLO https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/repair-rocky-3.0.0.pyz &&
+echo 'afc2e0ed3acc3a836fa44691e5625cebe595d158bafd362529c943dee02a3802  repair-rocky-3.0.0.pyz' | sha256sum -c - &&
+sudo python3 -I repair-rocky-3.0.0.pyz
 ```
 
 Después, abre **Administración → General → Módulos**, pulsa **Escanear directorio**, comprueba que **ZabbixFGT · FortiGate Overview** esté activo y recarga el dashboard con **Ctrl + F5**. Si tu panel usa LAKA, añade ZabbixFGT como widget para ver las funciones nuevas. La corrección visual de LAKA mantiene ese widget independiente. El [instalador](scripts/repair.py) funciona sin conexión una vez descargado. Comprueba el ID y la versión de cada módulo y omite los que no están instalados.
 
 - Para **LAKA 2.0** (`FortiGateOverview`), añade un [bloque de estilos](scripts/laka-zabbix8.css) a `assets/css/widget.css` una sola vez. Solo afecta a su contenedor. Para limitar la reparación a este módulo, añade `--laka-only` al comando de Python. Una actualización del proveedor puede sustituir el CSS.
-- Para **ZabbixFGT 1.5.0, 1.5.1, 1.6.0, 2.1.0, 2.1.1, 2.1.2, 2.2.0, 2.2.1 u Obsernia 1.4** (`obsernia_fortigate_overview`), actualiza los archivos del módulo a 2.2.2. Si personalizaste el código, revisa los cambios antes de instalar.
-- El instalador guarda los archivos afectados en `/var/backups/zabbixfgt/layout-…` y ejecuta `restorecon` cuando está disponible. No reinicia servicios ni edita la base de datos. Para deshacer la reparación, usa `sudo python3 -I repair-rocky-2.2.2.pyz --restore layout-XXXXXXXX` con el nombre exacto impreso al instalar. Si los archivos cambiaron después, se cancela la restauración para no sobrescribir esos cambios.
+- Para **ZabbixFGT 1.5.0, 1.5.1, 1.6.0, 2.1.0, 2.1.1, 2.1.2, 2.2.0, 2.2.1, 2.2.2 u Obsernia 1.4** (`obsernia_fortigate_overview`), actualiza los archivos del módulo a 3.0.0. Si personalizaste el código, revisa los cambios antes de instalar.
+- El instalador guarda los archivos afectados en `/var/backups/zabbixfgt/layout-…` y ejecuta `restorecon` cuando está disponible. No reinicia servicios ni edita la base de datos. Para deshacer la reparación, usa `sudo python3 -I repair-rocky-3.0.0.pyz --restore layout-XXXXXXXX` con el nombre exacto impreso al instalar. Si los archivos cambiaron después, se cancela la restauración para no sobrescribir esos cambios.
 
 [Ver la prueba de LAKA 2.0 con el tema oscuro de Zabbix 8 y datos simulados](docs/laka-zabbix8.png). El widget [LAKA FortiGate Overview](https://github.com/lab24com/FortiGate-Overview) es de LAKA Soluciones Tecnológicas y se distribuye por separado. La corrección se limita a la presentación visual.
 
@@ -37,15 +41,15 @@ Si la detección encuentra varias instalaciones, especifica la ruta con `--modul
 
 ## Instalación nueva
 
-En Rocky Linux puedes usar la descarga verificada anterior con `sudo python3 -I repair-rocky-2.2.2.pyz install` para crear el módulo en una carpeta vacía. Para añadir la CLI ejecuta después el mismo archivo con `--install-cli`. También puedes instalar el ZIP.
+En Rocky Linux puedes usar la descarga verificada anterior con `sudo python3 -I repair-rocky-3.0.0.pyz install` para crear el módulo en una carpeta vacía. Para añadir la CLI ejecuta después el mismo archivo con `--install-cli`. También puedes instalar el ZIP.
 
 1. Comprueba que el frontend cumple los requisitos de Zabbix 8.0 y que los hosts ya reciben datos. El módulo no instala plantillas ni necesita credenciales de FortiGate.
 2. Descarga el ZIP y el archivo `.sha256` de `dist/`. El ZIP general que genera GitHub al pulsar **Code** contiene el repositorio entero y una carpeta con otro nombre.
 3. Desde el directorio de descarga, verifica el paquete y extráelo en el directorio de módulos del frontend con una cuenta que pueda escribir allí. Ajusta la ruta según tu instalación.
 
 ```bash
-sha256sum -c ZabbixFGT-2.2.2.zip.sha256
-unzip ZabbixFGT-2.2.2.zip -d /usr/share/zabbix/ui/modules/
+sha256sum -c ZabbixFGT-3.0.0.zip.sha256
+unzip ZabbixFGT-3.0.0.zip -d /usr/share/zabbix/ui/modules/
 ```
 
 4. Confirma que el servidor web puede leer `modules/obsernia_fortigate_overview/manifest.json`. En algunos paquetes, el directorio base es `/usr/share/zabbix/modules/`.
@@ -65,7 +69,6 @@ Se conservan el ID `obsernia_fortigate_overview`, el espacio de nombres y la cla
 | Interfaces | Filtros, alias, velocidad, tráfico, utilización, errores e histórico por puerto. |
 | SD-WAN | Estado, latencia, jitter y pérdida por miembro, objetivos por enlace y comprobaciones de salud. |
 | VPN, HA, sensores, IPS y VDOM | Secciones condicionadas por los ítems descubiertos, principalmente de la MIB SNMP. |
-
 | Inventario | Sede, serie, firmware, tiempo en funcionamiento y licencias por vencer en 90, 60, 30 y 7 días. |
 | Problemas | Eventos abiertos paginados de 20 en 20 y acceso a su detalle. |
 | Informes | Disponibilidad, cobertura, caídas, cambios, P95 y estimación de tráfico por dirección. |
@@ -108,22 +111,22 @@ En **VPN**, cada fase 1 aparece cerrada. Pulsa su nombre para consultar las fase
 
 ![Ejemplo simulado de cuatro fases 1 y catorce fases 2](docs/vpn-2.2.1.png)
 
-1. Conserva **FortiGate by SNMP** y vincula [ZabbixFGT Advanced](#plantilla-complementaria-opcional) al mismo equipo. La plantilla 2.1 sigue permitiendo agrupar. Para descubrir las nuevas lecturas IKE, actualiza la plantilla Advanced a 2.2.
+1. Usa [Enterprise SNMP Standalone](docs/enterprise.md) sola o conserva **FortiGate by SNMP** junto al [complemento Advanced](#plantilla-complementaria-opcional).
 2. En **Monitorización → Últimos datos**, filtra por el equipo y busca «Fase 1». El widget relaciona `zfg.vpn.phase[índice]` con `vpn.tunnel.status[fgVpnTunEntStatus.índice]` y agrupa los nombres exactos por equipo. Si hay varios VDOM con nombres de fase 1 idénticos en un mismo host, aparecerán juntos. Las sesiones con varios extremos bajo el mismo nombre comparten grupo.
 3. Si falta el nombre, la lectura no es válida o ha caducado, puedes usar la macro de texto de la tabla siguiente. Sin esa información, el selector queda fuera del conteo. No se deducen relaciones a partir de IP o prefijos similares.
 
-**VPN caídas / evaluadas** cuenta una vez cada fase 1 identificada por equipo. Para evaluar el grupo se necesita una medición IKE directa y al menos una fase 2 asociada, con estados válidos y recientes de todas las fases 2 descubiertas. Los grupos con evidencia incompleta o contradictoria quedan pendientes. Sin grupos evaluables aparece **—**. Las fases 2 sin asociación se muestran aparte. El contador **IPsec activos** procede directamente del FortiGate.
+**F2 inactivas · IKE caídas** muestra dos fracciones independientes. F2 cuenta los grupos con todos sus selectores inactivos sobre los grupos con todos los estados recientes. IKE cuenta las caídas confirmadas sobre los grupos con IKE y F2 evaluables. Los conflictos se excluyen de la segunda fracción. Los selectores sin asociación se muestran aparte. Una fase 2 sin tráfico puede estar inactiva por diseño.
 
-| Estado | Observación |
+| Estado | Evidencia |
 |---|---|
-| Caída confirmada | IKE en DOWN y todas las fases 2 asociadas en DOWN. |
-| F2 inactivas | IKE sigue activa y todas las fases 2 están inactivas. |
-| Parcial | Hay selectores activos e inactivos. Si falta IKE o alguna lectura, el grupo sigue pendiente de evaluar. |
-| Inconsistente | IKE en DOWN con algún selector activo. Contrasta las horas y los nombres. |
-| Sin confirmar | Faltan lecturas. El filtro **F2 inactivas sin IKE medido** permite revisar los casos con todos los selectores inactivos. |
-| Activa | IKE y todos los selectores activos. |
+| Activa por SNMP | Todas las F2 descubiertas activas |
+| Parcial | Hay F2 activas e inactivas y la muestra está completa |
+| F2 inactivas | Todas inactivas, con IKE activa o sin medición directa de IKE |
+| Caída confirmada | IKE en DOWN y todas las F2 asociadas en DOWN |
+| Inconsistente | IKE en DOWN con algún selector activo |
+| Sin confirmar u obsoleto | Evidencia insuficiente para el modo elegido |
 
-**Ejemplo simulado** · Con 51 fases 1, un selector por grupo, 35 selectores inactivos y solo tres de esos grupos con IKE también caída, se muestran **3/51** si todas las mediciones son válidas. Si faltan las 51 lecturas de IKE, aparecen **—** y 51 pendientes. Vincular Advanced permite descubrir los ítems, pero hace falta [alimentar la medición de IKE](#medición-de-ike-y-rutas) periódicamente. La ausencia de un nombre en un listado de sesiones activas no confirma por sí sola una caída.
+En un ejemplo con 51 grupos medidos, 35 con F2 inactivas y tres de ellos con IKE caída, se ve **F2 35/51 · IKE 3/51**. Sin información IKE se ve **F2 35/51**. Solo el modo estricto requiere IKE para completar la evaluación. La ausencia de un nombre en una lista de sesiones activas no demuestra una caída.
 
 Las incidencias del widget y los eventos de los disparadores de Zabbix son independientes. Los informes conservan las series individuales y señalan si la disponibilidad histórica corresponde a IKE o al conjunto de selectores. La asociación de sede por macro tiene prioridad sobre la coincidencia por IP única.
 
@@ -159,6 +162,8 @@ En **Calendario** revisa las versiones de FortiOS y las fechas de renovación po
 
 ## Plantilla complementaria opcional
 
+Esta sección solo corresponde a instalaciones que mantienen la plantilla oficial. Omítela si elegiste Enterprise SNMP Standalone.
+
 Descarga [ZabbixFGT Advanced para Zabbix 8.0](templates/ZabbixFGT-Advanced.json). En **Recopilación de datos → Plantillas → Importar** selecciona el JSON. Comprueba el resumen de importación y vincúlala primero a un equipo de prueba con **FortiGate by SNMP** e interfaz SNMP operativa. Conserva la plantilla oficial. Si ya existen ítems personalizados con las mismas claves, resuelve los duplicados antes de vincularla. El instalador de Rocky solo modifica archivos locales.
 
 - Los recorridos SNMP de solo lectura reúnen contadores IPsec por túnel, nombre de fase 1, extremo remoto y fecha de última sincronización HA correcta. La plantilla convierte los contadores en bps. Espera al descubrimiento y al menos dos lecturas. Comprueba **Últimos datos** y los ítems no soportados. Depende de la MIB y de los permisos de lectura del equipo.
@@ -169,7 +174,7 @@ Descarga [ZabbixFGT Advanced para Zabbix 8.0](templates/ZabbixFGT-Advanced.json)
 
 ## Medición de IKE y rutas
 
-Estas entradas son opcionales. El instalador de Rocky no cambia los equipos de Zabbix. Para usarlas en Zabbix 8.0, importa [ZabbixFGT Advanced](templates/ZabbixFGT-Advanced.json) con creación de objetos nuevos y actualización de los existentes. Revisa el resumen, conserva las personalizaciones y vincula la plantilla al equipo. Habilita solo los ítems con fuente disponible.
+Estas entradas son opcionales y ya existen en la plantilla independiente y en el complemento Advanced actual. No vincules ambos. Para una instalación solo SNMP, deja los trappers sin uso. Un trapper recibe observaciones de otra fuente y **Ejecutar ahora** puede devolver `wrong master item type`. El widget puede evaluar las fases 2 sin esta integración.
 
 | Ítem | Fuente y significado |
 |---|---|
@@ -238,12 +243,12 @@ El diagnóstico se ejecuta al abrir la sección y reutiliza la respuesta durante
 
 1. Abre **Monitorización → Últimos datos** y compara las horas de CPU y RAM de un FortiGate y de otro equipo del mismo proxy. El pie del widget separa la hora del panel de la última métrica principal. En **Diagnóstico** revisa cada clave atrasada. El umbral predeterminado es 15 minutos.
 2. Si las muestras están atrasadas en Zabbix, revisa **Administración → Cola**, la última comunicación del proxy asignado, el estado del host y el mantenimiento sin recogida. En SNMP revisa el icono de disponibilidad y el error de CPU. En HTTP revisa los ítems maestros `fgate.resources.get_data` y `fgate.system.get_data`. Evita compartir respuestas, URL o credenciales.
-3. En el servidor o proxy de recogida ejecuta `sudo python3 -I repair-rocky-2.2.2.pyz collectors` tras verificar el archivo con el SHA-256 de la sección de instalación. También funciona en un proxy sin frontend. Lee el estado local de systemd, el espacio libre, hasta 500 entradas del diario por servicio revisado y los últimos 512 000 bytes de los registros estándar del servidor y proxy en `/var/log/zabbix`. Resume indicios de la última hora sin imprimir las líneas. No modifica servicios ni consulta los FortiGate. Un resultado sin coincidencias no descarta incidencias.
+3. En el servidor o proxy de recogida ejecuta `sudo python3 -I repair-rocky-3.0.0.pyz collectors` tras verificar el archivo con el SHA-256 de la sección de instalación. También funciona en un proxy sin frontend. Lee el estado local de systemd, el espacio libre, hasta 500 entradas del diario por servicio revisado y los últimos 512 000 bytes de los registros estándar del servidor y proxy en `/var/log/zabbix`. Resume indicios de la última hora sin imprimir las líneas. No modifica servicios ni consulta los FortiGate. Un resultado sin coincidencias no descarta incidencias.
 4. Si Zabbix ya recibe muestras nuevas y falla solo el panel, selecciona **Reintentar**. Ante HTTP 401 o 403 revisa sesión y permisos. Ante HTTP 5xx o tiempo agotado revisa el servidor web y PHP-FPM. Comprueba el módulo con `sudo /usr/local/sbin/zabbixfgt validate` si instalaste la herramienta. Tras actualizar, recarga el dashboard con **Ctrl + F5**.
 
 ## Gestión en Rocky Linux
 
-Para instalar también el comando `/usr/local/sbin/zabbixfgt`, añade `--install-cli` a la última línea del bloque de reparación. Puedes usar los mismos subcomandos con `sudo python3 -I repair-rocky-2.2.2.pyz` sin instalar el comando.
+Para instalar también el comando `/usr/local/sbin/zabbixfgt`, añade `--install-cli` a la última línea del bloque de reparación. Puedes usar los mismos subcomandos con `sudo python3 -I repair-rocky-3.0.0.pyz` sin instalar el comando.
 
 | Comando | Operación |
 |---|---|

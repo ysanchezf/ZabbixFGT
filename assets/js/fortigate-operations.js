@@ -232,15 +232,23 @@ class ZabbixFgtOps {
 		target.dataset.page = page;
 		target.setAttribute('aria-busy', 'true');
 		try {
-			const result = await v._client.request('events', key, { fg_page: page });
+			const severity = Number(v._severity || 0);
+			const result = await v._client.request('events', key, { fg_page: page, fg_severity: severity });
 			if (!current()) return;
 			v._eventPages.set(key, result.page);
 			const pages = Math.max(1, Math.ceil(result.total / 20));
 			target.innerHTML = `<div class="zfg-toolbar"><strong>Problemas abiertos · ${result.total}</strong>
+        <select data-severity aria-label="Severidad"><option value="0">Todas</option><option value="2">≥ Warning</option><option value="3">≥ Average</option><option value="4">≥ High</option><option value="5">Disaster</option></select>
         <button data-previous ${result.page <= 1 ? 'disabled' : ''}>Anterior</button>
         <span>${result.page} / ${pages}</span>
         <button data-next ${result.page >= pages ? 'disabled' : ''}>Siguiente</button></div>
         <div class="zfg-problems zfg-event-list">${result.events.map((p) => v._problemRow(p)).join('') || 'Sin eventos abiertos en Zabbix'}</div>`;
+			target.querySelector('[data-severity]').value = String(severity);
+			target.querySelector('[data-severity]').onchange = (event) => {
+				v._severity = Number(event.target.value);
+				this.events(v, container, host, 1);
+			};
+			ZabbixFgtSnmp.exportView(v, target, 'events', host, null, result.events);
 			target.querySelector('[data-next]').onclick = () => this.events(v, container, host, result.page + 1);
 			target.querySelector('[data-previous]').onclick = () =>
 				this.events(v, container, host, result.page - 1);
@@ -253,15 +261,15 @@ class ZabbixFgtOps {
 	}
 	static ha(v, data) {
 		const versions = new Set(data.ha.map((r) => r.firmware?.lastvalue).filter(Boolean));
-		const primary = data.ha.find((r) => r.primary?.lastvalue)?.primary.lastvalue;
+
 		return `<div class="zfg-panel zfg-section"><h3>Roles en la última sincronización</h3>
      ${versions.size > 1 ? '<span class="zfg-health warn">Versiones de firmware distintas</span>' : ''}
      <div class="zfg-table-wrap"><table class="zfg-table"><thead><tr><th>Miembro</th><th>Rol</th><th>FortiOS</th><th>Uptime</th><th>Sincronización</th></tr></thead>
      <tbody>${data.ha
 			.map((row) => {
 				const serial = row.serial?.lastvalue;
-				const ref = row.primary?.lastvalue || primary;
-				return `<tr><td>${v._e(row.hostname?.lastvalue || serial || row.id)}</td><td>${!ref || !serial ? '—' : ref === serial ? 'Primario' : 'Secundario'}</td>
+
+				return `<tr><td>${v._e(row.hostname?.lastvalue || serial || row.id)}</td><td>${row.role}</td>
        <td>${v._e(row.firmware?.lastvalue || '—')}</td><td>${v._uptime(v._num(row.uptime))}</td><td>${v._syncState(row.sync)}</td></tr>`;
 			})
 			.join('')}</tbody></table></div></div>`;

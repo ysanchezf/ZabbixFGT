@@ -60,7 +60,8 @@ class ZabbixFgtInsights {
 		for (const g of groups.values()) {
 			const ike = g.rows.find((r) => r.metric === 'IKE');
 			const selectors = g.rows.filter((r) => r.metric === 'Estado');
-			const status = ike || this.grouped(selectors, from, until, v._settings(g.host).min_coverage || 95);
+			const measured = ike && (ike.sufficient || Number(v._payload.settings.source_mode) === 2);
+			const status = measured ? ike : this.grouped(selectors, from, until, v._settings(g.host).min_coverage || 95);
 			const volume = (direction) => {
 				const samples = g.rows.filter((r) => r.metric === direction);
 				if (
@@ -73,7 +74,7 @@ class ZabbixFgtInsights {
 			};
 			results.push({
 				...g,
-				source: ike ? 'IKE' : 'Todas las fases 2',
+				source: measured ? 'IKE' : 'Todas las fases 2',
 				status,
 				rx: volume('↓ bps'),
 				tx: volume('↑ bps')

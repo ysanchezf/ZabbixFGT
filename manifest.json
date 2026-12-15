@@ -2,20 +2,20 @@
   "manifest_version": 2.0,
   "id": "obsernia_fortigate_overview",
   "type": "widget",
-  "name": "ZabbixFGT · FortiGate Overview",
+  "name": "ZabbixFGT Enterprise – SNMP Edition",
   "namespace": "ObserniaFortiGateOverview",
-  "version": "2.2.2",
+  "version": "3.0.0",
   "author": "Pablo Lisaso (Obsernia) · ZabbixFGT",
   "url": "https://github.com/ysanchezf/ZabbixFGT",
   "copyright": "© 2026 Pablo Lisaso — Obsernia",
-  "description": "Panel de FortiGate sobre Zabbix, con detección automática de las plantillas oficiales by HTTP y by SNMP.",
+  "description": "Panel de FortiGate sobre Zabbix, con evaluación IPsec por SNMP e integración opcional con IKE y HTTP.",
   "actions": {
     "widget.obsernia_fortigate_overview.view": {
       "class": "WidgetView"
     }
   },
   "widget": {
-    "name": "ZabbixFGT · FortiGate Overview",
+    "name": "ZabbixFGT Enterprise – SNMP Edition",
     "size": {
       "width": 18,
       "height": 10
@@ -44,6 +44,7 @@
       "fortigate-export.js",
       "fortigate-operations.js",
       "fortigate-vpn.js",
+      "fortigate-snmp.js",
       "fortigate-fleet.js",
       "fortigate-reports.js",
       "fortigate-charts.js",
