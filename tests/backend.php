@@ -151,6 +151,28 @@ check(count($widget->run($history)['history'][10]) === 1, 'history requested exp
 API::$handlers['Problem'] = fn() => false;
 check($widget->run([])['hosts'][0]['problem_count'] === null, 'failed query is distinct from zero problems');
 
+$original = API::$handlers['Item'];
+API::$handlers['Item'] = static function($q) use ($original) {
+	if ($q['output'] === ['itemid', 'key_']) {
+		return false;
+	}
+	return $original($q);
+};
+$fallback = $widget->run([]);
+check($fallback['hosts'][0]['query_failed'] && !$fallback['hosts'][1]['query_failed']
+	&& count($fallback['hosts'][1]['items']) > 0, 'failed detail keeps the rest of the fleet available');
+check($widget->run(['fg_mode'=>'detail','fg_hostid'=>'1'])['unavailable'], 'failed detail never becomes empty success');
+$batch_sizes = [];
+API::$handlers['Item'] = static function($q) use (&$batch_sizes) {
+	if (!isset($q['itemids'])) {
+		return array_map(fn($n) => ['itemid'=>(string) $n,'key_'=>"net.if.status[$n]"], range(1, 501));
+	}
+	$batch_sizes[] = count($q['itemids']);
+	return array_map(fn($id) => ['itemid'=>$id, 'lastclock'=>1, 'state'=>0], $q['itemids']);
+};
+check(count($widget->run(['fg_mode'=>'detail','fg_hostid'=>'1'])['items']) === 501 && $batch_sizes === [500,1],
+	'large detail uses bounded batches');
+API::$handlers['Item'] = $original;
 check($summary['hosts'][0]['config'] === [
 		'phase1' => ['LAN-A' => 'Central'], 'vpn' => ['central' => 'Oficina'],
 		'links' => ['wan1' => ['download' => 100000000.0]]

@@ -120,7 +120,12 @@ class WidgetView extends CControllerDashboardWidgetView {
 			$payload = ['unavailable' => true];
 		}
 		elseif ($mode === 'detail') {
-			$payload = ['hostid' => $selected, 'items' => $this->detail($selected)];
+			try {
+				$payload = ['hostid' => $selected, 'items' => $this->detail($selected)];
+			}
+			catch (\Exception $e) {
+				$payload = ['unavailable' => true];
+			}
 		}
 		elseif ($mode === 'events') {
 			try {
@@ -152,7 +157,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			return null;
 		}
 		$value = trim((string) @file_get_contents($file, false, null, 0, 64));
-		return preg_match('/^\d+\.\d+\.\d+$/D', $value) && version_compare($value, '2.2.0', '>') ? $value : null;
+		return preg_match('/^\d+\.\d+\.\d+$/D', $value) && version_compare($value, '2.2.1', '>') ? $value : null;
 	}
 
 	private function hosts(array $ids, string $selected): array {
@@ -174,11 +179,17 @@ class WidgetView extends CControllerDashboardWidgetView {
 
 		$config = SiteConfig::read(array_keys($hosts));
 		$others = array_values(array_diff(array_keys($hosts), [$selected]));
-		$by_host = [$selected => $this->detail($selected)];
+		$by_host = [];
+		$failed = [];
+		try {
+			$by_host[$selected] = $this->detail($selected);
+		}
+		catch (\Exception $e) {
+			// Keep the dashboard usable even if the selected device has too many items.
+			$failed[$selected] = true;
+			$others[] = $selected;
+		}
 		if ($others) {
-			foreach ($this->items(['hostids' => $others, 'filter' => ['key_' => self::SUMMARY_KEYS]]) as $item) {
-				$by_host[$item['hostid']][] = $item;
-			}
 			// Current status and rates only. Never fetch policy data, raw walks or history for the fleet.
 			$prefixes = [
 				'net.if.status[', 'net.if.in[', 'net.if.out[', 'net.if.speed[',
@@ -192,9 +203,20 @@ class WidgetView extends CControllerDashboardWidgetView {
 				$prefixes[] = 'sdwan_health.'.$metric.'[';
 				$prefixes[] = 'fgate.sdwan_health.'.$metric.'[';
 			}
-			foreach ($this->items(['hostids' => $others, 'search' => ['key_' => $prefixes],
-					'searchByAny' => true, 'startSearch' => true]) as $item) {
-				$by_host[$item['hostid']][] = $item;
+			foreach (array_chunk($others, 10) as $batch) {
+				foreach ([['filter' => ['key_' => self::SUMMARY_KEYS]],
+						['search' => ['key_' => $prefixes], 'searchByAny' => true, 'startSearch' => true]] as $options) {
+					try {
+						foreach ($this->items(['hostids' => $batch] + $options) as $item) {
+							$by_host[$item['hostid']][] = $item;
+						}
+					}
+					catch (\Exception $e) {
+						foreach ($batch as $id) {
+							$failed[$id] = true;
+						}
+					}
+				}
 			}
 		}
 		try {
@@ -212,7 +234,8 @@ class WidgetView extends CControllerDashboardWidgetView {
 				'technical_name' => $host['host'],
 				'enabled' => (int) $host['status'] === 0,
 				'maintenance' => (int) $host['maintenance_status'] === 1,
-				'interfaces_meta' => $host['interfaces'],
+				'interfaces_meta' => array_values($host['interfaces'] ?? []),
+				'query_failed' => isset($failed[$key]),
 				'groups' => array_column($host['hostgroups'] ?? [], 'name'),
 				'inventory' => $host['inventory'] ?? [],
 				'config' => $config[$key] ?? [],
@@ -231,7 +254,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'output' => ['itemid', 'hostid', 'name', 'key_', 'lastvalue', 'lastclock', 'units', 'state']
 		]);
 		if (!is_array($rows)) {
-			return [];
+			throw new \RuntimeException('Item query failed');
 		}
 		foreach ($rows as &$item) {
 			$item['itemid'] = (string) $item['itemid'];
@@ -249,8 +272,11 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'hostids' => [$id],
 			'filter' => ['status' => 0]
 		]);
+		if (!is_array($rows)) {
+			throw new \RuntimeException('Item discovery failed');
+		}
 		$ids = [];
-		foreach (is_array($rows) ? $rows : [] as $row) {
+		foreach ($rows as $row) {
 			$key = $row['key_'];
 			if (str_contains($key, '.walk') || str_contains($key, '.get_data') || $key === 'zfg.ike.raw') {
 				continue;
@@ -260,7 +286,15 @@ class WidgetView extends CControllerDashboardWidgetView {
 				$ids[] = $row['itemid'];
 			}
 		}
-		return $ids ? $this->items(['hostids' => [$id], 'itemids' => $ids]) : [];
+		$items = [];
+		foreach (array_chunk($ids, 500) as $batch) {
+			$values = $this->items(['hostids' => [$id], 'itemids' => $batch]);
+			if (count($values) !== count($batch)) {
+				throw new \RuntimeException('Incomplete item response');
+			}
+			array_push($items, ...$values);
+		}
+		return $items;
 	}
 
 	private function history(string $id, array $settings, int $now, ?array $dashboard, bool $report): array {

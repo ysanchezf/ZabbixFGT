@@ -162,14 +162,14 @@ def maintenance(package, base):
         response = {"workflow_runs": [{"head_sha": commit, "conclusion": outcome}]}
         with patch.dict(manager, fetch=Mock(return_value=json.dumps(response).encode())):
             assert manager["auto_allowed"](f"https://raw.githubusercontent.com/repo/{commit}/dist/a", "a"*64) == allowed
-    for previous in ("1.6.0", "2.1.0", "2.1.1", "2.1.2"):
+    for previous in ("1.6.0", "2.1.0", "2.1.1", "2.1.2", "2.2.0"):
         prior = base / previous / "modules"
         with ZipFile(f"dist/ZabbixFGT-{previous}.zip") as old:
             old.extractall(prior)
         updates = repair["plan"](prior, package, False)
         repair["apply"](prior, backups, updates)
         assert snapshot(prior) == original
-    print("OK: CLI install, validation, repair, safe uninstall, rollback, auto gate, 1.6.0, 2.1.0, 2.1.1 and 2.1.2 upgrades")
+    print("OK: CLI install, validation, repair, safe uninstall, rollback, auto gate, 1.6.0, 2.1.0, 2.1.1 2.1.2 and 2.2.0 upgrades")
 
 
 version = json.loads(Path("manifest.json").read_text())["version"]
@@ -177,3 +177,22 @@ with tempfile.TemporaryDirectory() as directory, ZipFile(f"dist/repair-rocky-{ve
     with patch("shutil.which", return_value=None):
         test(archive, Path(directory).resolve())
         maintenance(archive, Path(directory).resolve())
+
+# Diagnostics can run on a proxy without Zabbix web, module files or root privileges.
+with ZipFile(f"dist/repair-rocky-{version}.pyz") as archive, tempfile.TemporaryDirectory() as tmp:
+    scope = {"__name__": "test_collectors"}
+    exec(archive.read("manage.py"), scope)
+    stamp = scope["datetime"](2026, 1, 2, 12, 15)
+    log = Path(tmp) / "zabbix_server.log"
+    log.write_text(" 123:20260102:111459 database is down\n 123:20260102:111501 SNMP timeout SECRET\n")
+    sample = scope["recent_file"](log, stamp)
+    assert scope["categories"](sample) == ["SNMP", "Demoras"]
+    def fake(*args):
+        return "LoadState=loaded\nActiveState=failed\n" if args[0] == "systemctl" else sample
+    import io
+    output = io.StringIO()
+    with patch.dict(scope, read_command=fake, recent_file=Mock(return_value="")), patch("sys.stdout", output):
+        scope["collectors"]()
+    assert "zabbix-server · failed" in output.getvalue() and "SNMP" in output.getvalue()
+    assert "SECRET" not in output.getvalue() and "Base de datos" not in output.getvalue()
+    print("OK: bounded and redacted collection diagnostics")

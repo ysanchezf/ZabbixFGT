@@ -163,18 +163,18 @@ class ZabbixFgtInsights {
 		const gb = (n) => (n === null ? '—' : (n / 1e9).toFixed(3));
 		if (phases.length)
 			sections.push(
-				`<section class="zfg-phase-report"><h4>IPsec · fase 1</h4>${phases
+				`<section class="zfg-phase-report"><h4>IPsec · disponibilidad de IKE o de selectores</h4>${phases
 					.map((g) => {
 						const s = g.status;
 						const age = s?.last_down
 							? Math.floor((until - s.last_down) / 60) + ' min antes del cierre'
-							: 'Sin caída observada';
+							: 'Sin interrupción observada';
 						return `<div class="zfg-line"><b>${e(g.host.name)} · ${e(g.phase)}</b><span>${g.source} · ${s?.sufficient ? pct(s.percent) : 'Cobertura insuficiente'} · cobertura ${pct(s?.coverage)}</span>
-			<span>${s?.sufficient ? `${s.connections} recuperaciones · ${age}${s.unstable ? ' · Inestable' : ''}` : '—'}</span><span>↓ ${gb(g.rx)} GB · ↑ ${gb(g.tx)} GB</span></div>`;
+			<span>${s?.sufficient ? `${s.connections} recuperaciones (${g.source}) · ${age}${s.unstable ? ' · Inestable' : ''}` : '—'}</span><span>↓ ${gb(g.rx)} GB · ↑ ${gb(g.tx)} GB</span></div>`;
 					})
 					.join(
 						''
-					)}<p>Tráfico estimado según los selectores actuales. Sin IKE se calcula la disponibilidad conjunta de las fases 2.</p></section>`
+					)}<p>Tráfico estimado según los selectores actuales. Sin IKE se calcula la disponibilidad conjunta de las fases 2. Estas interrupciones no equivalen a caídas completas de la VPN.</p></section>`
 			);
 		return sections.length ? `<div class="zfg-insights">${sections.join('')}</div>` : '';
 	}

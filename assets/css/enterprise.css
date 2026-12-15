@@ -270,7 +270,7 @@
 .zfg-vpn-group summary {
 	display: grid;
 	align-items: center;
-	grid-template-columns: 12px minmax(0, 1fr) 86px minmax(135px, 1fr) repeat(2, 95px);
+	grid-template-columns: 12px minmax(0, 1fr) 116px minmax(135px, 1fr) repeat(2, 95px);
 	gap: 10px;
 	padding: 12px 8px;
 	font-size: 12px;

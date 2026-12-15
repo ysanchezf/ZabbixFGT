@@ -39,8 +39,47 @@ class ZabbixFgtMetrics {
 		return (
 			this.numeric(item) !== null &&
 			Number(item.lastclock) > 0 &&
+			Number(item.lastclock) <= now + 60 &&
 			now - Number(item.lastclock) <= minutes * 60
 		);
+	}
+
+	static collection(host, now, minutes) {
+		const core = (host.items || []).filter((it) => this.core.includes(it.key_));
+		const sources = (host.items || []).filter((it) => this.collectors.includes(it.key_));
+		const last = core.reduce((n, it) => Math.max(n, Number(it.lastclock) || 0), 0);
+		const current = (it) => this.fresh(it, now, minutes);
+		const describe = (it) =>
+			Number(it.state) === 1
+				? 'no soportado'
+				: !Number(it.lastclock)
+					? 'sin lectura'
+					: !current(it)
+						? 'sin lectura reciente'
+						: this.numeric(it) === 1
+							? 'disponible'
+							: this.numeric(it) === 0
+								? 'no disponible'
+								: 'estado desconocido';
+		const status = sources
+			.map((it) => (it.key_ === this.collectors[0] ? 'SNMP' : 'API HTTP') + ' · ' + describe(it))
+			.join(' · ');
+		const gaps = core.filter((it) => !current(it));
+		let warning = '';
+		if (host.query_failed)
+			warning = 'Consulta de ítems incompleta. Revise los permisos y el servicio web de Zabbix.';
+		else if (!host.enabled) warning = 'Monitorización deshabilitada.';
+		else if (!core.length)
+			warning =
+				'Sin métricas principales visibles. Revise la plantilla, los ítems habilitados y los permisos.';
+		else if (gaps.length === core.length)
+			warning = last
+				? 'Métricas sin actualizar. Revise el servidor o proxy y la cola de Zabbix.'
+				: 'Sin lecturas válidas. Revise los errores de los ítems en Últimos datos.';
+		else if (gaps.length) warning = 'Recogida parcial. Revise las métricas atrasadas en Últimos datos.';
+		else if (sources.some((it) => !current(it) || this.numeric(it) !== 1))
+			warning = 'Compruebe la disponibilidad del colector en Zabbix.';
+		return { last, status, warning, gaps };
 	}
 
 	static health(host, now, minutes) {
@@ -55,6 +94,7 @@ class ZabbixFgtMetrics {
 		if (events.some((p) => p.severity >= 2)) return { level: 'warn', label: 'Advertencia' };
 		if (host.problem_count === null) return { level: 'nodata', label: 'Eventos no disponibles' };
 
+		if (host.query_failed) return { level: 'nodata', label: 'Consulta incompleta' };
 		const collectors = items.filter((item) => this.collectors.includes(item.key_));
 		const core = items.filter((item) => this.core.includes(item.key_));
 		const samples = [...collectors, ...core];
@@ -72,6 +112,7 @@ class ZabbixFgtMetrics {
 		if (core.length && !core.some(current)) {
 			return { level: 'warn', label: 'Métricas sin actualizar' };
 		}
+		if (core.some((it) => !current(it))) return { level: 'warn', label: 'Recogida parcial' };
 		return { level: 'ok', label: 'Normal' };
 	}
 

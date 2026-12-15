@@ -243,7 +243,7 @@ test('operational impact even without open trigger events, session-independent s
 			...host,
 			items: [item(api), item('vpn.tunnel.status[fgVpnTunEntStatus.1]', '1', 'VPN dc: Status')]
 		}).health.level,
-		'warn'
+		'nodata'
 	);
 });
 test('short coverage, complete recoveries, gaps, availability and contract', () => {
@@ -359,11 +359,11 @@ test('IPsec groups selectors by exact per-host phase 1, keeping reports and fail
 	};
 	const [g] = v._prepare(h).vpnGroups;
 	assert.equal(g.phase, 'Office');
-	assert.equal(g.state, 'partial');
+	assert.equal(g.selectorState, 'partial');
 	assert.equal(g.up, 1);
 	assert.deepEqual(g.sites, ['Centro']);
 	assert.equal(g.rows[1].peer, '192.0.2.2');
-	assert.equal(Fleet.row(v, h).values[10], '0/1');
+	assert.equal(Fleet.row(v, h).values[10], '— · Pendientes 1');
 	assert.equal(Fleet.row(v, h).health.label, 'VPN parcial');
 	assert.deepEqual(
 		Reports.jobs(v, [h], 'VPN').map((job) => job.name),
@@ -378,7 +378,7 @@ test('IPsec groups selectors by exact per-host phase 1, keeping reports and fail
 	]) {
 		h.items[1].lastvalue = first;
 		h.items[2].lastvalue = second;
-		assert.equal(v._prepare(h).vpnGroups[0].state, expected);
+		assert.equal(v._prepare(h).vpnGroups[0].selectorState, expected);
 	}
 	h.items[3].lastvalue = 'office';
 	assert.equal(v._prepare(h).vpnGroups.length, 2);
@@ -490,8 +490,8 @@ test('IKE evidence is independent of selectors, stale readings, ambiguous peers 
 	v._payload.hosts = [h, { hostid: '2', name: 'Remote', interfaces_meta: [{ ip: '192.0.2.1' }] }];
 	const g = v._prepare(h).vpnGroups[0];
 	assert.equal(g.ikeState, 'down');
-	assert.equal(g.state, 'up');
-	assert.equal(Fleet.row(v, h).health.label, 'IKE caído');
+	assert.equal(g.selectorState, 'up');
+	assert.equal(Fleet.row(v, h).health.label, 'IKE y F2 inconsistentes');
 	assert.deepEqual(g.sites, ['Remote']);
 	assert.equal(Reports.jobs(v, [h], 'VPN').length, 2);
 	v._payload.hosts.push({ name: 'Other', interfaces_meta: [{ ip: '192.0.2.1' }] });
@@ -500,7 +500,7 @@ test('IKE evidence is independent of selectors, stale readings, ambiguous peers 
 	assert.deepEqual(v._prepare(h).vpnGroups[0].sites, []);
 	const only = v._prepare({ ...host, items: [item('zfg.ike.status["Branch"]', 1)] });
 	assert.equal(only.vpnGroups[0].ikeState, 'up');
-	assert.equal(only.vpnGroups[0].state, 'unknown');
+	assert.equal(only.vpnGroups[0].selectorState, 'unknown');
 });
 test('phase availability is the intersection of observed periods without reconnecting across gaps', () => {
 	const rows = [
@@ -607,4 +607,103 @@ test('sustained probe degradation, real time windows and no inference on missing
 	assert.deepEqual(Reports.range(now, -3), [now - 3600, now]);
 	assert.equal(new Date(Reports.range(now, -2)[0] * 1000).getDate(), 1);
 	assert.equal(new Date(Reports.range(now, -1)[0] * 1000).getHours(), 0);
+});
+
+test('51 named VPNs with 35 inactive selectors and only three complete outages', () => {
+	const v = widget();
+	const h = { ...host, items: [item(snmp)] };
+	for (let i = 1; i <= 51; i++) {
+		h.items.push(
+			item(`zfg.ike.status["P${i}"]`, i <= 3 ? 0 : 1),
+			item(`zfg.vpn.phase[${i}]`, `P${i}`),
+			item(`vpn.tunnel.status[fgVpnTunEntStatus.${i}]`, i <= 35 ? 1 : 2)
+		);
+	}
+	const d = v._prepare(h);
+	assert.equal(d.vpnStats.total, 51);
+	assert.equal(d.vpnStats.idle, 32);
+	assert.equal(d.vpnStats.up, 16);
+	assert.equal(d.vpnStats.down, 3);
+	assert.equal(d.vpnStats.evaluated, 51);
+	assert.equal(d.vpnGroups[0].outcome, 'down');
+	assert.equal(Fleet.row(v, h).values[10], '3/51');
+	assert.match(v._tabContent('vpn', d, h, settings), /Caídas confirmadas · 3/);
+	assert.match(v._tabContent('vpn', d, h, settings), /Inactivos 35/);
+	h.items = h.items.filter((it) => !it.key_.startsWith('zfg.ike.'));
+	assert.equal(v._prepare(h).vpnStats.pending, 51);
+	assert.equal(v._prepare(h).vpnStats.unverifiedDown, 35);
+	assert.equal(Fleet.row(v, h).flags.includes('vpn'), false);
+	assert.equal(Fleet.row(v, h).values[10], '— · Pendientes 51');
+});
+
+test('incomplete, orphaned and contradictory observations never confirm a VPN outage', () => {
+	const v = widget();
+	const base = [
+		item(snmp),
+		item('zfg.ike.status[Site]', 0),
+		item('zfg.vpn.phase[1]', 'Site'),
+		item('zfg.vpn.phase[2]', 'Site'),
+		item('vpn.tunnel.status[fgVpnTunEntStatus.1]', 1),
+		item('vpn.tunnel.status[fgVpnTunEntStatus.2]', 1)
+	];
+	const read = (items) => v._prepare({ ...host, items }).vpnStats;
+	assert.equal(read(base).down, 1);
+	for (const [idx, field, val] of [
+		[1, 'state', 1],
+		[1, 'lastclock', 0],
+		[1, 'lastclock', now - 901],
+		[1, 'lastclock', now + 3600],
+		[5, 'state', 1],
+		[5, 'lastclock', now - 901],
+		[5, 'lastvalue', 0],
+		[5, 'lastvalue', 2],
+		[1, 'lastvalue', 1]
+	]) {
+		const rows = base.map((x) => ({ ...x }));
+		rows[idx][field] = val;
+		assert.equal(read(rows).down, 0);
+		assert.equal(Fleet.row(v, { ...host, items: rows }).flags.includes('vpn'), false);
+	}
+	assert.equal(read(base.slice(0, 4)).evaluated, 0);
+	const orphan = read(base.slice(4));
+	assert.equal(orphan.unmapped, 2);
+	assert.equal(orphan.total, 0);
+});
+
+test('collection checks retain separate timestamps for CPU and collector even when alerts have priority', () => {
+	const snapshot = Metrics.collection(
+		{ ...host, items: [item(snmp, 0), { ...item(cpu), lastclock: now - 1800 }] },
+		now,
+		15
+	);
+	assert.equal(snapshot.last, now - 1800);
+	assert.match(snapshot.status, /SNMP · no disponible/);
+	assert.match(snapshot.warning, /sin actualizar/);
+	assert.match(Metrics.collection({ ...host, items: [], query_failed: true }, now, 15).warning, /Consulta/);
+	assert.equal(
+		widget()._num({ ...item('vpn.tunnel.active[fgVpnTunnelUpCount.0]', 3), lastclock: now - 901 }),
+		null
+	);
+});
+
+test('client limits loading time and distinguishes user cancellation from timeout and HTML', async (t) => {
+	const view = { _type: 'demo', getUpdateRequestData: () => ({}) };
+	const before = global.location;
+	t.after(() => {
+		global.location = before;
+	});
+	global.location = { href: 'https://demo.invalid/' };
+	const mock = t.mock.method(
+		global,
+		'fetch',
+		(_, opts) =>
+			new Promise((_, reject) => opts.signal.addEventListener('abort', () => reject(opts.signal.reason)))
+	);
+	const ac = new AbortController();
+	await assert.rejects(Client.post(view, {}, ac.signal, 5), /tardó demasiado/);
+	const pending = Client.post(view, {}, ac.signal, 1000);
+	ac.abort();
+	await assert.rejects(pending, { name: 'AbortError' });
+	mock.mock.mockImplementation(async () => new Response('<html>secret</html>'));
+	await assert.rejects(Client.post(view, {}, new AbortController().signal), /Respuesta no válida/);
 });

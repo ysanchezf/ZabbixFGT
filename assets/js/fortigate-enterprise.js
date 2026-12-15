@@ -54,7 +54,7 @@ class ZabbixFgtEnterprise {
 		['warn', 'Advertencias'],
 		['nodata', 'Sin datos'],
 		['wan', 'WAN ↑'],
-		['vpn', 'VPN ↑'],
+		['vpn', 'VPN caídas / evaluadas'],
 		['sla', 'Fuera de SLA'],
 		['license', 'Licencias en aviso']
 	];
@@ -78,7 +78,8 @@ class ZabbixFgtEnterprise {
 				const count = ['offline', 'alive'].includes(id)
 					? total(id)
 					: all.filter((r) => r.health.level === id || r.flags.includes(id)).length;
-				const ratio = id === 'wan' || id === 'vpn' ? sum(id === 'wan' ? 7 : 10) : null;
+				const ratio =
+					id === 'wan' ? sum(7) : id === 'vpn' ? [total('vpnDown'), total('vpnEvaluated')] : null;
 				const sampled = total('alive') + total('offline');
 				const value =
 					id === 'reach'
@@ -93,13 +94,15 @@ class ZabbixFgtEnterprise {
 								? total('alive')
 								: count;
 				const level =
-					id === 'alive' || !count
-						? 'ok'
-						: ['crit', 'offline'].includes(id)
-							? 'crit'
-							: id === 'nodata'
-								? 'nodata'
-								: 'warn';
+					id === 'vpn' && !count && (!ratio[1] || total('vpnPending'))
+						? 'nodata'
+						: id === 'alive' || !count
+							? 'ok'
+							: ['crit', 'offline'].includes(id)
+								? 'crit'
+								: id === 'nodata'
+									? 'nodata'
+									: 'warn';
 				const caption =
 					id === 'reach'
 						? 'Disponibilidad instantánea entre equipos con ICMP reciente · ' +
@@ -107,8 +110,7 @@ class ZabbixFgtEnterprise {
 							' / ' +
 							all.length
 						: id === 'vpn'
-							? 'Grupos completos y fases 2 sin agrupar en UP / total · Equipos con caídas totales o parciales · ' +
-								count
+							? `IKE y todas las fases 2 caídas / evaluadas · ${total('vpnPending')} pendientes de confirmar`
 							: ratio
 								? 'Filtrar caídas · ' + count + ' equipos'
 								: label;

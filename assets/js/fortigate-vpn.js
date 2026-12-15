@@ -2,6 +2,57 @@
 class ZabbixFgtVpn {
 	static labels = { up: 'UP', down: 'DOWN', partial: 'Parcial', unknown: 'Sin datos' };
 
+	static outcomes = {
+		down: 'Caída confirmada',
+		conflict: 'Inconsistente',
+		partial: 'Parcial',
+		unknown: 'Sin confirmar',
+		idle: 'F2 inactivas',
+		up: 'Activa'
+	};
+
+	static classify(g) {
+		if (!g.phase || !g.rows.length) return 'unknown';
+		if (g.ikeState === 'down' && g.up) return 'conflict';
+		if (g.up && g.down) return 'partial';
+		if (g.unknown || g.ikeState === 'unknown') return 'unknown';
+		if (g.selectorState === 'down') return g.ikeState === 'down' ? 'down' : 'idle';
+		return 'up';
+	}
+
+	static stats(groups) {
+		const s = {
+			total: 0,
+			down: 0,
+			up: 0,
+			idle: 0,
+			partial: 0,
+			unknown: 0,
+			conflict: 0,
+			unmapped: 0,
+			missingIke: 0,
+			unverifiedDown: 0,
+			evaluated: 0
+		};
+		for (const g of groups) {
+			if (!g.phase) {
+				s.unmapped += g.rows.length;
+				continue;
+			}
+			s.total++;
+			s[g.outcome]++;
+			if (g.ikeState === 'unknown') s.missingIke++;
+			if (g.ikeState === 'unknown' && g.selectorState === 'down') s.unverifiedDown++;
+			if (g.rows.length && !g.unknown && g.ikeState !== 'unknown' && g.outcome !== 'conflict') s.evaluated++;
+		}
+		s.pending = s.total - s.evaluated;
+		return s;
+	}
+
+	static count(s) {
+		return s.evaluated ? `${s.down}/${s.evaluated}` : '—';
+	}
+
 	static prepare(v, rows, exact, config = {}, hostid) {
 		const parents = new Map(),
 			groups = [];
@@ -11,6 +62,7 @@ class ZabbixFgtVpn {
 				!item ||
 				Number(item.state ?? 0) !== 0 ||
 				!(Number(item.lastclock) > 0) ||
+				Number(item.lastclock) > v._now() + 60 ||
 				v._now() - Number(item.lastclock) > Math.max(125, v._payload.settings.stale_minutes || 0) * 60
 			)
 				return '';
@@ -48,15 +100,22 @@ class ZabbixFgtVpn {
 			}
 			g.ike = item;
 		}
-		const addresses = new Map();
-		for (const host of v._payload.hosts || []) {
-			for (const it of host.interfaces_meta || []) {
-				if (String(it.useip) === '0') continue;
-				const ip = String(it.ip || '').trim();
-				if (!ip || ['0.0.0.0', '::', '127.0.0.1', '::1'].includes(ip)) continue;
-				if (!addresses.has(ip)) addresses.set(ip, host);
-				else if (addresses.get(ip) !== host) addresses.set(ip, null);
+		// Build the peer index only once per dashboard response.
+		const hosts = v._payload.hosts || [];
+		let addresses =
+			v._peerIndex?.hosts === hosts && v._peerIndex.size === hosts.length ? v._peerIndex.addresses : null;
+		if (!addresses) {
+			addresses = new Map();
+			for (const host of v._payload.hosts || []) {
+				for (const it of Object.values(host.interfaces_meta || {})) {
+					if (String(it.useip) === '0') continue;
+					const ip = String(it.ip || '').trim();
+					if (!ip || ['0.0.0.0', '::', '127.0.0.1', '::1'].includes(ip)) continue;
+					if (!addresses.has(ip)) addresses.set(ip, host);
+					else if (addresses.get(ip) !== host) addresses.set(ip, null);
+				}
 			}
+			v._peerIndex = { hosts, size: hosts.length, addresses };
 		}
 		for (const r of rows)
 			if (!r.site && addresses.get(r.peer) && addresses.get(r.peer).hostid !== hostid)
@@ -66,7 +125,7 @@ class ZabbixFgtVpn {
 				? v._num(g.ike)
 				: null;
 			g.ikeState = value === 1 ? 'up' : value === 0 ? 'down' : 'unknown';
-			g.state = !g.rows.length
+			g.selectorState = !g.rows.length
 				? 'unknown'
 				: g.down === g.rows.length
 					? 'down'
@@ -75,13 +134,15 @@ class ZabbixFgtVpn {
 						: g.unknown
 							? 'unknown'
 							: 'up';
+			g.outcome = this.classify(g);
 			g.sites = [...new Set(g.rows.map((r) => r.site).filter(Boolean))];
 			if (!g.sites.length && g.phase) {
 				const site = lookup(config.vpn, g.phase.toLowerCase());
 				if (site) g.sites.push(site);
 			}
 		}
-		return groups;
+		const order = Object.keys(this.outcomes);
+		return groups.sort((a, b) => order.indexOf(a.outcome) - order.indexOf(b.outcome));
 	}
 
 	static badge(state) {
@@ -112,8 +173,8 @@ class ZabbixFgtVpn {
 			.join(' · ');
 		return `<details class="zfg-vpn-group" data-vpn-group="${i}"><summary>
 			<span class="zfg-vpn-name"><strong>${v._e(g.name)}</strong>${destination ? `<small>${v._e(destination)}</small>` : ''}</span>
-			${this.badge(g.state)}
-			<span class="zfg-vpn-count"><small>IKE · ${this.labels[g.ikeState]}</small><b>${g.up}/${g.rows.length}</b> UP${g.down ? ` · ${g.down} DOWN` : ''}${g.unknown ? ` · ${g.unknown} sin datos` : ''}</span>
+			<span class="zfg-state ${['idle', 'conflict'].includes(g.outcome) ? 'partial' : g.outcome}">${this.outcomes[g.outcome]}</span>
+			<span class="zfg-vpn-count"><small>IKE · ${this.labels[g.ikeState]}</small>F2 activas · <b>${g.up}/${g.rows.length}</b>${g.down ? ` · Inactivas ${g.down}` : ''}${g.unknown ? ` · ${g.unknown} sin datos` : ''}</span>
 			<span class="zfg-vpn-rate">↓ ${speed('in')}</span><span class="zfg-vpn-rate">↑ ${speed('out')}</span>
 			</summary></details>`;
 	}
@@ -128,24 +189,29 @@ class ZabbixFgtVpn {
 					'El contador general puede existir aunque el descubrimiento no exponga el nombre de cada túnel.'
 				)
 			);
-		const groups = d.vpnGroups.filter((g) => g.phase),
+		const s = d.vpnStats,
+			groups = d.vpnGroups.filter((g) => g.phase),
 			loose = d.vpns.filter((r) => !r.phase);
 		return (
 			cards +
 			`<article class="zfg-panel zfg-wide zfg-vpn">
 			<div class="zfg-panel-title"><div><h3>IPsec por fase 1</h3>
-			<p>La insignia resume las fases 2. IKE requiere una medición independiente.</p></div></div>
+			<p>Caída confirmada solo con IKE y todas las fases 2 asociadas en DOWN con datos recientes.</p>
+ <p><strong>Caídas confirmadas · ${s.evaluated ? s.down : '—'}</strong> · ${s.evaluated} de ${s.total} evaluadas · Pendientes ${s.pending}</p>
+ ${s.missingIke ? `<p>Sin medición IKE reciente · ${s.missingIke}. Revise zfg.ike.status en Últimos datos.</p>` : ''}
+ <p>Fase 2 · Selectores ${d.vpns.length} · Activos ${d.vpns.filter((r) => r.state === 'up').length} · Inactivos ${d.vpns.filter((r) => r.state === 'down').length} · Sin datos ${d.vpns.filter((r) => r.state === 'unknown').length}</p></div></div>
 			<div class="zfg-toolbar zfg-vpn-tools">
-				<button data-analysis="VPN">Histórico por fase 1</button><strong>Fase 1 · ${groups.length}</strong><span>Fase 2 · ${d.vpns.length}</span>
-				<span>${d.vpns.filter((r) => r.state === 'up').length} UP</span>
-				<span>${d.vpns.filter((r) => r.state === 'down').length} DOWN</span>
-				<span>${d.vpns.filter((r) => r.state === 'unknown').length} sin datos</span>
+				<button data-analysis="VPN">Histórico por fase 1</button><strong>Fase 1 · ${groups.length}</strong><select aria-label="Estado VPN"><option value="">Todos los estados</option>${s.unverifiedDown ? `<option value="check">F2 inactivas sin IKE medido · ${s.unverifiedDown}</option>` : ''}${Object.entries(
+					this.outcomes
+				)
+					.map(([key, label]) => `<option value="${key}">${label} · ${s[key]}</option>`)
+					.join('')}</select>
 				<input type="search" aria-label="Buscar VPN" placeholder="Fase 1, fase 2, sede o IP">
 			</div>
 			${groups.map((g, i) => this.summary(v, g, i)).join('')}
 			${
 				loose.length
-					? `<section class="zfg-vpn-loose"><h3>Sin fase 1 · ${loose.length}</h3>
+					? `<section class="zfg-vpn-loose"><h3>Selectores excluidos del conteo por falta de fase 1 · ${loose.length}</h3>
 				<p>Vincule ZabbixFGT Advanced y compruebe los ítems «Fase 1» en Últimos datos.</p>${this.table(v, loose)}</section>`
 					: ''
 			}
@@ -183,20 +249,28 @@ class ZabbixFgtVpn {
 				populate();
 			};
 		}
+		const filter = panel.querySelector('select');
+		filter.value = state.filter || '';
+		if (filter.selectedIndex < 0) filter.value = '';
+		filter.onchange = () => input.oninput();
 		input.value = state.query;
 		input.oninput = () => {
+			state.filter = filter.value;
 			state.query = input.value;
 			const q = input.value.trim().toLowerCase();
 			const matches = (r) => [r.phase, r.name, r.site, r.peer].some((x) => x.toLowerCase().includes(q));
 			let found = false;
 			for (const el of details) {
-				el.hidden =
-					!groups[el.dataset.vpnGroup].rows.some(matches) &&
-					!groups[el.dataset.vpnGroup].name.toLowerCase().includes(q);
+				const g = groups[el.dataset.vpnGroup];
+				const selected =
+					state.filter === 'check'
+						? g.ikeState === 'unknown' && g.selectorState === 'down'
+						: !state.filter || g.outcome === state.filter;
+				el.hidden = !selected || (!g.rows.some(matches) && !g.name.toLowerCase().includes(q));
 				if (!el.hidden) found = true;
 			}
 			if (loose) {
-				loose.hidden = !looseRows.some(matches);
+				loose.hidden = !!state.filter || !looseRows.some(matches);
 				loose.querySelectorAll('tbody tr').forEach((tr, i) => (tr.hidden = !matches(looseRows[i])));
 				if (!loose.hidden) found = true;
 			}

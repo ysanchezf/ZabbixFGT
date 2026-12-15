@@ -1,5 +1,12 @@
 # Cambios
 
+## 2.2.1
+
+- Confirma una caída completa solo con IKE y todas las fases 2 asociadas inactivas. Separa los selectores sin fase 1, los grupos pendientes, los estados parciales y las contradicciones. Unifica el criterio en el resumen, la flota, el mapa y el panel ejecutivo.
+- Distingue el refresco del panel de la última lectura. Identifica métricas atrasadas, consultas incompletas y errores HTTP. Permite reintentar, limita la espera y divide consultas grandes en lotes.
+- Añade `collectors` para diagnosticar la recogida en Rocky Linux sin modificar servicios ni mostrar líneas de registro.
+- Incluye pruebas del caso de 51 VPN, la ausencia de IKE, los errores de consulta y la actualización desde 2.2.0.
+
 ## 2.2.0
 
 - Añade el panel ejecutivo, la vista de diagnóstico por equipo, la comprobación de claves y un asistente para configurar enlaces.

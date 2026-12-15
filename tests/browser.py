@@ -279,7 +279,7 @@ with sync_playwright() as tool:
     page.evaluate("refresh()")
     expect(page.locator('[data-events]')).to_contain_text("2 / 2")
     page.locator('[data-tab="vpn"]').click()
-    expect(page.locator('.zfg-content')).to_contain_text("1 UP")
+    expect(page.locator('.zfg-content')).to_contain_text("Activos 1")
     expect(page.locator('.zfg-vpn-loose')).to_contain_text('Office')
     page.evaluate('''() => {
         const h=widget._payload.hosts[0], rows=h.items;
@@ -296,6 +296,12 @@ with sync_playwright() as tool:
     expect(group).to_have_count(1)
     expect(group.locator('summary')).to_contain_text('Parcial')
     expect(group.locator('summary')).to_contain_text('IKE · UP')
+    expect(page.locator('.zfg-vpn')).to_contain_text('Caídas confirmadas · 0')
+    page.locator('[aria-label="Estado VPN"]').select_option('down')
+    expect(group).to_be_hidden()
+    page.locator('[aria-label="Estado VPN"]').select_option('partial')
+    expect(group).to_be_visible()
+    page.locator('[aria-label="Estado VPN"]').select_option('')
     page.locator('[data-analysis="VPN"]').click()
     expect(page.locator('[data-scope]')).to_have_value("VPN")
     page.keyboard.press("Escape")
@@ -352,7 +358,7 @@ with sync_playwright() as tool:
         widget._payload.hosts[1].inventory={location_lat:41.39,location_lon:2.17};
         refresh();
     }''')
-    expect(page.locator('.zfg-geo line.up')).to_have_count(1)
+    expect(page.locator('.zfg-geo line.unknown')).to_have_count(1)
     page.locator('[data-map]').click()
     page.locator('[data-sort="0"]').click()
     expect(page.locator(".zfg-fleet tbody tr").first).to_contain_text("Barcelona")
@@ -456,7 +462,47 @@ with sync_playwright() as tool:
         }""", size)
         expect(page.locator(".zfg-fleet tbody tr")).to_have_count(size)
     print("OK: HA roles, differing versions, 10/50/100 hosts in Chromium")
-    page.evaluate("widget.onDeactivate()")
+    page.evaluate("""() => {
+        widget._fleet=false;
+        widget._selected_tab='overview';
+        widget._selected_hostid='1';
+        const h=widget._payload.hosts[0];
+        widget._payload.hosts=[h];
+        h.interfaces_meta={42:{type:2,main:1,ip:'192.0.2.8'}};
+        h.items.forEach(it=>it.lastclock=widget._now()-1000);
+        refresh();
+    }""")
+    expect(page.locator('.zfg-content [role=status]')).to_contain_text("Métricas sin actualizar")
+    expect(page.locator('.zfg-content [role=status]')).to_contain_text('SNMP · sin lectura reciente')
+    expect(page.locator('[data-vpn-open] strong')).to_have_text('—')
+    page.locator('[data-vpn-open]').click()
+    expect(page.locator('.zfg-vpn')).to_contain_text('Caídas confirmadas · —')
+    page.evaluate("""async () => {
+        const host=widget._payload.hosts[0];
+        widget._client.cache.clear();
+        widget._client.detail=async()=>({hostid:host.hostid,items:[]});
+        await widget._loadDetail(document.querySelector('.zfg-main'),host);
+    }""")
+    expect(page.locator('[role=alert]')).to_contain_text('Detalle incompleto')
+    assert page.evaluate('widget._payload.hosts[0].items.length') > 0
+    page.evaluate("""async () => {
+        widget._update_abort_controller=new AbortController();
+        window.saved=widget._payload;
+        window.realFetch=window.fetch;
+        window.fetch=async()=>new Response("private body",{status:503});
+        await widget.promiseUpdate();
+    }""")
+    expect(page.locator('[role=alert]')).to_contain_text('HTTP 503')
+    expect(page.locator('[role=alert]')).not_to_contain_text('private body')
+    page.evaluate("""() => {
+        widget._startUpdating=()=>widget.promiseUpdate();
+        widget.processUpdateResponse=r=>widget.setContents(r);
+        window.fetch=async()=>new Response(JSON.stringify({body:'<div class="obsernia-fortigate-root"></div>',fortigate:window.saved}));
+    }""")
+    page.locator('[data-retry]').click()
+    expect(page.locator('.zfg-header')).to_contain_text('192.0.2.8')
+    page.evaluate("window.fetch=window.realFetch;widget.onDeactivate()")
+    print("OK: stale data, incomplete detail, HTTP failure and retry")
     assert not errors, errors
     print("OK: overview, filters, history, modal, SD-WAN, fleet, search, lazy detail")
     browser.close()

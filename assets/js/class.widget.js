@@ -30,12 +30,40 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		return fields;
 	}
 
+	async promiseUpdate() {
+		const signal = this._update_abort_controller.signal;
+		try {
+			const result = await ZabbixFgtClient.post(this, { fg_mode: 'summary' }, signal);
+			if (signal.aborted) return;
+			if (result?.error) {
+				this.processUpdateErrorResponse(result.error);
+				throw new ZabbixFgtQueryError(
+					'Zabbix rechazó la consulta. Revise el mensaje del widget y los permisos.'
+				);
+			}
+			if (!Array.isArray(result?.fortigate?.hosts))
+				throw new ZabbixFgtQueryError(
+					'Respuesta incompleta. Verifique la versión del módulo y recargue la página.'
+				);
+			this.processUpdateResponse(result);
+		} catch (error) {
+			if (signal.aborted) throw error;
+			this._cleanup();
+			this._payload = null;
+			this._body.innerHTML = `<div class="obsernia-fortigate-root"><div class="zfg-empty" role="alert"><strong>Panel no disponible</strong><span>${this._e(error instanceof ZabbixFgtQueryError ? error.message : 'Error al mostrar los datos. Verifique los archivos del módulo y recargue la página.')}</span><button data-retry>Reintentar</button></div></div>`;
+			this._body.querySelector('[data-retry]').onclick = () => this._startUpdating();
+			// A resolved cycle lets Zabbix remove its loading indicator and keep the configured refresh interval.
+		}
+	}
+
 	setContents(response) {
 		const restore = ZabbixFgtOps.capture(this);
 		super.setContents(response);
 		this._client?.close();
 		this._client = new ZabbixFgtClient(this);
 		this._payload = response.fortigate;
+		for (const host of this._payload?.hosts || [])
+			host.interfaces_meta = Object.values(host.interfaces_meta || {});
 		this._received = Date.now();
 		ZabbixFgtEnterprise.track(this);
 		if (!this._payload?.hosts?.some((host) => host.hostid === this._selected_hostid)) this._closeModal();
@@ -209,13 +237,31 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		try {
 			const result = await client.detail(host.hostid);
 			if (client !== this._client || !main.isConnected || host.hostid !== this._selected_hostid) return;
+			if (
+				String(result.hostid) !== String(host.hostid) ||
+				!Array.isArray(result.items) ||
+				(!result.items.length && host.items?.length)
+			) {
+				client.cache.delete('detail:' + host.hostid);
+				throw new ZabbixFgtQueryError(
+					'Detalle incompleto. Verifique Últimos datos y los permisos del host.'
+				);
+			}
 			host.items = result.items;
+			host.query_failed = false;
 			host.detail = true;
 			this._renderHost(main);
 		} catch (error) {
-			if (error.name !== 'AbortError' && main.isConnected) {
-				main.innerHTML = this._empty('Detalle no disponible', 'Vuelva a seleccionar el firewall.');
-			}
+			if (
+				error.name === 'AbortError' ||
+				client !== this._client ||
+				!main.isConnected ||
+				host.hostid !== this._selected_hostid
+			)
+				return;
+			client.cache.delete('detail:' + host.hostid);
+			main.innerHTML = `<div class="zfg-empty" role="alert"><strong>Detalle no disponible</strong><span>${this._e(error instanceof ZabbixFgtQueryError ? error.message : 'Error al presentar el detalle.')}</span><button data-retry>Reintentar</button><a href="zabbix.php?action=latest.view&filter_set=1&hostids%5B%5D=${this._e(host.hostid)}" target="_blank">Últimos datos</a></div>`;
+			main.querySelector('[data-retry]').onclick = () => this._loadDetail(main, host);
 		}
 	}
 
@@ -240,6 +286,11 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		if (!tabs.some((tab) => tab.id === this._selected_tab)) this._selected_tab = tabs[0]?.id || 'overview';
 
 		const health = this._hostHealth(host);
+		const collection = ZabbixFgtMetrics.collection(host, this._now(), settings.stale_minutes);
+		const last = collection.last ? this._age(collection.last) : 'sin lectura';
+		const warning = collection.warning
+			? `<div class="zfg-finding" role="status"><strong>${this._e(collection.warning)}</strong> Última métrica principal · ${last} ${this._e(collection.status)} ${host.query_failed ? '<button data-retry>Reintentar detalle</button>' : ''}</div>`
+			: '';
 		const address =
 			(host.interfaces_meta || []).find((row) => String(row.main) === '1' && String(row.type) === '2') ||
 			(host.interfaces_meta || [])[0];
@@ -249,9 +300,17 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 				<div class="zfg-header-actions"><button data-report>Informes</button><span class="zfg-health ${health.level}">${this._e(health.label)}</span><a href="zabbix.php?action=problem.view&filter_set=1&hostids%5B%5D=${this._e(host.hostid)}" target="_blank">Problemas ${count}</a><a href="zabbix.php?action=latest.view&filter_set=1&hostids%5B%5D=${this._e(host.hostid)}" target="_blank">Últimos datos</a></div>
 			</div>
 			<nav class="zfg-tabs">${tabs.map((tab) => `<button data-tab="${tab.id}" class="${this._selected_tab === tab.id ? 'is-active' : ''}">${tab.icon}<span>${tab.label}</span>${tab.count !== null ? `<b>${tab.count}</b>` : ''}</button>`).join('')}</nav>
-			<div class="zfg-content">${this._tabContent(this._selected_tab, data, host, settings)}</div>
-			<div class="zfg-footer"><span>Actualizado ${this._age(this._payload.generated_at)}</span><span>Vista: 1 h · histórico disponible: ${settings.history_hours} h</span><a class="zfg-obsernia" href="https://obsernia.com/" target="_blank" rel="noopener">obsernia.com</a></div>`;
+			<div class="zfg-content">${warning}${this._tabContent(this._selected_tab, data, host, settings)}</div>
+			<div class="zfg-footer"><span>Panel ${this._age(this._payload.generated_at)} · Última métrica principal ${last}</span><span>Vista: 1 h · histórico disponible: ${settings.history_hours} h</span><a class="zfg-obsernia" href="https://obsernia.com/" target="_blank" rel="noopener">obsernia.com</a></div>`;
 
+		container
+			.querySelector('[data-retry]')
+			?.addEventListener('click', () => this._loadDetail(container, host));
+		container.querySelector('[data-vpn-open]')?.addEventListener('click', () => {
+			this._vpnViews.delete(host.hostid);
+			this._selected_tab = 'vpn';
+			this._renderHost(container);
+		});
 		container.querySelector('[data-report]').onclick = () => ZabbixFgtReports.open(this, [host]);
 		container.querySelectorAll('[data-chart-items]').forEach((el) => {
 			if (el.tagName !== 'BUTTON') {
@@ -315,7 +374,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		if (settings.show_sdwan && data.sdwan.length)
 			tabs.push({ id: 'sdwan', label: 'SD-WAN', icon: '⌁', count: data.sdwan.length });
 		if (settings.show_vpn && (data.vpnGroups.length || data.vpn_active || data.vpn_users))
-			tabs.push({ id: 'vpn', label: 'VPN', icon: '◇', count: data.vpnGroups.length || null });
+			tabs.push({ id: 'vpn', label: 'VPN', icon: '◇', count: data.vpnStats.total || null });
 		if (settings.show_security && data.security.length)
 			tabs.push({ id: 'security', label: 'Seguridad', icon: '⬡', count: null });
 		if (settings.show_ha && data.ha.length)
@@ -398,10 +457,20 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			kpis.push(
 				this._numberCard('Sesiones activas', this._num(data.sessions), data.sessions, 'Sesiones IPv4')
 			);
+		if (settings.show_vpn && data.vpnGroups.length) {
+			const s = data.vpnStats;
+			const level = s.down ? 'crit' : !s.evaluated || s.pending || s.unmapped ? 'nodata' : 'ok';
+			const note = s.total
+				? `Evaluadas · ${s.evaluated} de ${s.total} · Pendientes · ${s.pending}`
+				: 'Faltan asociaciones de fase 1';
+			kpis.push(
+				`<button class="zfg-kpi ${level}" data-vpn-open><div class="zfg-kpi-head"><span>VPN caídas confirmadas</span><b class="zfg-dot ${level}"></b></div><strong>${s.evaluated ? s.down : '—'}</strong><p>${note}</p></button>`
+			);
+		}
 		if (settings.show_vpn && data.vpn_active)
 			kpis.push(
 				this._numberCard(
-					'VPN IPsec',
+					'IPsec activos',
 					this._num(data.vpn_active),
 					data.vpn_active,
 					'Activos según FortiGate'
@@ -862,6 +931,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		d.active = exact['zfg.sdwan.active'];
 		d.ha = Object.values(groups.ha).map((r) => ({ ...r, synced: exact[`zfg.ha.synced[${r.id}]`] }));
 		d.vpnGroups = ZabbixFgtVpn.prepare(this, d.vpns, exact, host.config, host.hostid);
+		d.vpnStats = ZabbixFgtVpn.stats(d.vpnGroups);
 		ZabbixFgtMonitor.classify(this, d, exact);
 		d.sensors = Object.values(groups.sensors);
 		d.vdom = Object.values(groups.vdom);
@@ -1137,7 +1207,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		const live =
 			ZabbixFgtMetrics.core.includes(key) ||
 			ZabbixFgtMetrics.collectors.includes(key) ||
-			/^(icmpping$|(?:fgate\.netif|net\.if)\.(?:in|out|status)\[|(?:fgate\.)?sdwan_health\.|vpn\.tunnel\.(?:status|in|out)\[|ha\.(?:sync\.status|uptime)\[)/.test(
+			/^(icmpping$|(?:fgate\.netif|net\.if)\.(?:in|out|status)\[|(?:fgate\.)?sdwan_health\.|vpn\.(?:tunnel\.(?:active|status|in|out)|users\.count)\[|ha\.(?:sync\.status|uptime)\[)/.test(
 				key
 			);
 		if (live && !ZabbixFgtMetrics.fresh(item, this._now(), this._payload.settings.stale_minutes)) return null;

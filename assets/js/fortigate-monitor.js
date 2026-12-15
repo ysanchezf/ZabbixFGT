@@ -43,6 +43,12 @@ class ZabbixFgtMonitor {
 	static issues(v, d, host) {
 		const notes = [],
 			settings = v._settings(host);
+		const collection = ZabbixFgtMetrics.collection(host, v._now(), settings.stale_minutes);
+		if (collection.warning) notes.push(collection.warning);
+		for (const it of collection.gaps)
+			notes.push(
+				`${it.key_} · ${Number(it.state) === 1 ? 'No soportado' : 'Sin lectura válida reciente'} · ${v._itemAge(it)}`
+			);
 		if (!d.interfaces.length)
 			notes.push('Sin interfaces visibles. Revise el descubrimiento de puertos y las exclusiones.');
 		else if (!d.wan.length) notes.push('Sin enlaces WAN identificados. Seleccione el puerto en el asistente.');
@@ -89,9 +95,16 @@ class ZabbixFgtMonitor {
 			);
 		}
 		for (const group of d.vpnGroups) {
-			if (group.ikeState === 'down') notes.push(`${group.name} · IKE caído según la última medición.`);
-			if (group.down) notes.push(`${group.name} · ${group.down} de ${group.rows.length} fases 2 caídas.`);
+			if (group.phase && !['up', 'unknown'].includes(group.outcome))
+				notes.push(
+					`${group.name} · ${ZabbixFgtVpn.outcomes[group.outcome]} · IKE ${ZabbixFgtVpn.labels[group.ikeState]} · ${group.down} de ${group.rows.length} fases 2 inactivas.`
+				);
+			if (group.outcome === 'unknown' && group.ikeState === 'down')
+				notes.push(`${group.name} · IKE DOWN, faltan lecturas de fase 2.`);
 		}
+		if (d.vpnStats.missingIke)
+			notes.push(`${d.vpnStats.missingIke} fases 1 sin medición IKE reciente. Compruebe zfg.ike.status.`);
+		if (d.vpnStats.unmapped) notes.push(`${d.vpnStats.unmapped} selectores sin fase 1. No cuentan como VPN.`);
 		if (d.firmwareUpdates > 0)
 			notes.push(
 				`FortiOS · ${d.firmwareUpdates} versiones disponibles. Compruebe la ruta de actualización para este modelo.`
@@ -142,11 +155,22 @@ class ZabbixFgtMonitor {
 				for (const key of keys) {
 					const found = items.filter((it) => key.split('|').some((k) => it.key_.startsWith(k)));
 					if (!found.length) missing.push(key);
-					else if (!found.some((it) => Number(it.lastclock) > 0 && !Number(it.state))) invalid.push(key);
+					else if (
+						!found.some((it) => {
+							const minutes = v._settings(h).stale_minutes;
+							const limit = it.key_.startsWith('zfg.vpn.phase[') ? Math.max(125, minutes) : minutes;
+							return (
+								Number(it.lastclock) > 0 &&
+								!Number(it.state) &&
+								v._now() - it.lastclock <= limit * 60
+							);
+						})
+					)
+						invalid.push(key);
 				}
 				const count = keys.length - missing.length - invalid.length;
-				return `<div class="zfg-check"><b>${label}</b><span>${count}/${keys.length} con lectura</span>
-			<small>${missing.length === keys.length ? 'Sin claves detectadas' : e([missing.length ? 'Ausentes · ' + missing.join(', ') : '', invalid.length ? 'Sin lectura · ' + invalid.join(', ') : ''].filter(Boolean).join(' · ') || 'Claves compatibles')}</small></div>`;
+				return `<div class="zfg-check"><b>${label}</b><span>${count}/${keys.length} con lectura reciente</span>
+			<small>${missing.length === keys.length ? 'Sin claves detectadas' : e([missing.length ? 'Ausentes · ' + missing.join(', ') : '', invalid.length ? 'Sin lectura reciente · ' + invalid.join(', ') : ''].filter(Boolean).join(' · ') || 'Claves compatibles')}</small></div>`;
 			})
 			.join('');
 		const choices = [...new Set(d.all_interfaces.map((r) => r.name))].sort();
@@ -245,7 +269,8 @@ class ZabbixFgtMonitor {
 			up = 0,
 			over = 0,
 			phases = 0,
-			good = 0,
+			confirmed = 0,
+			pending = 0,
 			ike = 0,
 			ikeUp = 0,
 			fw = 0,
@@ -272,9 +297,10 @@ class ZabbixFgtMonitor {
 				if (util !== null) measured++;
 				if (util !== null && util >= s.bandwidth_warn) over++;
 			}
+			phases += d.vpnStats.evaluated;
+			confirmed += d.vpnStats.down;
+			pending += d.vpnStats.pending;
 			for (const g of d.vpnGroups.filter((g) => g.phase)) {
-				if (g.rows.length) phases++;
-				if (g.state === 'up') good++;
 				if (g.ikeState !== 'unknown') {
 					ike++;
 					if (g.ikeState === 'up') ikeUp++;
@@ -293,7 +319,7 @@ class ZabbixFgtMonitor {
 			['Equipos con colector activo', ratio(operating, hosts.length)],
 			['WAN activas', ratio(up, wan) + (unknown ? ` · ${unknown} ?` : '')],
 			['WAN sobre umbral / medidas', ratio(over, measured)],
-			['VPN · todas las fases 2 UP', ratio(good, phases)],
+			['VPN caídas / evaluadas', ratio(confirmed, phases) + (pending ? ` · Pendientes ${pending}` : '')],
 			['IKE · activas / medidas', ratio(ikeUp, ike)],
 			['FortiOS · con versiones / medidos', ratio(fw, checked)],
 			['Renovaciones próximas', renewKnown ? renew : '—']

@@ -1,5 +1,6 @@
 """Local management commands for the ZabbixFGT Rocky Linux zipapp."""
 import io
+from datetime import datetime, timedelta
 import json
 import os
 import re
@@ -13,7 +14,77 @@ from zipfile import ZipFile
 REPO = "ysanchezf/ZabbixFGT"
 COMMAND = Path("/usr/local/sbin/zabbixfgt")
 HEADER = b"#!/usr/bin/python3 -I\n"
-COMMANDS = ["install", "uninstall", "repair", "validate", "logs", "config", "health", "status", "diagnose", "backup", "rollback", "check-update", "update", "notify"]
+COMMANDS = ["collectors", "install", "uninstall", "repair", "validate", "logs", "config", "health", "status", "diagnose", "backup", "rollback", "check-update", "update", "notify"]
+
+
+# Only return predefined categories. Zabbix logs may include addresses, URLs and secrets.
+PATTERNS = {
+    "Base de datos": r"database is down|connection to database .*failed|cannot connect to .*database|database error|query failed|deadlock found|too many connections",
+    "Espacio o memoria": r"no space left|out of memory|cannot allocate memory|cannot allocate shared memory|allowed memory size",
+    "SNMP": r"snmp.*(?:error|failed|timeout|timed out|unavailable|not available|disabled|unreachable)|(?:failed|cannot).*snmp|temporarily disabling snmp|disabling snmp",
+    "HTTP o API": r"(?:http|response code|status code).{0,50}(?:401|403|429|5\d\d|error|fail|timeout)|failed to perform http|cannot perform request|ssl certificate problem",
+    "Proxy": r"proxy.*(?:unreachable|unavailable|connection failed|not found|cannot connect)|cannot (?:send|obtain).*proxy",
+    "Demoras": r"timed? ?out|timeout while|poller.*busy|max_children|slow query|execution time .* exceeded",
+    "Ítems": r"became not supported|is not supported|preprocessing failed"
+}
+
+
+def categories(lines):
+    return [name for name, regex in PATTERNS.items() if re.search(regex, lines, re.I)]
+
+
+def recent_file(path, now):
+    """Standard Zabbix file timestamps use local time. Bound I/O even on a busy server."""
+    try:
+        if not path.is_file() or path.is_symlink():
+            return ""
+        with path.open("rb") as log:
+            log.seek(max(0, os.fstat(log.fileno()).st_size - 512_000))
+            lines = log.read(512_000).decode(errors="replace").splitlines()
+    except OSError:
+        return ""
+    lower = (now - timedelta(hours=1)).strftime("%Y%m%d:%H%M%S")
+    upper = now.strftime("%Y%m%d:%H%M%S")
+    return "\n".join(line for line in lines if (m := re.match(r"^\s*\d+:(\d{8}:\d{6})", line))
+                     and lower <= m[1] <= upper)
+
+
+def read_command(*args):
+    try:
+        p = subprocess.run(args, capture_output=True, timeout=5, text=True, errors="replace",
+                           env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"})
+        return p.stdout if p.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def collectors():
+    now = datetime.now()
+    print("Comprobación local de solo lectura ·", now.isoformat(timespec="seconds"))
+    print("Señales de la última hora en una muestra limitada de registros. Pueden afectar a otros equipos.")
+    found = False
+    for service in ("zabbix-server", "zabbix-proxy", "php-fpm", "httpd", "nginx", "mariadb", "mysqld", "postgresql"):
+        info = read_command("systemctl", "show", "-p", "LoadState,ActiveState", service + ".service")
+        state = re.search(r"^ActiveState=(active|failed|inactive|activating|deactivating|reloading)$", info, re.M)
+        if "LoadState=loaded" not in info or not state:
+            continue
+        found |= service.startswith("zabbix-")
+        print(service, "·", state[1])
+        if not (service.startswith("zabbix-") or service == "php-fpm"):
+            continue
+        logs = read_command("journalctl", "-u", service, "--since", "1 hour ago",
+                            "-n", "500", "--no-pager", "--quiet", "-o", "cat")
+        if service.startswith("zabbix-"):
+            logs += "\n" + recent_file(Path("/var/log/zabbix") / (service.replace("-", "_") + ".log"), now)
+        print("  " + (" · ".join(categories(logs)) or
+                      ("Sin patrones conocidos" if logs.strip() else "Sin registros recientes accesibles")))
+    for folder in ("/var", "/var/log", "/var/lib/mysql", "/var/lib/pgsql"):
+        if Path(folder).is_dir():
+            disk = shutil.disk_usage(folder)
+            print(folder, "·", round(100 * disk.free / max(1, disk.total), 1), "% libre")
+    if not found:
+        print("No se detectó un servidor o proxy local mediante systemd. Ejecute collectors en el nodo de recogida.")
+    print("Revise la cola de Zabbix, la última comunicación del proxy y el error de CPU o memoria en Últimos datos.")
 
 
 def notify(version, folder=Path("/var/lib/zabbixfgt")):

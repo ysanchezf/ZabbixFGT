@@ -39,7 +39,14 @@ Fase 2|Phase 2|Fase 2
 Extremo remoto|Remote endpoint|Extremidade remota
 Buscar VPN|Search VPNs|Pesquisar VPN
 Fase 1, fase 2, sede o IP|Phase 1, phase 2, site or IP|Fase 1, fase 2, local ou IP
-VPN con fallos|VPN issues|VPN com falhas
+VPN caídas confirmadas|Confirmed VPN outages|Quedas de VPN confirmadas
+VPN caídas / evaluadas|VPNs down / assessed|VPNs inativas / avaliadas
+Revisar IKE o fase 2|Check IKE or phase 2|Rever IKE ou fase 2
+Caída confirmada|Confirmed outage|Queda confirmada
+Sin confirmar|Unconfirmed|Não confirmado
+F2 inactivas|Inactive phase 2|F2 inativas
+IKE y F2 inconsistentes|Conflicting IKE and phase 2|IKE e F2 inconsistentes
+Reintentar|Retry|Tentar novamente
 VPN parcial|Partial VPN outage|VPN parcial
 Diagnóstico|Diagnostics|Diagnóstico
 Ejecutivo|Executive|Executivo

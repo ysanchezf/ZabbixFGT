@@ -11,7 +11,7 @@ class ZabbixFgtFleet {
 		'WAN ↑',
 		'Uso WAN %',
 		'Proveedor',
-		'VPN ↑',
+		'VPN caídas / evaluadas',
 		'SLA',
 		'HA',
 		'Licencias',
@@ -26,9 +26,13 @@ class ZabbixFgtFleet {
 		const down = levels.filter((s) => ['down', 'not-present', 'lower-down'].includes(s)).length;
 		const traffic = wan.map((r) => ZabbixFgtOps.capacity(v, r).util).filter((x) => x !== null);
 		const peak = traffic.length ? Math.max(...traffic) : null;
-		const vpn = data.vpnGroups.map((g) => g.state);
-		const ikeFault = data.vpnGroups.some((g) => g.ikeState === 'down');
-		const vpnFault = ikeFault || vpn.includes('down') || vpn.includes('partial');
+		const vpn = data.vpnStats;
+		const review =
+			vpn.conflict ||
+			vpn.partial ||
+			vpn.idle ||
+			data.vpnGroups.some((g) => g.ikeState === 'down' && g.outcome === 'unknown');
+		const vpnFault = vpn.down || review;
 		const sla = data.sdwan.map((r) => ZabbixFgtOps.sla(v, r, settings).level);
 		const sync = data.ha.map((r) => {
 			const state = v._num(r.sync);
@@ -56,7 +60,7 @@ class ZabbixFgtFleet {
 			ratio(levels, 'up', 'unknown'),
 			peak,
 			providers || null,
-			ratio(vpn, 'up', 'unknown') ?? v._num(data.vpn_active),
+			ZabbixFgtVpn.count(vpn) + (vpn.pending ? ` · Pendientes ${vpn.pending}` : ''),
 			ratio(sla, 'ok', 'nodata'),
 			ratio(sync, 1, null),
 			data.licenses.length ? alerts : null,
@@ -65,7 +69,8 @@ class ZabbixFgtFleet {
 		const flags = [];
 		if (down) flags.push('wan');
 		if (data.firmwareUpdates > 0) flags.push('firmware');
-		if (vpnFault) flags.push('vpn');
+		if (vpn.down) flags.push('vpn');
+		if (review) flags.push('vpnReview');
 		if (bad) flags.push('sla');
 		if (badSync) flags.push('ha');
 		if (alerts) flags.push('license');
@@ -84,11 +89,15 @@ class ZabbixFgtFleet {
 					label: down
 						? 'WAN caída'
 						: vpnFault
-							? ikeFault
-								? 'IKE caído'
-								: vpn.includes('down')
-									? 'VPN caída'
-									: 'VPN parcial'
+							? vpn.down
+								? 'VPN caída'
+								: vpn.conflict
+									? 'IKE y F2 inconsistentes'
+									: vpn.partial
+										? 'VPN parcial'
+										: vpn.idle
+											? 'F2 inactivas'
+											: 'Revisar IKE'
 							: badSync
 								? 'HA sin sincronizar'
 								: bad
@@ -100,7 +109,8 @@ class ZabbixFgtFleet {
 			else if (
 				health.level === 'ok' &&
 				(levels.includes('unknown') ||
-					vpn.includes('unknown') ||
+					vpn.pending ||
+					vpn.unmapped ||
 					sync.includes(null) ||
 					sla.includes('nodata'))
 			)
@@ -119,6 +129,9 @@ class ZabbixFgtFleet {
 			priority: ['crit', 'warn', 'nodata', 'maintenance', 'ok'].indexOf(health.level),
 			issues: flags.length,
 			stats: {
+				vpnDown: vpn.down,
+				vpnEvaluated: vpn.evaluated,
+				vpnPending: vpn.pending,
 				alive,
 				offline: Number(
 					host.enabled &&
@@ -190,7 +203,8 @@ class ZabbixFgtFleet {
 			['alive', 'ICMP activo'],
 			['offline', 'ICMP caído'],
 			['wan', 'WAN caída'],
-			['vpn', 'VPN con fallos'],
+			['vpn', 'VPN caídas confirmadas'],
+			['vpnReview', 'Revisar IKE o fase 2'],
 			['firmware', 'FortiOS disponible'],
 			['sla', 'Fuera de SLA'],
 			['ha', 'Sin sincronizar'],
@@ -424,8 +438,8 @@ class ZabbixFgtFleet {
 							);
 							if (peers.length !== 1) return '';
 							const dest = peers[0],
-								state = t.ikeState === 'down' ? 'down' : t.state;
-							return `<line class="${state}" x1="${source.x}" y1="${source.y}" x2="${dest.x}" y2="${dest.y}"><title>${v._e(t.name)} · ${state} · IKE ${t.ikeState}</title></line>`;
+								state = ['conflict', 'idle'].includes(t.outcome) ? 'partial' : t.outcome;
+							return `<line class="${state}" x1="${source.x}" y1="${source.y}" x2="${dest.x}" y2="${dest.y}"><title>${v._e(t.name)} · ${ZabbixFgtVpn.outcomes[t.outcome]} · IKE ${t.ikeState}</title></line>`;
 						})
 						.join('')
 				)

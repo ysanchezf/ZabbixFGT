@@ -52,7 +52,7 @@ def plan(root, package, laka_only):
         print("LAKA 2.0 no detectado. Se omite.")
     if not laka_only:
         version = installed(root, ZFG, ZFG)
-        if version in ("1.4", "1.5.0", "1.5.1", "1.6.0", "2.1.0", "2.1.1", "2.1.2"):
+        if version in ("1.4", "1.5.0", "1.5.1", "1.6.0", "2.1.0", "2.1.1", "2.1.2", "2.2.0"):
             for name in package.namelist():
                 if name.startswith(ZFG + "/"):
                     path = checked(root, name)
@@ -170,6 +170,8 @@ def main():
         parser.error("Use el comando de gestión por separado.")
     if args.key and args.command != "rollback":
         parser.error("Solo rollback admite el nombre de respaldo.")
+    if args.command == "collectors":
+        return manage.collectors()
     if os.geteuid() != 0:
         raise SystemExit("Ejecute el instalador con sudo.")
     os.umask(0o022)
@@ -201,7 +203,7 @@ def main():
                     if CSS in updates:
                         print("Se aplicará el ajuste de diseño de LAKA 2.0.")
                     if any(name.startswith(ZFG + "/") for name in updates):
-                        print("Se actualizará ZabbixFGT a la versión 2.2.0.")
+                        print("Se actualizará ZabbixFGT a la versión 2.2.1.")
                     verify = None
                     if any(name.startswith(ZFG + "/") for name in updates):
                         source = manage.embedded(package, ZFG)

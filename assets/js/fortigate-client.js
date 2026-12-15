@@ -11,25 +11,53 @@ class ZabbixFgtClient {
 		this.cache.clear();
 	}
 
-	async request(mode, hostid, extra = {}, signal = this.abort.signal) {
+	// All requests use the widget's session. Never display arbitrary response bodies or exception text.
+	static async post(widget, fields, signal, timeout = 30000) {
 		const url = new URL('zabbix.php', location.href);
-		url.searchParams.set('action', `widget.${this.widget._type}.view`);
-		const response = await fetch(url, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({
-				...this.widget.getUpdateRequestData(),
-				fg_mode: mode,
-				fg_hostid: hostid,
-				...extra
-			}),
-			signal
-		});
-		if (!response.ok) throw new Error('Error de conexión con Zabbix');
-		const result = await response.json();
-		if (!result.fortigate || result.error || result.fortigate.unavailable) {
-			throw new Error('Consulta no disponible');
+		url.searchParams.set('action', `widget.${widget._type}.view`);
+		const ctrl = new AbortController();
+		const cancel = () => ctrl.abort();
+		if (signal.aborted) cancel();
+		signal.addEventListener('abort', cancel, { once: true });
+		const timer = setTimeout(cancel, timeout);
+		try {
+			const response = await fetch(url, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ ...widget.getUpdateRequestData(), ...fields }),
+				signal: ctrl.signal
+			});
+			if (!response.ok)
+				throw new ZabbixFgtQueryError(
+					`HTTP ${response.status}. ${[401, 403].includes(response.status) ? 'Revise la sesión y los permisos.' : 'Revise el servidor web y PHP-FPM.'}`
+				);
+			return await response.json();
+		} catch (error) {
+			if (signal.aborted || error instanceof ZabbixFgtQueryError) throw error;
+			if (ctrl.signal.aborted)
+				throw new ZabbixFgtQueryError(
+					'Zabbix tardó demasiado en responder. Revise el servidor web y PHP-FPM.'
+				);
+			if (error instanceof SyntaxError)
+				throw new ZabbixFgtQueryError(
+					'Respuesta no válida de Zabbix. Compruebe la sesión y el registro de PHP.'
+				);
+			throw new ZabbixFgtQueryError('No se pudo conectar con el frontend de Zabbix.');
+		} finally {
+			clearTimeout(timer);
+			signal.removeEventListener('abort', cancel);
 		}
+	}
+
+	async request(mode, hostid, extra = {}, signal = this.abort.signal) {
+		const result = await ZabbixFgtClient.post(
+			this.widget,
+			{ fg_mode: mode, fg_hostid: hostid, ...extra },
+			signal,
+			mode === 'report' ? 90000 : 30000
+		);
+		if (!result?.fortigate || result.error || result.fortigate.unavailable)
+			throw new ZabbixFgtQueryError('Consulta no disponible. Revise los ítems y permisos en Zabbix.');
 		return result.fortigate;
 	}
 
@@ -68,3 +96,5 @@ class ZabbixFgtClient {
 		return data;
 	}
 }
+
+class ZabbixFgtQueryError extends Error {}
