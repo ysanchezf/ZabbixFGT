@@ -186,8 +186,9 @@ class ZabbixFgtVpn {
 				cards +
 				v._empty(
 					'Sin túneles descubiertos',
-					'El contador general puede existir aunque el descubrimiento no exponga el nombre de cada túnel.'
-				)
+					'El contador IPsec activo no identifica fases 1 ni confirma caídas. Revise vpn.tunnel.walk y vpn.tunnel.discovery.'
+				) +
+				ZabbixFgtMonitor.discoveryPanel('vpn')
 			);
 		const s = d.vpnStats,
 			groups = d.vpnGroups.filter((g) => g.phase),

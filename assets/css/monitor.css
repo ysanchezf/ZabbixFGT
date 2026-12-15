@@ -151,3 +151,43 @@
 .zfg-audit .zfg-check small {
 	word-break: break-word;
 }
+
+.zfg-discovery {
+	grid-column: 1 / -1;
+	overflow-wrap: anywhere;
+}
+.zfg-discovery [data-discovery-body] {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+	gap: 10px;
+	margin-top: 10px;
+}
+.zfg-discovery article {
+	padding: 12px;
+	background: var(--zfg-panel-soft);
+	border: 1px solid var(--zfg-border);
+	border-radius: 8px;
+	font-size: 11px;
+	line-height: 1.65;
+}
+.zfg-discovery article strong {
+	display: block;
+	font-size: 13px;
+	margin-bottom: 5px;
+}
+.zfg-discovery-note {
+	color: var(--zfg-amber);
+	margin-top: 6px;
+}
+.zfg-main .zfg-fleet button.zfg-inspect {
+	color: var(--zfg-muted);
+	font-size: 11px;
+	background: none;
+	border: 0;
+	text-decoration: underline dotted;
+	text-underline-offset: 3px;
+	padding: 2px;
+}
+.zfg-main .zfg-fleet button.zfg-inspect:hover {
+	color: var(--zfg-accent);
+}

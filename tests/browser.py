@@ -83,6 +83,14 @@ def respond(route):
                 for n in range(61)
             ]
         result = dict(history=history, until=now, partial=False)
+    elif body["fg_mode"] == "discovery":
+        counts = dict(enabled=0, unsupported=0, disabled=7, lost=5, lld_disabled=5)
+        result = dict(hostid=body["fg_hostid"], sources=[
+            dict(name="Interfaces SNMP", master="net.if.walk", master_status="Habilitado",
+                 rule="net.if.discovery", rule_status="Habilitado", prefix="net.if.status[", counts=counts),
+            dict(name="VPN SNMP", master="vpn.tunnel.walk", master_status="Tiempo agotado",
+                 rule="vpn.tunnel.discovery", rule_status="Habilitado", prefix="vpn.tunnel.status[", counts=counts)
+        ])
     elif body["fg_mode"] == "events":
         result = dict(events=hosts[0]['problems'], total=21, page=body['fg_page'])
     elif body["fg_mode"] == "report":
@@ -501,7 +509,30 @@ with sync_playwright() as tool:
     }""")
     page.locator('[data-retry]').click()
     expect(page.locator('.zfg-header')).to_contain_text('192.0.2.8')
-    page.evaluate("window.fetch=window.realFetch;widget.onDeactivate()")
+    page.evaluate(r"""() => {
+        window.fetch=window.realFetch;
+        const h=widget._payload.hosts[0];
+        h.items=h.items.filter(it=>!/^(net\.if\.|sdwan_health\.|vpn\.tunnel\.status|zfg\.ike\.|zfg\.vpn\.)/.test(it.key_));
+        for(const it of h.items)it.lastclock=widget._now()-30;
+        h.items.find(it=>it.key_.startsWith('vpn.tunnel.active')).lastvalue='142';
+        widget._selected_tab='overview';
+        refresh();
+    }""")
+    expect(page.locator('[data-vpn-open] strong')).to_have_text('—')
+    page.locator('[data-vpn-open]').click()
+    expect(page.locator('.zfg-content')).to_contain_text("142")
+    expect(page.locator('[data-discovery]')).to_contain_text("Tiempo agotado")
+    expect(page.locator('[data-discovery]')).not_to_contain_text("net.if.walk")
+    page.locator('[data-tab="interfaces"]').click()
+    expect(page.locator('[data-discovery]')).to_contain_text("Deshabilitados por descubrimiento 5")
+    expect(page.locator('[data-discovery]')).not_to_contain_text("vpn.tunnel.walk")
+    page.locator('.zfg-fleet-button').click()
+    expect(page.locator('.zfg-fleet')).to_contain_text('Sin selectores')
+    page.locator('[data-inspect]').first.click()
+    expect(page.locator('.zfg-audit')).to_contain_text('net.if.walk')
+    expect(page.locator('.zfg-audit')).to_contain_text('vpn.tunnel.discovery')
+    print("OK: active IPsec counter, missing objects, LLD diagnostics and drill-down")
+    page.evaluate("widget.onDeactivate()")
     print("OK: stale data, incomplete detail, HTTP failure and retry")
     assert not errors, errors
     print("OK: overview, filters, history, modal, SD-WAN, fleet, search, lazy detail")

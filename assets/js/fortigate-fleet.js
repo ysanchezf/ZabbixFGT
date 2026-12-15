@@ -27,6 +27,14 @@ class ZabbixFgtFleet {
 		const traffic = wan.map((r) => ZabbixFgtOps.capacity(v, r).util).filter((x) => x !== null);
 		const peak = traffic.length ? Math.max(...traffic) : null;
 		const vpn = data.vpnStats;
+		const active = v._num(data.vpn_active);
+		const absent = {
+			7: !wan.length ? (data.discoveredInterfaces ? 'Sin WAN asignada' : 'Sin interfaces') : null,
+			8: wan.length && peak === null ? 'Sin tasa o capacidad' : null,
+			10: !vpn.total ? (vpn.unmapped ? 'Sin fase 1' : active > 0 ? 'Sin selectores' : null) : null,
+			11: !data.sdwan.length ? 'Sin sondas' : null,
+			12: !data.ha.length && [2, 3].includes(v._num(data.ha_mode)) ? 'Sin miembros' : null
+		};
 		const review =
 			vpn.conflict ||
 			vpn.partial ||
@@ -109,6 +117,7 @@ class ZabbixFgtFleet {
 			else if (
 				health.level === 'ok' &&
 				(levels.includes('unknown') ||
+					(active > 0 && !data.vpns.length) ||
 					vpn.pending ||
 					vpn.unmapped ||
 					sync.includes(null) ||
@@ -123,6 +132,7 @@ class ZabbixFgtFleet {
 			health,
 			site,
 			values,
+			absent,
 			flags,
 			peak,
 			down,
@@ -283,6 +293,8 @@ class ZabbixFgtFleet {
 							return `<td>${value == null ? '—' : v._fmt(value)} ${ZabbixFgtEnterprise.spark(v, r.host)}</td>`;
 						if (i === 1)
 							return `<td><span class="zfg-health ${r.health.level}">${e(value)}</span></td>`;
+						if (r.absent[i])
+							return `<td><button class="zfg-inspect" data-inspect="${e(r.host.hostid)}" title="Abrir diagnóstico">${r.absent[i]}</button></td>`;
 						const flag = {
 							7: 'wan',
 							8: 'load',
@@ -305,6 +317,13 @@ class ZabbixFgtFleet {
 						state.desc = state.sort === col ? !state.desc : false;
 						state.sort = col;
 						paint();
+					})
+			);
+			body.querySelectorAll('[data-inspect]').forEach(
+				(b) =>
+					(b.onclick = () => {
+						this.leave(v);
+						v._showHost(b.dataset.inspect, 'audit');
 					})
 			);
 			body.querySelectorAll('[data-select]').forEach(

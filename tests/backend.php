@@ -5,6 +5,7 @@ use Modules\ObserniaFortiGateOverview\Includes\ProblemService;
 use Modules\ObserniaFortiGateOverview\Actions\WidgetView;
 
 require __DIR__.'/../includes/SiteConfig.php';
+require __DIR__.'/../includes/DiscoveryStatus.php';
 require __DIR__.'/../includes/ReportService.php';
 require __DIR__.'/../includes/HistoryService.php';
 require __DIR__.'/../includes/ProblemService.php';
@@ -137,7 +138,7 @@ API::$handlers['Item'] = function ($q) use ($items, &$queries) {
 API::$handlers['History'] = fn() => throw new RuntimeException('Unexpected history request');
 $widget = new WidgetView();
 $summary = $widget->run([]);
-check($summary['hosts'][0]['detail'] && !$summary['hosts'][1]['detail'] && isset($queries[2]['filter']['key_'])
+check($summary['hosts'][0]['detail'] && !$summary['hosts'][1]['detail'] && $queries[2]['output'] === ['itemid', 'key_'] && $queries[3]['itemids'] === ['10']
 	&& $queries[1]['itemids'] === ['10'], 'summary skips raw JSON and other host details');
 check($summary['hosts'][0]['problem_count'] === 202 && count($summary['hosts'][0]['problems']) === 5,
 	'full counts, five visible events');
@@ -153,7 +154,7 @@ check($widget->run([])['hosts'][0]['problem_count'] === null, 'failed query is d
 
 $original = API::$handlers['Item'];
 API::$handlers['Item'] = static function($q) use ($original) {
-	if ($q['output'] === ['itemid', 'key_']) {
+	if ($q['output'] === ['itemid', 'key_'] && (string) $q['hostids'][0] === '1') {
 		return false;
 	}
 	return $original($q);
@@ -162,6 +163,66 @@ $fallback = $widget->run([]);
 check($fallback['hosts'][0]['query_failed'] && !$fallback['hosts'][1]['query_failed']
 	&& count($fallback['hosts'][1]['items']) > 0, 'failed detail keeps the rest of the fleet available');
 check($widget->run(['fg_mode'=>'detail','fg_hostid'=>'1'])['unavailable'], 'failed detail never becomes empty success');
+// Read the same operational keys on every host without relying on prefix search.
+$keys = ['fgate.cpu.util', 'net.if.status[ifOperStatus.7]', 'sdwan_health.state[fgVWLHealthCheckLinkState.2.7]',
+	'vpn.tunnel.status[fgVpnTunEntStatus.7]', 'ha.sync.status[fgHaStatsSyncStatus.1]', 'zfg.vpn.phase[7]',
+	'zfg.ike.status["Office"]', 'fgate.netif.in[wan1]', 'fgate.sdwan_health.status["1.2"]'];
+$hidden = ['net.if.walk', 'vpn.tunnel.walk', 'zfg.ike.raw', 'fgate.netif.get_data[wan1]', 'fgate.netif.data_errors'];
+API::$handlers['Item'] = static function ($q) use ($keys, $hidden) {
+	$out = [];
+	foreach ($q['hostids'] as $id) {
+		foreach (array_merge($keys, $hidden) as $n => $key) {
+			$itemid = (string) ($id * 100 + $n);
+			if (isset($q['itemids']) && !in_array($itemid, $q['itemids'], true)) {
+				continue;
+			}
+			$out[] = ['itemid' => $itemid, 'hostid' => (string) $id, 'key_' => $key,
+				'lastclock' => 42, 'lastvalue' => 1, 'state' => 0];
+		}
+	}
+	return $out;
+};
+foreach (['1','2'] as $sid) {
+	$rows = $widget->run(['fg_hostid' => $sid])['hosts'];
+	foreach ($rows as $row) {
+		check(array_column($row['items'], 'key_') === $keys && !$row['query_failed'],
+			'operational keys match after changing selected device');
+	}
+}
+
+check($widget->run(['fg_mode' => 'discovery', 'fg_hostid' => '3'])['unavailable'], 'discovery requires widget scope');
+API::$handlers['DiscoveryRule'] = static fn($q) => [
+	['key_' => 'net.if.discovery', 'status' => '0', 'state' => '0', 'error' => ''],
+	['key_' => 'vpn.tunnel.discovery', 'status' => '1', 'state' => '0', 'error' => 'SECRET']
+];
+API::$handlers['Item'] = static function ($q) {
+	if ($q['hostids'] !== ['1'] || in_array('lastvalue', $q['output'])) {
+		throw new Error('Unexpected scope or raw data read');
+	}
+	if (isset($q['selectDiscoveryData'])) {
+		return [
+			['key_' => 'net.if.status[ifOperStatus.1]', 'status' => '1', 'state' => '0',
+				'discoveryData' => ['status' => '1', 'disable_source' => '1']],
+			['key_' => 'net.if.status[ifOperStatus.2]', 'status' => '0', 'state' => '1'],
+			['key_' => 'net.if.status[ifOperStatus.3]', 'status' => '0', 'state' => '0'],
+			['key_' => 'net.if.in[ifHCInOctets.3]', 'status' => '0', 'state' => '0']
+		];
+	}
+	return [['key_' => 'net.if.walk', 'status' => '0', 'state' => '0'],
+		['key_' => 'vpn.tunnel.walk', 'status' => '0', 'state' => '1', 'error' => 'Timeout SECRET']];
+};
+$audit = $widget->run(['fg_mode' => 'discovery', 'fg_hostid' => '1']);
+$sources = array_column($audit['sources'], null, 'rule');
+check($sources['net.if.discovery']['counts'] === ['enabled' => 1, 'disabled' => 1, 'unsupported' => 1,
+	'lost' => 1, 'lld_disabled' => 1], 'discovery distinguishes lost, disabled and unsupported items');
+check($sources['vpn.tunnel.discovery']['master_status'] === 'Tiempo agotado'
+	&& $sources['vpn.tunnel.discovery']['rule_status'] === 'Deshabilitado'
+	&& !str_contains(json_encode($audit), 'SECRET'), 'diagnostic labels never expose raw error text');
+API::$handlers['DiscoveryRule'] = static fn() => false;
+API::$handlers['Item'] = static fn() => false;
+$audit = $widget->run(['fg_mode' => 'discovery', 'fg_hostid' => '1']);
+check($audit['sources'][0]['counts'] === null && $audit['sources'][0]['rule_status'] === 'Consulta no disponible',
+	'API failures never become a successful count of zero');
 $batch_sizes = [];
 API::$handlers['Item'] = static function($q) use (&$batch_sizes) {
 	if (!isset($q['itemids'])) {

@@ -18,6 +18,15 @@ Problemas|Problems|Problemas
 Seguridad|Security|Segurança
 Sensores|Sensors|Sensores
 Estado|Status|Estado
+Sin WAN asignada|No WAN assigned|Sem WAN atribuída
+Sin interfaces|No interfaces|Sem interfaces
+Sin tasa o capacidad|Missing traffic or capacity|Sem tráfego ou capacidade
+Sin fase 1|No phase 1 mapping|Sem fase 1
+Sin selectores|No selectors|Sem seletores
+Sin sondas|No probes|Sem sondas
+Sin miembros|No members|Sem membros
+Abrir diagnóstico|Open diagnostics|Abrir diagnóstico
+Descubrimiento de recursos|Resource discovery|Descoberta de recursos
 Sede|Site|Local
 Modelo|Model|Modelo
 Proveedor|Provider|Provedor
@@ -121,7 +130,7 @@ Sin coordenadas|No coordinates|Sem coordenadas`
 	static translate(root, language) {
 		if (language === 'es' || !root) return;
 		const replace = (s) => {
-			const key = s.trim().replace(/ [↑↓]$/, '');
+			const key = s.trim().replace(/ [↑↓▴▾]$/, '');
 			const word = this.words.get(key)?.[language === 'en' ? 0 : 1];
 			return word ? s.replace(key, word) : s;
 		};

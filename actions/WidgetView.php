@@ -12,6 +12,7 @@ use API;
 use CControllerDashboardWidgetView;
 use CControllerResponseData;
 
+use Modules\ObserniaFortiGateOverview\Includes\DiscoveryStatus;
 use Modules\ObserniaFortiGateOverview\Includes\HistoryService;
 use Modules\ObserniaFortiGateOverview\Includes\ProblemService;
 
@@ -65,13 +66,13 @@ class WidgetView extends CControllerDashboardWidgetView {
 		'vm.memory.util[memoryUsedPercentage.0]', 'fgate.memory.util',
 		'system.uptime[fgSysUpTime.0]', 'fgate.uptime', 'net.ipv4.sessions[fgSysSesCount.0]',
 		'system.hw.model', 'fgate.device.model', 'system.hw.firmware', 'fgate.device.firmware',
-		'vpn.tunnel.active[fgVpnTunnelUpCount.0]', 'fgate.device.firmwares_avail'
+		'vpn.tunnel.active[fgVpnTunnelUpCount.0]', 'fgate.device.firmwares_avail', 'ha.mode[fgHaSystemMode.0]'
 	];
 
 	protected function init(): void {
 		parent::init();
 		$this->addValidationRules([
-			'fg_mode' => 'in summary,detail,history,events,report',
+			'fg_mode' => 'in summary,detail,history,events,report,discovery',
 			'fg_batch' => 'in 0,1',
 			'fg_page' => 'int32|ge 1|le 100000',
 			'fg_dashboard' => 'in 0,1',
@@ -127,6 +128,9 @@ class WidgetView extends CControllerDashboardWidgetView {
 				$payload = ['unavailable' => true];
 			}
 		}
+		elseif ($mode === 'discovery') {
+			$payload = ['hostid' => $selected, 'sources' => DiscoveryStatus::read($selected)];
+		}
 		elseif ($mode === 'events') {
 			try {
 				$events = ProblemService::byHost([$selected])[$selected] ?? [];
@@ -157,7 +161,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			return null;
 		}
 		$value = trim((string) @file_get_contents($file, false, null, 0, 64));
-		return preg_match('/^\d+\.\d+\.\d+$/D', $value) && version_compare($value, '2.2.1', '>') ? $value : null;
+		return preg_match('/^\d+\.\d+\.\d+$/D', $value) && version_compare($value, '2.2.2', '>') ? $value : null;
 	}
 
 	private function hosts(array $ids, string $selected): array {
@@ -189,34 +193,31 @@ class WidgetView extends CControllerDashboardWidgetView {
 			$failed[$selected] = true;
 			$others[] = $selected;
 		}
-		if ($others) {
-			// Current status and rates only. Never fetch policy data, raw walks or history for the fleet.
-			$prefixes = [
-				'net.if.status[', 'net.if.in[', 'net.if.out[', 'net.if.speed[',
-				'fgate.netif.status[', 'fgate.netif.in[', 'fgate.netif.out[', 'fgate.netif.speed[',
-				'vpn.tunnel.status[', 'vpn.tunnel.in[', 'vpn.tunnel.out[', 'ha.primary.serialnumber[',
-				'ha.hostname[', 'ha.sync.status[', 'ha.serialnumber[', 'zfg.sdwan.active',
-				'zfg.ike.status[', 'zfg.vpn.peer[', 'zfg.vpn.phase[', 'zfg.ha.synced[', 'fgate.service.expire[', 'fgate.service.license[',
-				'sdwan_health.state[', 'fgate.sdwan_health.status['
-			];
-			foreach (['latency', 'jitter', 'loss'] as $metric) {
-				$prefixes[] = 'sdwan_health.'.$metric.'[';
-				$prefixes[] = 'fgate.sdwan_health.'.$metric.'[';
+		// Match discovered items by the same metadata path as detail, then read only dashboard values.
+		foreach (array_chunk($others, 10) as $batch) {
+			try {
+				$rows = $this->deviceItems($batch, false);
 			}
-			foreach (array_chunk($others, 10) as $batch) {
-				foreach ([['filter' => ['key_' => self::SUMMARY_KEYS]],
-						['search' => ['key_' => $prefixes], 'searchByAny' => true, 'startSearch' => true]] as $options) {
+			catch (\Exception $e) {
+				// Do not discard healthy neighbours if one device changed during the read.
+				$rows = [];
+				foreach ($batch as $id) {
 					try {
-						foreach ($this->items(['hostids' => $batch] + $options) as $item) {
-							$by_host[$item['hostid']][] = $item;
-						}
+						array_push($rows, ...$this->deviceItems([$id], false));
 					}
 					catch (\Exception $e) {
-						foreach ($batch as $id) {
-							$failed[$id] = true;
+						$failed[$id] = true;
+						try {
+							array_push($rows, ...$this->items(['hostids' => [$id], 'filter' => ['key_' => self::SUMMARY_KEYS]]));
+						}
+						catch (\Exception $e) {
+							// The host remains visible with query_failed set.
 						}
 					}
 				}
+			}
+			foreach ($rows as $item) {
+				$by_host[$item['hostid']][] = $item;
 			}
 		}
 		try {
@@ -266,10 +267,31 @@ class WidgetView extends CControllerDashboardWidgetView {
 	}
 
 	private function detail(string $id): array {
-		// Select metadata first: skip raw walks, HTTP JSON and per-policy data before reading values.
+		return $this->deviceItems([$id], true);
+	}
+
+	private static function displayKey(string $key, bool $detail): bool {
+		if (str_contains($key, '.walk') || str_contains($key, '.get_data')
+				|| str_contains($key, '.data_errors') || $key === 'zfg.ike.raw') {
+			return false;
+		}
+		if (in_array($key, self::SUMMARY_KEYS, true) || $key === 'zfg.sdwan.active') {
+			return true;
+		}
+		if (preg_match('/^(?:(?:net\.if|fgate\.netif)\.(?:status|in|out|speed|type|adminstatus|admin_status)'
+				.'|(?:fgate\.)?sdwan_health\.(?:state|status|latency|jitter|loss)'
+				.'|vpn\.tunnel\.(?:status|in|out)|zfg\.(?:ike\.status|vpn\.(?:peer|phase)|ha\.synced)'
+				.'|ha\.(?:primary\.serialnumber|hostname|sync\.status|serialnumber)'
+				.'|fgate\.service\.(?:expire|license))\[/', $key)) {
+			return true;
+		}
+		return $detail && preg_match('/^(?:zfg|system\.hw|vm\.memory|vfs\.fs|net\.if|vpn|ips|ha|hw\.sensor|sdwan_health|vdom|fgate\.(?:device|memory|fs|netif|sdwan_health|service))\./', $key);
+	}
+
+	private function deviceItems(array $hosts, bool $detail): array {
 		$rows = API::Item()->get([
 			'output' => ['itemid', 'key_'],
-			'hostids' => [$id],
+			'hostids' => $hosts,
 			'filter' => ['status' => 0]
 		]);
 		if (!is_array($rows)) {
@@ -277,18 +299,14 @@ class WidgetView extends CControllerDashboardWidgetView {
 		}
 		$ids = [];
 		foreach ($rows as $row) {
-			$key = $row['key_'];
-			if (str_contains($key, '.walk') || str_contains($key, '.get_data') || $key === 'zfg.ike.raw') {
-				continue;
-			}
-			if (in_array($key, self::SUMMARY_KEYS, true)
-					|| preg_match('/^(?:zfg|system\.hw|vm\.memory|vfs\.fs|net\.if|vpn|ips|ha|hw\.sensor|sdwan_health|vdom|fgate\.(?:device|memory|fs|netif|sdwan_health|service))\./', $key)) {
+			if (self::displayKey($row['key_'], $detail)) {
 				$ids[] = $row['itemid'];
 			}
 		}
+		unset($rows);
 		$items = [];
 		foreach (array_chunk($ids, 500) as $batch) {
-			$values = $this->items(['hostids' => [$id], 'itemids' => $batch]);
+			$values = $this->items(['hostids' => $hosts, 'itemids' => $batch]);
 			if (count($values) !== count($batch)) {
 				throw new \RuntimeException('Incomplete item response');
 			}

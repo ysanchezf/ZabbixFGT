@@ -202,11 +202,11 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		this._translate(root);
 	}
 
-	_showHost(hostid) {
+	_showHost(hostid, tab = 'overview') {
 		ZabbixFgtFleet.leave(this);
 		this._paintFleet = null;
 		this._selected_hostid = hostid;
-		this._selected_tab = 'overview';
+		this._selected_tab = tab;
 		this._fleet = false;
 		this._renderWidget();
 		this._restartHostRotation();
@@ -457,12 +457,14 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			kpis.push(
 				this._numberCard('Sesiones activas', this._num(data.sessions), data.sessions, 'Sesiones IPv4')
 			);
-		if (settings.show_vpn && data.vpnGroups.length) {
+		if (settings.show_vpn && (data.vpnGroups.length || data.vpn_active)) {
 			const s = data.vpnStats;
 			const level = s.down ? 'crit' : !s.evaluated || s.pending || s.unmapped ? 'nodata' : 'ok';
 			const note = s.total
 				? `Evaluadas · ${s.evaluated} de ${s.total} · Pendientes · ${s.pending}`
-				: 'Faltan asociaciones de fase 1';
+				: data.vpns.length
+					? 'Faltan asociaciones de fase 1'
+					: 'Sin selectores. Ver diagnóstico';
 			kpis.push(
 				`<button class="zfg-kpi ${level}" data-vpn-open><div class="zfg-kpi-head"><span>VPN caídas confirmadas</span><b class="zfg-dot ${level}"></b></div><strong>${s.evaluated ? s.down : '—'}</strong><p>${note}</p></button>`
 			);
@@ -493,7 +495,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 					<div class="zfg-wan-editor" hidden><label>Interfaces adicionales de <strong>${this._e(host.name)}</strong><input type="text" data-wan-editor-input value="${this._e([...this._hostWanSet(host.hostid)].join(', '))}" placeholder="port1, port12, x4"></label><small>Separe los nombres con comas. Esta selección sólo afecta a este firewall y se conserva al recargar.</small><div><button data-wan-editor-save>Guardar</button><button data-wan-editor-clear>Limpiar</button><button data-wan-editor-cancel>Cancelar</button></div></div>
 					${data.wan_excluded.length ? `<p class="zfg-wan-note">SD-WAN excluidas por {$FGT.EXCLUDE} · ${this._e(data.wan_excluded.join(', '))}</p>` : ''}
 					${data.wan_hidden.length ? `<p class="zfg-wan-note">SD-WAN ocultas por el filtro local de Interfaces · ${this._e(data.wan_hidden.join(', '))}</p>` : ''}
-					${wan.length ? wan.map((row) => this._wanCard(row, settings)).join('') : this._empty('No se identificaron interfaces WAN', 'Revise las exclusiones o añada nombres en Configurar WAN.')}
+					${wan.length ? wan.map((row) => this._wanCard(row, settings)).join('') : this._empty('No se identificaron interfaces WAN', data.discoveredInterfaces ? 'Revise las exclusiones o añada nombres en Configurar WAN.' : 'Sin ítems de interfaz visibles. Consulte Interfaces → Descubrimiento de recursos.')}
 				</article>
 				<article class="zfg-panel"><div class="zfg-panel-title"><div><h3>Estado operativo</h3><p>Disponibilidad, plataforma y eventos</p></div></div>
 					<div class="zfg-facts">
@@ -540,6 +542,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 				<div class="zfg-map-controls"><div class="zfg-map-summary"><span><i class="up"></i>${up} UP</span><span><i class="down"></i>${down} DOWN</span><span><i class="expected"></i>${expected} esperadas</span><span><i class="errors"></i>${errors} con errores</span>${data.hidden_interfaces ? `<span>${data.hidden_interfaces} ocultas</span>` : ''}${data.grouped_interfaces ? `<span>${data.grouped_interfaces} agrupadas</span>` : ''}</div><button class="zfg-config-button" data-interface-editor-toggle>⚙ Filtrar mapa</button></div>
 			</div>
 			${this._interfaceEditor(data)}
+ ${!rows.length ? (data.discoveredInterfaces ? '<p>Hay interfaces ocultas. Revise Filtrar y la macro de exclusión del equipo.</p>' : ZabbixFgtMonitor.discoveryPanel('interfaces')) : ''}
 			<div class="zfg-map-filters">
 				${[
 					['up', 'UP'],
@@ -648,6 +651,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		);
 		return `<article class="zfg-panel zfg-wide"><div class="zfg-panel-title"><div><h3>Interfaces de red</h3><p>WAN destacadas, tráfico, velocidad y errores</p></div><div class="zfg-panel-actions"><span class="zfg-chip">${rows.length} visibles</span><button class="zfg-config-button" data-interface-editor-toggle>⚙ Filtrar</button></div></div>
 			${this._interfaceEditor(data)}
+ ${!rows.length ? (data.discoveredInterfaces ? '<p>Hay interfaces ocultas. Revise Filtrar y la macro de exclusión del equipo.</p>' : ZabbixFgtMonitor.discoveryPanel('interfaces')) : ''}
 			<div class="zfg-table-wrap"><table class="zfg-table"><thead><tr><th>Interfaz</th><th>Tipo</th><th>Estado</th><th>Velocidad</th><th>Entrada</th><th>Salida</th><th>Utilización</th><th>Errores</th></tr></thead><tbody>
 			${rows
 				.map((row) => {
@@ -858,6 +862,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			ha_auto_sync: exact['ha.auto.sync[fgHaAutoSync.0]']
 		});
 		const interfaces = Object.values(groups.interfaces);
+		d.discoveredInterfaces = interfaces.length;
 		const members = ZabbixFgtOps.sdwanMembers(interfaces, Object.values(groups.sdwan));
 		d.all_interfaces = interfaces
 			.filter((row) => !exclude.has(row.name.trim().toLowerCase()))

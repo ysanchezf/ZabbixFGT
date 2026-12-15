@@ -1,5 +1,12 @@
 # Cambios
 
+## 2.2.2
+
+- Usa la misma selección de métricas operativas en la tabla y en el detalle de cada equipo. Mantiene los límites por lote y separa los errores por host.
+- Añade una comprobación de solo lectura de maestros, reglas y recursos de interfaces, IPsec, SD-WAN y HA. Identifica elementos perdidos y deshabilitados por descubrimiento en Zabbix 8.
+- Permite abrir el diagnóstico desde celdas sin datos. Distingue recuentos IPsec activos, selectores y VPN evaluadas.
+- Incluye pruebas con datos incompletos, cambios de equipo, restricciones de acceso, redacción de errores y actualización desde 2.2.1.
+
 ## 2.2.1
 
 - Confirma una caída completa solo con IKE y todas las fases 2 asociadas inactivas. Separa los selectores sin fase 1, los grupos pendientes, los estados parciales y las contradicciones. Unifica el criterio en el resumen, la flota, el mapa y el panel ejecutivo.

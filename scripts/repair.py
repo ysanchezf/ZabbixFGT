@@ -52,7 +52,7 @@ def plan(root, package, laka_only):
         print("LAKA 2.0 no detectado. Se omite.")
     if not laka_only:
         version = installed(root, ZFG, ZFG)
-        if version in ("1.4", "1.5.0", "1.5.1", "1.6.0", "2.1.0", "2.1.1", "2.1.2", "2.2.0"):
+        if version in ("1.4", "1.5.0", "1.5.1", "1.6.0", "2.1.0", "2.1.1", "2.1.2", "2.2.0", "2.2.1"):
             for name in package.namelist():
                 if name.startswith(ZFG + "/"):
                     path = checked(root, name)
@@ -203,7 +203,7 @@ def main():
                     if CSS in updates:
                         print("Se aplicará el ajuste de diseño de LAKA 2.0.")
                     if any(name.startswith(ZFG + "/") for name in updates):
-                        print("Se actualizará ZabbixFGT a la versión 2.2.1.")
+                        print("Se actualizará ZabbixFGT a la versión 2.2.2.")
                     verify = None
                     if any(name.startswith(ZFG + "/") for name in updates):
                         source = manage.embedded(package, ZFG)

@@ -114,6 +114,90 @@ class ZabbixFgtMonitor {
 		return notes;
 	}
 
+	static discoveryPanel(scope = 'all') {
+		return `<section class="zfg-panel zfg-discovery" data-discovery="${scope}"><h3>Descubrimiento de recursos</h3>
+ <p>Se comprueban los ítems maestros y las reglas de Zabbix. Habilitado indica configuración, no confirma una lectura reciente.</p>
+ <div data-discovery-body role="status">Consultando Zabbix…</div></section>`;
+	}
+
+	static findings(v, h, source) {
+		const c = source.counts;
+		const items = (h.items || []).filter((it) => it.key_.startsWith(source.prefix));
+		const limit =
+			source.prefix === 'zfg.vpn.phase['
+				? Math.max(125, v._settings(h).stale_minutes)
+				: v._settings(h).stale_minutes;
+		const fresh = items.filter(
+			(it) =>
+				!Number(it.state) &&
+				Number(it.lastclock) > 0 &&
+				it.lastclock <= v._now() + 60 &&
+				v._now() - it.lastclock <= limit * 60 &&
+				String(it.lastvalue ?? '').trim()
+		).length;
+		let note = '';
+		if (source.master_status !== 'Habilitado')
+			note = 'Revise el ítem maestro en Recopilación de datos → Equipos → Ítems.';
+		else if (source.rule_status !== 'Habilitado')
+			note = 'Revise la regla en Recopilación de datos → Equipos → Descubrimiento.';
+		else if (!c) note = 'No se pudieron consultar los ítems de estado.';
+		else if (c.lost || c.lld_disabled)
+			note =
+				'Zabbix dejó de detectar recursos. Revise los filtros de la regla y el resultado del ítem maestro antes de reactivar ítems.';
+		else if (c.disabled) note = 'Revise los ítems deshabilitados y el estado de los prototipos.';
+		else if (c.unsupported) note = 'Consulte el error de los ítems no soportados en Zabbix.';
+		else if (!c.enabled)
+			note =
+				'Sin ítems de estado visibles. Compruebe el resultado de la regla, los filtros y los prototipos.';
+		else if (!items.length)
+			note = 'Hay ítems habilitados que faltan en el panel. Actualice el widget y revise sus permisos.';
+		else if (fresh < items.length) note = 'Hay lecturas atrasadas o vacías. Compruebe Últimos datos.';
+		const e = (x) => v._e(x);
+		return `<article><strong>${e(source.name)}</strong>
+ <div>${e(source.master)} · <b>${e(source.master_status)}</b></div>
+ <div>${e(source.rule)} · <b>${e(source.rule_status)}</b></div>
+ <p>${c ? `Habilitados sin error ${Number(c.enabled)} · No soportados ${Number(c.unsupported)} · Deshabilitados ${Number(c.disabled)}<br>Perdidos ${Number(c.lost)} · Deshabilitados por descubrimiento ${Number(c.lld_disabled)}` : 'Recuento no disponible'}<br>Lecturas recientes en el panel ${fresh}/${items.length}</p>
+ ${note ? `<div class="zfg-discovery-note">${note}</div>` : ''}</article>`;
+	}
+
+	static async loadDiscovery(v, container, h) {
+		const panel = container.querySelector('[data-discovery]');
+		if (!panel) return;
+		const target = panel.querySelector('[data-discovery-body]'),
+			client = v._client,
+			scope = panel.dataset.discovery;
+		try {
+			const result = await client.cached('discovery:' + h.hostid, async () => {
+				const response = await client.request('discovery', h.hostid);
+				if (String(response.hostid) !== String(h.hostid) || !Array.isArray(response.sources))
+					throw new Error();
+				return response;
+			});
+			if (!panel.isConnected || v._client !== client) return;
+			const sources = result.sources.filter((s) => {
+				if (scope === 'interfaces' && !s.name.startsWith('Interfaces')) return false;
+				if (scope === 'vpn' && !['VPN SNMP', 'Fase 1', 'IKE'].includes(s.name)) return false;
+				if (
+					s.master_status !== 'No visible' ||
+					s.rule_status !== 'No visible' ||
+					(s.counts && Object.values(s.counts).some(Boolean))
+				)
+					return true;
+				if (s.name.endsWith('SNMP'))
+					return h.items.some((it) => /^(system\.cpu\.|zabbix\[host,snmp|vpn\.tunnel\.)/.test(it.key_));
+				if (s.name.endsWith('HTTP')) return h.items.some((it) => it.key_.startsWith('fgate.'));
+				return false;
+			});
+			target.innerHTML =
+				sources.map((s) => this.findings(v, h, s)).join('') ||
+				'<p>No hay fuentes visibles para esta sección. Revise la plantilla y los permisos.</p>';
+		} catch (error) {
+			if (!panel.isConnected || v._client !== client || error.name === 'AbortError') return;
+			target.innerHTML = '<span>No se pudo consultar el descubrimiento.</span> <button>Reintentar</button>';
+			target.querySelector('button').onclick = () => this.loadDiscovery(v, container, h);
+		}
+	}
+
 	static diagnostics(v, d, h) {
 		const e = (x) => v._e(x),
 			items = h.items || [],
@@ -174,7 +258,7 @@ class ZabbixFgtMonitor {
 			})
 			.join('');
 		const choices = [...new Set(d.all_interfaces.map((r) => r.name))].sort();
-		return `<div class="zfg-audit">
+		return `<div class="zfg-audit">${this.discoveryPanel()}
 		<section class="zfg-panel"><h3>Diagnóstico · ${e(h.name)}</h3>
 		${v._payload.update ? `<p>ZabbixFGT ${e(v._payload.update)} disponible. Actualice desde el servidor web.</p>` : ''}
 		<div class="zfg-toolbar"><button data-analysis="WAN">Histórico WAN</button><button data-analysis="SD-WAN">Rutas y sondas</button><button data-analysis="VPN">Histórico VPN</button></div>
@@ -199,6 +283,7 @@ class ZabbixFgtMonitor {
 		</section></div>`;
 	}
 	static bind(v, container, d, h) {
+		this.loadDiscovery(v, container, h);
 		container
 			.querySelectorAll('[data-analysis]')
 			.forEach((b) => (b.onclick = () => ZabbixFgtReports.open(v, [h], b.dataset.analysis)));
