@@ -6,6 +6,8 @@ Panel para **Zabbix 8.0**. El widget 3.0.0 lee los datos de Zabbix con los permi
 
 > **Usa una sola configuración por host.** La nueva plantilla independiente comparte claves con las anteriores. Pruébala en un equipo paralelo sin plantillas. Para corregir el indicador VPN basta con actualizar el widget si ya recibes los estados y las asociaciones.
 
+**Si al cambiar de plantilla aparece `Cannot inherit item prototype`**, consulta la [migración para equipos existentes](docs/migracion-advanced.md). Esta variante mantiene las reglas originales de los prototipos HA y VPN. Evita «Desvincular y limpiar».
+
 **[Descargar módulo 3.0.0](https://github.com/ysanchezf/ZabbixFGT/raw/refs/heads/main/dist/ZabbixFGT-3.0.0.zip)** · [SHA-256](dist/ZabbixFGT-3.0.0.zip.sha256) · [Cambios](CHANGELOG.md)
 
 **Versión 3.0.0** · [Descubrimiento de recursos](#descubrimiento-de-recursos) · [VPN confirmadas](#vpn-ipsec-por-fase-1) · [Datos atrasados](#si-dejan-de-llegar-datos) · [Panel ejecutivo y diagnóstico](#panel-ejecutivo-y-diagnóstico) · [Medición de IKE y rutas](#medición-de-ike-y-rutas) · [Avisos de actualización](#avisos-de-actualización)

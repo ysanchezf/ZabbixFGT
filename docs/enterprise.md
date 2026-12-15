@@ -42,6 +42,8 @@ En **Últimos datos** busca `vpn.tunnel.status[fgVpnTunEntStatus.N]` y `zfg.vpn.
 
 `zfg.ike.raw` es un receptor pasivo. **Ejecutar ahora** sobre una regla dependiente de ese trapper puede mostrar `wrong master item type`. En SNMP Only deja los trappers opcionales sin usar. No necesitas Sender, SSH ni REST. Para forzar una lectura elige el maestro SNMP `vpn.tunnel.walk`. En la instalación con el complemento anterior también existe un maestro SNMP independiente `zfg.vpn.walk`. En la plantilla nueva este último reutiliza el primero.
 
+Para reemplazar las dos plantillas en el mismo host conservando los prototipos anteriores, sigue la [guía de Migration 3.0.1](migracion-advanced.md). El procedimiento siguiente es para un host nuevo y aislado.
+
 ## Piloto de la plantilla independiente
 
 1. Descarga el [JSON](https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/templates/ZabbixFGT-Enterprise-SNMP-Standalone.json) y su [SHA-256](../templates/ZabbixFGT-Enterprise-SNMP-Standalone.json.sha256). Verifica ambos con `sha256sum -c ZabbixFGT-Enterprise-SNMP-Standalone.json.sha256`.

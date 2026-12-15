@@ -1,5 +1,11 @@
 # Cambios
 
+## Plantilla Migration 3.0.1 · widget 3.0.0 sin cambios
+
+- Añade una variante para sustituir FortiGate by SNMP y Advanced sin mover prototipos entre reglas LLD ni limpiar el equipo.
+- Mantiene las claves y tipos de datos anteriores, añade macros para los objetos locales y reutiliza las lecturas HA e IPsec.
+- Incluye una [guía de migración y reversión](docs/migracion-advanced.md) y pruebas automáticas de claves, macros LLD y UUID.
+
 ## 3.0.0 · Enterprise – SNMP Edition
 
 - Evalúa fases 2 mediante SNMP por defecto cuando falta IKE. Separa F2 inactivas de caídas confirmadas y mantiene un modo estricto. Añade agrupación por VDOM declarado, estado obsoleto y clasificación por tráfico.
