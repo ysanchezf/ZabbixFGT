@@ -14,3 +14,11 @@ node --test tests/*.test.cjs
 python3 scripts/package.py
 python3 tests/repair.py
 python3 tests/observations.py
+for file in security/zabbixfgt_security/*.php security/zabbixfgt_security/*/*.php; do
+    php -l "$file"
+done
+node --check security/zabbixfgt_security/assets/js/security.js
+php tests/security.php
+php tests/security_scope.php
+python3 -B tests/security_feeds.py
+python3 scripts/security_package.py --check

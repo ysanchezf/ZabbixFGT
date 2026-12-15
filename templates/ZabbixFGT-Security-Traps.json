@@ -1,0 +1,41 @@
+{
+  "zabbix_export": {
+    "version": "8.0",
+    "template_groups": [
+      {
+        "uuid": "36bff6c29af64692839d077febfc7079",
+        "name": "Templates/Network devices"
+      }
+    ],
+    "templates": [
+      {
+        "uuid": "1eb5b46258024367bc9e0a632ebee527",
+        "template": "ZabbixFGT Security Traps",
+        "name": "ZabbixFGT Security Traps",
+        "groups": [
+          {
+            "name": "Templates/Network devices"
+          }
+        ],
+        "items": [
+          {
+            "uuid": "c717ccb626ab4ef98e29838a5e1e8359",
+            "name": "Fortinet IPS notifications",
+            "key": "snmptrap[\"fgTrapIps(Signature|Anomaly)|12356[.]101[.]2[.]0[.]50[34]([^0-9]|$)\"]",
+            "type": "SNMP_TRAP",
+            "delay": "0",
+            "history": "30d",
+            "value_type": "TEXT",
+            "trends": "0",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "security"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

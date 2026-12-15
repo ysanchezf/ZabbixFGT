@@ -1,0 +1,59 @@
+{
+  "zabbix_export": {
+    "version": "8.0",
+    "template_groups": [
+      {
+        "uuid": "36bff6c29af64692839d077febfc7079",
+        "name": "Templates/Network devices"
+      }
+    ],
+    "templates": [
+      {
+        "uuid": "fea6cee19ae248d6b0dd59c7e1417d48",
+        "template": "ZabbixFGT Security Logs",
+        "name": "ZabbixFGT Security Logs",
+        "groups": [
+          {
+            "name": "Templates/Network devices"
+          }
+        ],
+        "items": [
+          {
+            "uuid": "da5339f9ff5a47a6823f26d7d0991a48",
+            "name": "IPS Syslog",
+            "key": "zfg.security.syslog",
+            "type": "TRAP",
+            "delay": "0",
+            "history": "30d",
+            "value_type": "TEXT",
+            "trends": "0",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "security"
+              }
+            ],
+            "allowed_hosts": "127.0.0.1"
+          },
+          {
+            "uuid": "cf7e7900908e4bc7930d63da0f3afae9",
+            "name": "IPS FortiAnalyzer",
+            "key": "zfg.security.faz",
+            "type": "TRAP",
+            "delay": "0",
+            "history": "30d",
+            "value_type": "TEXT",
+            "trends": "0",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "security"
+              }
+            ],
+            "allowed_hosts": "127.0.0.1"
+          }
+        ]
+      }
+    ]
+  }
+}

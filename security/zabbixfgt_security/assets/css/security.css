@@ -1,0 +1,63 @@
+.dashboard-widget-zabbixfgt_security { padding:0; overflow:hidden }
+.zfs-root {
+ --fg:#132741; --muted:#4d637b; --line:#d8e1eb; --bg:#eff4f9; --panel:white;
+ --blue:#2862d8; --mint:#00755d; --gold:#99650b; --alert:#c23452;
+ background:var(--bg); color:var(--fg); height:100%; box-sizing:border-box; overflow:auto;
+ padding:12px; font:13px/1.5 system-ui,sans-serif; font-variant-numeric:tabular-nums; container-type:inline-size;
+}
+:is([theme="dark-theme"],[theme="hc-dark"]) .zfs-root {
+ --fg:#eef5ff; --muted:#a9bfd5; --line:#2a4056; --bg:#0b1524; --panel:#122135;
+ --blue:#74aaff; --mint:#43ddbe; --gold:#ffc96f; --alert:#ff8094;
+}
+.zfs-root * { box-sizing:border-box }
+.zfs-root :is(.zfs-nav,.zfs-tools,.zfs-axis,.zfs-legend) { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.zfs-root .zfs-nav strong { color:var(--mint); font-weight:800; font-size:16px; letter-spacing:1px; margin-right:8px }
+.zfs-nav span { flex:1 }
+.zfs-root :is(button,select) {
+ background:var(--panel); color:var(--fg); border:1px solid var(--line); box-shadow:none; padding:5px 10px;
+ border-radius:6px; font:inherit; cursor:pointer; height:32px; max-width:100%; min-width:0; margin:0;
+}
+.zfs-root button:is(:hover,[aria-pressed=true]), .zfs-root :focus-visible { border-color:var(--mint); color:var(--mint) }
+.zfs-root button:disabled { opacity:.45 }
+.zfs-tools { padding:10px 0 2px; color:var(--muted) }
+.zfs-tools label { display:flex; gap:6px; align-items:center; max-width:100%; font-size:12px }
+.zfs-tools select { max-width:180px }
+.zfs-tools span { margin-left:auto; font-size:11px }
+.zfs-root :is(.zfs-note,small,.zfs-axis) { color:var(--muted); font-size:12px; overflow-wrap:anywhere }
+.zfs-note { padding:9px 0 3px }
+.zfs-root :is(.zfs-kpis,.zfs-grid) { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr)); margin-top:10px }
+.zfs-root .zfs-grid { grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) }
+.zfs-root :is(.zfs-kpi,section) { border:1px solid var(--line); background:var(--panel); padding:14px; border-radius:10px; min-width:0; overflow-wrap:anywhere }
+.zfs-root .zfs-kpi { display:flex; flex-direction:column; justify-content:space-between; gap:4px }
+.zfs-kpi b { font-size:24px; letter-spacing:-.6px }
+.zfs-kpi.green b,.zfs-legend span:last-child { color:var(--mint) }
+.zfs-kpi.blue b,.zfs-legend span:first-child,.zfs-root a { color:var(--blue) }
+.zfs-root>section { margin-top:10px }
+.zfs-root h4 { font:650 14px/1.3 system-ui,sans-serif; margin:0 0 12px; color:var(--fg) }
+.zfs-root .zfs-table { overflow:auto; max-height:420px }
+.zfs-root table { width:100%; border-collapse:collapse; color:inherit; background:transparent; font:inherit }
+.zfs-root :is(th,td) { text-align:left; padding:9px; border:0; border-bottom:1px solid var(--line); white-space:nowrap; color:var(--fg) }
+.zfs-root th { background:var(--bg); color:var(--muted); position:sticky; top:0; z-index:1; font-weight:600 }
+.zfs-root summary { color:var(--blue); cursor:pointer; padding:6px; font-weight:600 }
+.zfs-detail { width:min(460px,65cqw); white-space:normal; padding:10px; line-height:1.7 }
+.zfs-root .zfs-chart { height:126px; display:flex; gap:2px; border-bottom:1px solid var(--line); margin:6px 0;
+ background:repeating-linear-gradient(to top, transparent 0 30px,var(--line) 30px 31px) }
+.zfs-chart div { display:flex; align-items:end; flex:1; justify-content:center }
+.zfs-chart div:hover { background:var(--bg) }
+.zfs-chart i { width:40%; max-width:30px; background:var(--blue); border-radius:3px 3px 0 0 }
+.zfs-chart i+i { background:var(--mint) }
+.zfs-axis { justify-content:space-between }
+.zfs-level { display:grid; grid-template-columns:82px 1fr minmax(45px,auto); gap:9px; align-items:center; min-height:36px }
+.zfs-level div,.zfs-level i { background:var(--bg); height:8px; display:block; border-radius:6px }
+.zfs-level b { text-align:right }
+.zfs-level i { background:var(--blue) }
+.zfs-level:nth-of-type(1) i { background:var(--alert) }
+.zfs-level:nth-of-type(2) i { background:#ef9042 }
+.zfs-level:nth-of-type(3) i { background:var(--gold) }
+.zfs-level:nth-of-type(5) i { background:var(--muted) }
+@container (max-width:650px) {
+ .zfs-root .zfs-grid { grid-template-columns:minmax(0,1fr) }
+ .zfs-nav span { display:none }
+ .zfs-tools label { flex-direction:column; align-items:flex-start }
+ .zfs-tools span { margin:0 }
+}

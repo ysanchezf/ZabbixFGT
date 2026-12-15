@@ -1,0 +1,35 @@
+{
+  "manifest_version": 2.0,
+  "id": "zabbixfgt_security",
+  "type": "widget",
+  "name": "ZabbixFGT Security & Threat Intelligence",
+  "namespace": "ZabbixFgtSecurity",
+  "version": "1.0.0",
+  "author": "ZabbixFGT",
+  "url": "https://github.com/ysanchezf/ZabbixFGT",
+  "description": "FortiGate IPS · SNMP, traps, Syslog, FortiAnalyzer and local CVE intelligence",
+  "actions": {
+    "widget.zabbixfgt_security.view": {
+      "class": "WidgetView"
+    }
+  },
+  "widget": {
+    "name": "ZabbixFGT Security & Threat Intelligence",
+    "size": {
+      "width": 36,
+      "height": 12
+    },
+    "form_class": "WidgetForm",
+    "js_class": "WidgetZabbixFgtSecurity",
+    "use_time_selector": false,
+    "refresh_rate": 300
+  },
+  "assets": {
+    "css": [
+      "security.css"
+    ],
+    "js": [
+      "security.js"
+    ]
+  }
+}

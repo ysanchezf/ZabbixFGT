@@ -1,0 +1,294 @@
+{
+  "zabbix_export": {
+    "version": "8.0",
+    "template_groups": [
+      {
+        "uuid": "36bff6c29af64692839d077febfc7079",
+        "name": "Templates/Network devices"
+      }
+    ],
+    "templates": [
+      {
+        "uuid": "b90f318c26b541fc97f915dad8edaa0f",
+        "template": "ZabbixFGT Security VDOM",
+        "name": "ZabbixFGT Security VDOM",
+        "groups": [
+          {
+            "name": "Templates/Network devices"
+          }
+        ],
+        "items": [
+          {
+            "uuid": "2e576f0166dc4b3ba660c95d72c8d471",
+            "name": "IPS · contadores por dominio virtual",
+            "type": "SNMP_AGENT",
+            "key": "zfg.security.vdom.walk",
+            "delay": "1m",
+            "history": "0",
+            "trends": "0",
+            "value_type": "TEXT",
+            "snmp_oid": "walk[1.3.6.1.4.1.12356.101.3.2.1.1.2,1.3.6.1.4.1.12356.101.9.2.1.1]"
+          }
+        ],
+        "discovery_rules": [
+          {
+            "uuid": "cb90b99b980b47e58736b90345fb1c0a",
+            "name": "IPS por VDOM · descubrimiento",
+            "key": "zfg.security.vdom.discovery",
+            "type": "DEPENDENT",
+            "master_item": {
+              "key": "zfg.security.vdom.walk"
+            },
+            "lifetime_type": "DELETE_NEVER",
+            "enabled_lifetime_type": "DISABLE_AFTER",
+            "enabled_lifetime": "7d",
+            "preprocessing": [
+              {
+                "type": "SNMP_WALK_TO_JSON",
+                "parameters": [
+                  "{#VDOM.NAME}",
+                  "1.3.6.1.4.1.12356.101.3.2.1.1.2",
+                  "0",
+                  "{#IPS.DETECTED}",
+                  "1.3.6.1.4.1.12356.101.9.2.1.1.1",
+                  "0"
+                ]
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "var rows = JSON.parse(value), seen = {};\nfunction clean(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''; }\nif (!Array.isArray(rows) || !rows.length) throw 'Inventario vacío. Revise el walk SNMP.';\nfor (var i = 0; i < rows.length; i++) {\n    var row = rows[i], id = row && clean(row['{#SNMPINDEX}']);\n    if (!id || !/^\\d+(\\.\\d+)*$/.test(id) || seen[id]) throw 'Índice SNMP inválido o duplicado';\n    seen[id] = true;\n    \n    var required = [\"{#VDOM.NAME}\",\"{#IPS.DETECTED}\"];\n    for (var j = 0; j < required.length; j++) {\n        if (!clean(row[required[j]])) throw 'Fila incompleta en ' + required[j];\n    }\n}\nreturn JSON.stringify(rows);"
+                ]
+              },
+              {
+                "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                "parameters": [
+                  "15m"
+                ]
+              }
+            ],
+            "item_prototypes": [
+              {
+                "uuid": "06ad3388df8f4e678e24409b7d084a4f",
+                "name": "VDOM {#VDOM.NAME} · IPS Counter32 detected",
+                "type": "DEPENDENT",
+                "key": "zfg.security.raw.detected[{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "0",
+                "master_item": {
+                  "key": "zfg.security.vdom.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.9.2.1.1.1.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ],
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ips-raw"
+                  },
+                  {
+                    "tag": "vdom",
+                    "value": "{#VDOM.NAME}"
+                  }
+                ]
+              },
+              {
+                "uuid": "c355bfdf7e214d00814b7ce1cd932131",
+                "name": "VDOM {#VDOM.NAME} · IPS Counter32 blocked",
+                "type": "DEPENDENT",
+                "key": "zfg.security.raw.blocked[{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "0",
+                "master_item": {
+                  "key": "zfg.security.vdom.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.9.2.1.1.2.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ],
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ips-raw"
+                  },
+                  {
+                    "tag": "vdom",
+                    "value": "{#VDOM.NAME}"
+                  }
+                ]
+              },
+              {
+                "uuid": "34e1af93f3a14a75976e2c95429c8da8",
+                "name": "VDOM {#VDOM.NAME} · IPS Counter32 critical",
+                "type": "DEPENDENT",
+                "key": "zfg.security.raw.critical[{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "0",
+                "master_item": {
+                  "key": "zfg.security.vdom.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.9.2.1.1.3.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ],
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ips-raw"
+                  },
+                  {
+                    "tag": "vdom",
+                    "value": "{#VDOM.NAME}"
+                  }
+                ]
+              },
+              {
+                "uuid": "ee2d44c879894c6fa00af35c3fa75656",
+                "name": "VDOM {#VDOM.NAME} · IPS Counter32 high",
+                "type": "DEPENDENT",
+                "key": "zfg.security.raw.high[{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "0",
+                "master_item": {
+                  "key": "zfg.security.vdom.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.9.2.1.1.4.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ],
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ips-raw"
+                  },
+                  {
+                    "tag": "vdom",
+                    "value": "{#VDOM.NAME}"
+                  }
+                ]
+              },
+              {
+                "uuid": "7b7fdcbfb00c4852a8a4ae22a32ad30a",
+                "name": "VDOM {#VDOM.NAME} · IPS Counter32 medium",
+                "type": "DEPENDENT",
+                "key": "zfg.security.raw.medium[{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "0",
+                "master_item": {
+                  "key": "zfg.security.vdom.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.9.2.1.1.5.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ],
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ips-raw"
+                  },
+                  {
+                    "tag": "vdom",
+                    "value": "{#VDOM.NAME}"
+                  }
+                ]
+              },
+              {
+                "uuid": "176e395a2ee14258b9be559d26fa0dcc",
+                "name": "VDOM {#VDOM.NAME} · IPS Counter32 low",
+                "type": "DEPENDENT",
+                "key": "zfg.security.raw.low[{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "0",
+                "master_item": {
+                  "key": "zfg.security.vdom.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.9.2.1.1.6.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ],
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ips-raw"
+                  },
+                  {
+                    "tag": "vdom",
+                    "value": "{#VDOM.NAME}"
+                  }
+                ]
+              },
+              {
+                "uuid": "9d3bd67ee85947fe9c9403328bee0269",
+                "name": "VDOM {#VDOM.NAME} · IPS Counter32 info",
+                "type": "DEPENDENT",
+                "key": "zfg.security.raw.info[{#SNMPINDEX}]",
+                "value_type": "UNSIGNED",
+                "history": "30d",
+                "trends": "0",
+                "master_item": {
+                  "key": "zfg.security.vdom.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "SNMP_WALK_VALUE",
+                    "parameters": [
+                      "1.3.6.1.4.1.12356.101.9.2.1.1.7.{#SNMPINDEX}",
+                      "0"
+                    ]
+                  }
+                ],
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "ips-raw"
+                  },
+                  {
+                    "tag": "vdom",
+                    "value": "{#VDOM.NAME}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

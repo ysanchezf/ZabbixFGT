@@ -1,0 +1,15 @@
+[Unit]
+Description=ZabbixFGT public intelligence cache
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=zabbixfgt-security
+StateDirectory=zabbixfgt-security
+StateDirectoryMode=0755
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+TimeoutStartSec=6min
+ExecStart=/usr/bin/python3 -B /opt/zabbixfgt-security/intelligence.py --hours 6

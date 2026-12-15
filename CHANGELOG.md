@@ -1,5 +1,12 @@
 # Cambios
 
+## Security & Threat Intelligence 1.0.0
+
+- Incorpora el módulo independiente `zabbixfgt_security` con resumen IPS, severidad, evolución, comparación semanal, cobertura y versión por dispositivo.
+- Añade plantillas de traps, eventos Syslog y FortiAnalyzer, y contadores brutos por VDOM sin alterar la instalación de Enterprise.
+- Separa la actividad pública semanal de los CVE observados y de los asociados a bloqueos. Usa un catálogo local programable y relaciones FortiGuard revisadas.
+- Incluye filtros, detalle de eventos, CSV y JSON, traducciones, pruebas de navegador y [manual de instalación y límites](docs/security.md).
+
 ## Plantilla Migration 3.0.1 · widget 3.0.0 sin cambios
 
 - Añade una variante para sustituir FortiGate by SNMP y Advanced sin mover prototipos entre reglas LLD ni limpiar el equipo.
