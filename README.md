@@ -1,5 +1,11 @@
 # ZabbixFGT Enterprise – SNMP Edition
 
+## Centro de operaciones SOC + NOC 1.0.0
+
+Vista para TV de 50 FortiGate por página con problemas activos, tráfico WAN, VPN por fase 1 e IPS. Los equipos individuales y los que carecen de modo HA confirmado no reciben avisos por falta de HA. Funciona en Zabbix 8.0 sin sustituir los otros widgets.
+
+**[Descargar widget SOC + NOC](https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/ZabbixFGT-SOC-NOC-1.0.0.zip)** · [SHA-256](dist/ZabbixFGT-SOC-NOC-1.0.0.zip.sha256) · [Instalación en Rocky Linux y criterios de alerta](docs/socnoc.md) · [Captura de laboratorio](docs/socnoc.png)
+
 ## ZabbixFGT Security & Threat Intelligence 1.0.1
 
 Añade un segundo widget a cualquier dashboard de Zabbix 8.0. Consolida las tasas IPS por equipo y sede, muestra su cobertura y separa los eventos con acción confirmada de las detecciones y del ranking público de CVE. Funciona con los ítems IPS SNMP existentes. Los complementos de traps, logs, VDOM y enriquecimiento son opcionales.

@@ -22,3 +22,9 @@ php tests/security.php
 php tests/security_scope.php
 python3 -B tests/security_feeds.py
 python3 scripts/security_package.py --check
+for file in wallboard/zabbixfgt_socnoc/*.php wallboard/zabbixfgt_socnoc/*/*.php; do
+    php -l "$file"
+done
+node --check wallboard/zabbixfgt_socnoc/assets/js/socnoc.js
+php tests/socnoc.php
+python3 scripts/socnoc_package.py --check

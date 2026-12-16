@@ -1,5 +1,12 @@
 # Cambios
 
+## Centro de operaciones SOC + NOC 1.0.0
+
+- Nuevo widget de flota para Zabbix 8.0 con cuatro indicadores, tráfico WAN, problemas por gravedad, matriz de 50 equipos y distribución IPS.
+- Evaluación de sincronización y eventos exclusivos de HA solo para clústeres confirmados.
+- Agrupación de selectores por fase 1 y VDOM, con estado pendiente cuando falta confirmación.
+- ZIP autónomo, guía de instalación y pruebas de datos y visualización.
+
 ## Security & Threat Intelligence 1.0.1
 
 - Corrige «Failed to update dashboard» al agregar o guardar Security en Zabbix 8.0. El botón de guardado podía iniciar una descarga con extensión .undefined y enviar un widget vacío al servidor.

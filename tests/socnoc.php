@@ -1,0 +1,92 @@
+<?php declare(strict_types=1);
+use Modules\ZabbixFgtSocNoc\Includes\{Device,Board,Series};
+
+require __DIR__.'/../includes/SiteConfig.php';
+require __DIR__.'/../security/zabbixfgt_security/includes/Events.php';
+class_alias(Modules\ObserniaFortiGateOverview\Includes\SiteConfig::class,Modules\ZabbixFgtSocNoc\Includes\SiteConfig::class);
+class_alias(Modules\ZabbixFgtSecurity\Includes\Events::class,Modules\ZabbixFgtSocNoc\Includes\Events::class);
+foreach (['Device','Series','Board'] as $class) require __DIR__."/../wallboard/zabbixfgt_socnoc/includes/$class.php";
+
+const EVENT_SOURCE_TRIGGERS=0, EVENT_OBJECT_TRIGGER=0, NOW=200000;
+function check(bool $test,string $reason): void {
+	if (!$test) throw new RuntimeException($reason);
+}
+function metric(string $key,$v,string $name='',int $age=1,string $host='1'): array {
+	static $id=0;
+	check(Device::needed($key),$key);
+	return ['name'=>$name,'hostid'=>$host,'itemid'=>(string)++$id,'key_'=>$key,'value_type'=>3,
+		'lastclock'=>NOW-$age,'lastvalue'=>(string)$v,'delay'=>'1m','state'=>0];
+}
+function summary(array $items,array $config=[]): array {
+	return Device::summarize($items,$config,NOW,900);
+}
+$cpu=metric('system.cpu.util[fgSysCpuUsage.0]',0);
+$mode='ha.mode[fgHaSystemMode.0]';
+$sync=metric('ha.sync.status[fgHaStatsSyncStatus.1]',0);
+foreach ([[],[metric($mode,1)],[metric($mode,0)],[metric($mode,3,'',98000)]] as $modes) {
+	$h=summary([$cpu,$sync,...$modes]);
+	check(!$h['cluster'] && $h['level']==='ok','Standalone or missing HA must be neutral');
+}
+foreach ([2,3] as $m) {
+	check(summary([$cpu,metric($mode,$m),$sync])['level']==='warn','HA sync failure in a cluster');
+	check(summary([$cpu,metric($mode,$m)])['level']==='ok','No HA warning just because sync is unknown');
+}
+check(summary([metric($cpu['key_'],10,'',901)])['level']==='unknown','Expired readings');
+check(summary([$cpu,metric('zabbix[host,snmp,available]',0)])['level']==='crit','SNMP unavailable');
+$wan=summary([$cpu,metric('net.if.status[ifOperStatus.1]',1,'Interface port1(Fiber): Link'),
+	metric('sdwan_health.state[check.1]',0,'SD-WAN [x]:[Fiber]: status'),
+	metric('sdwan_health.state[check.2]',0,'SD-WAN [y]:[port1]: status'),
+	metric('sdwan_health.state[check.3]',0,'SD-WAN [y]:[port2]: status'),
+	metric('net.if.status[ifOperStatus.2]',2,'Interface wan3(): Link'),
+	metric('net.if.adminstatus[ifAdminStatus.2]',2,'Interface wan3(): Admin')]);
+check($wan['wan']['total']===2 && $wan['wan']['up']===2 && $wan['level']==='ok','SD-WAN, aliases and admin down');
+$vpn=[$cpu,metric('zfg.vpn.phase[1]','HQ'),metric('zfg.vpn.phase[2]','HQ'),
+	metric('vpn.tunnel.status[fgVpnTunEntStatus.1]',1)];
+$both=[...$vpn,metric('vpn.tunnel.status[fgVpnTunEntStatus.2]',1)];
+$ike=metric('zfg.ike.status[HQ]',0);
+check(summary($both)['vpn']['pending']===1,'No IKE means unconfirmed');
+check(summary([...$both,$ike])['vpn']['down']===['HQ'],'All selectors down plus IKE');
+check(summary([...$both,$ike],['vdom'=>[1=>'a',2=>'b']])['vpn']['pending']===2,'Ambiguous IKE across VDOMs');
+$mix=summary([...$vpn,metric('vpn.tunnel.status[fgVpnTunEntStatus.2]',2)]);
+check($mix['vpn']['partial']===1 && $mix['vpn']['up']===1 && $mix['level']==='ok','Partial is not down');
+
+class API {
+	public static array $items=[], $events=[], $triggers=[], $history=[];
+	public static function __callStatic($name,$args) { return new self($name); }
+	public function __construct(private string $name) {}
+	public function get(array $opt): array {
+		switch ($this->name) {
+			case 'Host': return [['hostid'=>'1','name'=>'A','maintenance_status'=>0]];
+			case 'UserMacro': return [];
+			case 'Item': return self::$items;
+			case 'Trigger': return self::$triggers;
+			case 'Problem':
+				check($opt['suppressed']===false && !$opt['recent'],'Active unsuppressed only');
+				return self::$events;
+			case 'History': return self::$history;
+			default: throw new LogicException($this->name);
+		}
+	}
+}
+API::$items=[$cpu,$sync,metric($mode,1)];
+API::$events=[['eventid'=>'100','objectid'=>'2','name'=>'HA issue','severity'=>4,'clock'=>NOW-1,'acknowledged'=>0]];
+API::$triggers=[2=>['hosts'=>[['hostid'=>'1'],['hostid'=>'99']],'items'=>[['key_'=>$sync['key_']]]]];
+$read=fn()=>(new Board(NOW))->read(['groupids'=>['22']]);
+$result=$read();
+check(!$result['issues'] && $result['hosts'][0]['level']==='ok' && $result['hosts'][0]['haExcluded']===1,'HA event exclusion');
+API::$items=[$cpu,$sync,metric($mode,3)];
+check($read()['hosts'][0]['level']==='crit','Cluster problem still visible');
+API::$items=[$cpu,$sync];
+API::$triggers[2]['items'][]=['key_'=>$cpu['key_']];
+$result=$read();
+check($result['issues'][0]['hosts']===['1'] && $result['hosts'][0]['level']==='crit','Mixed trigger and host scope');
+$series=new Series(NOW);
+$series->remember(['itemid'=>5,'key_'=>array_key_first(Series::IPS),'value_type'=>0,'delay'=>'1m']);
+$series->links([1=>[0,'in'],2=>[0,'in']]);
+foreach ([[1,20,6],[1,25,4],[2,30,7],[5,800,10],[5,80,1],[5,20,2]] as [$id,$age,$v]) {
+	API::$history[]=['itemid'=>$id,'clock'=>NOW-$age,'value'=>$v];
+}
+$result=$series->result(1,2);
+check($result['lines']['in'][59]===12.0 && $result['lines']['in'][58]===null,'Average before summing, retain gaps');
+check($result['ips']['blocked']===120.0 && $result['ips']['partial'],'Do not extrapolate SNMP over gaps');
+echo "SOC + NOC backend OK\n";

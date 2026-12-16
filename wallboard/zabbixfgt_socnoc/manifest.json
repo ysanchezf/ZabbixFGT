@@ -1,0 +1,23 @@
+{
+  "manifest_version": 2.0,
+  "id": "zabbixfgt_socnoc",
+  "type": "widget",
+  "name": "ZabbixFGT · Centro de operaciones SOC + NOC",
+  "namespace": "ZabbixFgtSocNoc",
+  "version": "1.0.0",
+  "author": "ZabbixFGT",
+  "url": "https://github.com/ysanchezf/ZabbixFGT",
+  "description": "Vista de flota para TV con WAN, VPN, problemas e IPS",
+  "actions": {
+    "widget.zabbixfgt_socnoc.view": { "class": "WidgetView" }
+  },
+  "widget": {
+    "name": "ZabbixFGT · Centro de operaciones SOC + NOC",
+    "size": { "width": 72, "height": 15 },
+    "form_class": "WidgetForm",
+    "js_class": "WidgetZabbixFgtSocNoc",
+    "use_time_selector": false,
+    "refresh_rate": 30
+  },
+  "assets": { "css": ["socnoc.css"], "js": ["socnoc.js"] }
+}
