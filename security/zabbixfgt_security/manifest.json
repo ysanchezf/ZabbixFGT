@@ -4,7 +4,7 @@
   "type": "widget",
   "name": "ZabbixFGT Security & Threat Intelligence",
   "namespace": "ZabbixFgtSecurity",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "ZabbixFGT",
   "url": "https://github.com/ysanchezf/ZabbixFGT",
   "description": "FortiGate IPS · SNMP, traps, Syslog, FortiAnalyzer and local CVE intelligence",

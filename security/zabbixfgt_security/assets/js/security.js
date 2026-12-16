@@ -34,7 +34,7 @@ class WidgetZabbixFgtSecurity extends CWidget {
 			const button = e.target.closest('button');
 			if (!button) return;
 			const {tab, download, step, reset} = button.dataset;
-			if (download) return this.save(download);
+			if (download) return this.#downloadReport(download);
 			if (tab) this.tab = tab;
 			if (reset) this.filters = {};
 			this.page = step ? this.page + Number(step) : 0;
@@ -57,7 +57,7 @@ class WidgetZabbixFgtSecurity extends CWidget {
 		return [keys,...rows.map(row=>keys.map(k=>row[k]))].map(r=>r.map(quote).join(',')).join('\r\n');
 	}
 
-	save(format) {
+	#downloadReport(format) {
 		const json = format==='json';
 		const blob = new Blob([json ? JSON.stringify(this.report,null,2) : '\ufeff'+WidgetZabbixFgtSecurity.csv(this.rows)],
 			{type:json?'application/json':'text/csv;charset=utf-8'});

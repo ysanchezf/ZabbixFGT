@@ -12,12 +12,26 @@ with sync_playwright() as p:
     page.on('request',lambda r:errors.append('network'))
     page.set_content('<div class="zfs-root"></div>')
     page.add_style_tag(path=assets/'css/security.css')
-    page.add_script_tag(content="class CWidget {setContents(){} getUpdateRequestData(){return {}} _startUpdating(){}}")
+    page.add_script_tag(content="""class CWidget {
+        setContents() {}
+        getUpdateRequestData() {return {}}
+        _startUpdating() {}
+        save() {
+            return {type: this._type, fields: this._fields, pos: this._pos};
+        }
+    }""")
     page.add_script_tag(path=assets/'js/security.js')
     elapsed = page.evaluate("""() => {
         const start = performance.now();
         window.w = new WidgetZabbixFgtSecurity();
         w._body=document.body;
+        w._type='zabbixfgt_security';
+        w._fields={hostids:['1','2'],days:7};
+        w._pos={x:0,y:0,width:36,height:12};
+        // The dashboard calls save() even before the widget receives data.
+        if (w.save !== CWidget.prototype.save || w.save().type !== w._type) {
+            throw new Error('Security overrides dashboard serialization');
+        }
         const host={id:'1',name:'=unsafe',site:'Lab',version:'1',sources:['Syslog'],
             coverage:{detected:86400,blocked:86400},paired:true,totals:{detected:400,blocked:100,critical:2},
             bins:[{detected:400,blocked:100}]};
@@ -50,9 +64,14 @@ with sync_playwright() as p:
     for tab in ['ips','events','intel']:
         page.click('[data-tab='+tab+']')
         assert page.evaluate('w.root.scrollWidth<=w.root.clientWidth+1')
-    with page.expect_download() as info:
-        page.click('[data-download=json]')
-    assert info.value.suggested_filename.endswith('.json')
+    saved = page.evaluate('w.save()')
+    assert saved == dict(type='zabbixfgt_security', fields=dict(hostids=['1','2'], days=7),
+                         pos=dict(x=0,y=0,width=36,height=12))
+    for fmt in ('csv','json'):
+        with page.expect_download() as info:
+            page.click(f'[data-download={fmt}]')
+        assert info.value.suggested_filename.endswith('.'+fmt)
+        assert page.evaluate('w.save()') == saved
     page.evaluate('w.setContents({security:{scope:0}})')
     assert '=unsafe' not in page.inner_text('body') and not errors,errors
     print(f'Security UI 2000 events, initial render {elapsed:.1f} ms')

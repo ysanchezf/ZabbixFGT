@@ -1,10 +1,10 @@
 # ZabbixFGT Enterprise – SNMP Edition
 
-## ZabbixFGT Security & Threat Intelligence 1.0.0
+## ZabbixFGT Security & Threat Intelligence 1.0.1
 
 Añade un segundo widget a cualquier dashboard de Zabbix 8.0. Consolida las tasas IPS por equipo y sede, muestra su cobertura y separa los eventos con acción confirmada de las detecciones y del ranking público de CVE. Funciona con los ítems IPS SNMP existentes. Los complementos de traps, logs, VDOM y enriquecimiento son opcionales.
 
-**[Descargar widget de seguridad](https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/ZabbixFGT-Security-1.0.0.zip)** · [SHA-256](dist/ZabbixFGT-Security-1.0.0.zip.sha256) · [Instalación, compatibilidad y límites](docs/security.md) · [Código y actualizador](security/) · [Repositorio completo ZIP](https://github.com/ysanchezf/ZabbixFGT/archive/refs/heads/main.zip)
+**[Descargar widget de seguridad](https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/ZabbixFGT-Security-1.0.1.zip)** · [SHA-256](dist/ZabbixFGT-Security-1.0.1.zip.sha256) · [Instalación, compatibilidad y límites](docs/security.md) · [Código y actualizador](security/) · [Repositorio completo ZIP](https://github.com/ysanchezf/ZabbixFGT/archive/refs/heads/main.zip)
 
 ## Widget Enterprise
 

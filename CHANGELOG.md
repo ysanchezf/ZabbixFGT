@@ -1,5 +1,11 @@
 # Cambios
 
+## Security & Threat Intelligence 1.0.1
+
+- Corrige «Failed to update dashboard» al agregar o guardar Security en Zabbix 8.0. El botón de guardado podía iniciar una descarga con extensión .undefined y enviar un widget vacío al servidor.
+- Conserva el guardado nativo de Zabbix y reserva la descarga CSV y JSON para los botones de exportación. Las pruebas comprueban el guardado antes de recibir datos y después de exportar.
+- [Actualización desde 1.0.0](docs/security.md#actualizar-desde-100). Las plantillas y el identificador del módulo se mantienen.
+
 ## Security & Threat Intelligence 1.0.0
 
 - Incorpora el módulo independiente `zabbixfgt_security` con resumen IPS, severidad, evolución, comparación semanal, cobertura y versión por dispositivo.

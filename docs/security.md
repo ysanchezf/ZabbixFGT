@@ -1,4 +1,4 @@
-# ZabbixFGT Security & Threat Intelligence 1.0.0
+# ZabbixFGT Security & Threat Intelligence 1.0.1
 
 Widget independiente para Zabbix 8.0. Funciona con los ítems IPS de **FortiGate by SNMP**, con o sin Advanced, o con **Enterprise Standalone** o **Migration**. Conserva la plantilla que ya proporciona las claves IPS en cada equipo. No enlaces dos plantillas principales al mismo host ni uses «Desvincular y limpiar» para instalar este módulo.
 
@@ -11,18 +11,43 @@ set -eu
 modules=/usr/share/zabbix/ui/modules
 test -d "$modules"
 test ! -e "$modules/zabbixfgt_security"
-(cd dist && sha256sum -c ZabbixFGT-Security-1.0.0.zip.sha256)
-unzip -q dist/ZabbixFGT-Security-1.0.0.zip -d "$modules"
+(cd dist && sha256sum -c ZabbixFGT-Security-1.0.1.zip.sha256)
+unzip -q dist/ZabbixFGT-Security-1.0.1.zip -d "$modules"
 restorecon -RF "$modules/zabbixfgt_security"
 ```
 
-El [ZIP independiente](../dist/ZabbixFGT-Security-1.0.0.zip) ya contiene `zabbixfgt_security/manifest.json`. No lo extraigas dentro de otra carpeta del mismo nombre. En contenedores puede corresponder `/usr/share/zabbix/modules`. Instálalo en cada frontend.
+El [ZIP independiente](../dist/ZabbixFGT-Security-1.0.1.zip) ya contiene `zabbixfgt_security/manifest.json`. No lo extraigas dentro de otra carpeta del mismo nombre. En contenedores puede corresponder `/usr/share/zabbix/modules`. Instálalo en cada frontend.
 
 1. En **Administración → General → Módulos**, pulsa **Escanear directorio** y habilita **ZabbixFGT Security & Threat Intelligence**. Recarga el navegador.
 2. En cualquier dashboard, entra en edición y agrega el widget. Selecciona equipos, grupos o ambos. Se usa la unión de equipos monitorizados visibles al usuario. Para la sede, completa `site_city` en el inventario. Puedes forzar español o inglés.
 3. Empieza con 24 h. En **Últimos datos** comprueba que aumente la fecha de las tasas IPS y que sean de tipo flotante. Una tasa cero puede ser normal. La primera lectura de un contador diferencial necesita una segunda muestra. Revisa cobertura y versión de la base IPS.
 4. Deja desmarcada la comparabilidad hasta confirmar, por VDOM, política de recuento y FortiOS, que «bloqueadas» es un subconjunto de «detectadas». Guarda el dashboard. El selector en pantalla cambia la sesión y el editor define el período inicial.
 5. Para revertir, quita esta instancia del dashboard y deshabilita el módulo. Si instalaste el temporizador, usa `systemctl disable --now zabbixfgt-security.timer`. Conserva los ítems opcionales si necesitas retener su historial.
+
+## Actualizar desde 1.0.0
+
+Si aparece «Failed to update dashboard» al añadir Security, quita únicamente la instancia recién añadida y guarda los demás cambios pendientes antes de recargar. La función de descarga de la versión 1.0.0 interfería con el método de guardado de Zabbix. Si durante el fallo se descargó un archivo con extensión .undefined, trátalo como una exportación de datos del panel.
+
+Desde la raíz del repositorio actualizado ejecuta el bloque como administrador del frontend. El respaldo se guarda fuera del directorio de módulos. Solo cambian el JavaScript y el manifiesto.
+
+```bash
+(
+  set -e
+  mod=/usr/share/zabbix/ui/modules/zabbixfgt_security
+  test -f "$mod/manifest.json"
+  (cd dist && sha256sum -c ZabbixFGT-Security-1.0.1.zip.sha256)
+  dir=$(mktemp -d /root/zabbixfgt-XXXXXX)
+  cp -a "$mod" "$dir/respaldo"
+  echo "Respaldo en $dir/respaldo"
+  unzip -q dist/ZabbixFGT-Security-1.0.1.zip -d "$dir"
+  for file in assets/js/security.js manifest.json; do
+    install -m 0644 "$dir/zabbixfgt_security/$file" "$mod/$file"
+    restorecon "$mod/$file"
+  done
+)
+```
+
+Actualiza cada frontend. Usa **Ctrl + F5**, vuelve a añadir Security si lo quitaste, selecciona los equipos y guarda el dashboard. Comprueba al recargar que se conserven los equipos y que solo los botones CSV y JSON inicien descargas. Conserva las plantillas y el módulo habilitado. Si persiste el error, revisa el mensaje de **Detalles** y el registro de PHP del frontend para la misma hora.
 
 ## Qué puede mostrar cada fuente
 
