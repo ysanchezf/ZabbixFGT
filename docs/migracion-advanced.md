@@ -45,3 +45,11 @@ Para volver a las dos plantillas anteriores, desvincula Migration sin limpiar, v
 En Zabbix 8.0.0 con FortiGate by SNMP 8.0-4, Advanced y un simulador SNMP se reprodujo el conflicto del prototipo de firmware al sustituir ambas plantillas por Standalone. Con Migration se probaron el cambio en un guardado, la vinculación tras desvincular sin limpiar y la vuelta a las dos anteriores. En un host de laboratorio los 1056 objetos previos entre ítems, prototipos y reglas conservaron sus identificadores y, cuando correspondía, su tipo de valor y retención. Se verificaron muestras de CPU previas y posteriores. Las tres reglas locales de CPU por núcleo, SoC y AP no tenían OID en el simulador. Los resultados de laboratorio no garantizan la compatibilidad de modificaciones locales.
 
 Para validar la compilación en el repositorio usa `python3 -B scripts/migration.py --check` y `node --test tests/migration.test.cjs`.
+
+## Disparadores de selectores IPsec conservados en el equipo
+
+Enterprise Migration y Standalone incluyen ahora `{$ZFG.VPN.MONITOR}` con valor de texto `1`. Permite evaluar condiciones preexistentes que comparan la macro con 1. No crea nuevos disparadores por selector. Si ya existe en el host con ese valor, no hace falta volver a importarla. Comprueba también las definiciones por contexto.
+
+Para una prueba sin sustituir la plantilla base, importa [VPN Compatibility](../templates/ZabbixFGT-VPN-Compatibility.json) y vincúlala a un único equipo que carezca de la macro. Contiene exclusivamente el valor predeterminado. Puede habilitar alertas preexistentes. Evita combinarla con una base que ya incluya esa macro.
+
+En el prototipo, Discover = No impide el descubrimiento normal de nuevas instancias, salvo excepciones LLD. Revisa las instancias previas y los tiempos de desactivación y eliminación de recursos perdidos. No actives el descubrimiento masivamente para resolver Unknown. Inspecciona el error del disparador, el estado del ítem vpn.tunnel.status del mismo índice y las dos últimas muestras. Una comparación con #2 requiere dos muestras. Un selector en estado 1 tras un 2 indica una transición de fase 2. No confirma por sí mismo que haya caído la fase 1.

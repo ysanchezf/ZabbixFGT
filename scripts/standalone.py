@@ -114,6 +114,7 @@ available = value_map("Disponibilidad", {0: "No disponible", 1: "Disponible", 2:
 cpu_limit = macro("CPU.HIGH", "90", "CPU mínima durante cinco minutos para generar aviso, en %.")
 ram_limit = macro("RAM.HIGH", "90", "Uso mínimo de memoria durante cinco minutos, en %.")
 loss_limit = macro("LOSS.HIGH", "20", "Pérdida sostenida de la sonda SD-WAN, en %.")
+macro("VPN.MONITOR", "1", "Compatibilidad con disparadores de selectores IPsec existentes. 1 habilita la condición y 0 la inhibe. Admite contexto por nombre de VPN.")
 macro("UTC.MINUTES", "0", "Desfase UTC en minutos para la fecha HA sin zona horaria.")
 
 snmp = item("zabbix[host,snmp,available]", "Disponibilidad SNMP", "health", "INTERNAL", mapping=available)

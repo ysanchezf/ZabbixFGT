@@ -77,3 +77,16 @@ test('migration has independent UUIDs, no duplicate keys and graph prototypes in
 	}
 	assert(!JSON.stringify(migration).includes(standalone.templates[0].template));
 });
+
+test('legacy VPN monitor fallback is identical across Enterprise and the isolated pilot', () => {
+	const [pilot] = read('VPN-Compatibility').templates;
+	for (const t of [pilot, target, standalone.templates[0]]) {
+		const macros = t.macros.filter(m => m.macro === '{$ZFG.VPN.MONITOR}');
+		assert.equal(macros.length, 1);
+		assert.equal(macros[0].value, '1');
+	}
+	assert.equal(pilot.macros.length, 1);
+	for (const key of ['items', 'discovery_rules', 'triggers', 'templates']) {
+		assert.equal(pilot[key], undefined);
+	}
+});

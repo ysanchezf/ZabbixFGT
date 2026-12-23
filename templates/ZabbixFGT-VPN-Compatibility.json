@@ -1,0 +1,31 @@
+{
+  "zabbix_export": {
+    "version": "8.0",
+    "template_groups": [
+      {
+        "uuid": "36bff6c29af64692839d077febfc7079",
+        "name": "Templates/Network devices"
+      }
+    ],
+    "templates": [
+      {
+        "uuid": "77fed74144df4243ae62e65aea32d0bc",
+        "template": "ZabbixFGT VPN Compatibility",
+        "name": "ZabbixFGT VPN Compatibility",
+        "description": "Solo macro de compatibilidad para selectores IPsec existentes. Revisar las alertas del equipo piloto antes de ampliar.",
+        "groups": [
+          {
+            "name": "Templates/Network devices"
+          }
+        ],
+        "macros": [
+          {
+            "macro": "{$ZFG.VPN.MONITOR}",
+            "value": "1",
+            "description": "Compatibilidad con disparadores de selectores IPsec existentes. 1 habilita la condición y 0 la inhibe. Admite contexto por nombre de VPN."
+          }
+        ]
+      }
+    ]
+  }
+}

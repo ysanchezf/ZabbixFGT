@@ -3307,6 +3307,11 @@
             "description": "Pérdida sostenida de la sonda SD-WAN, en %."
           },
           {
+            "macro": "{$ZFG.VPN.MONITOR}",
+            "value": "1",
+            "description": "Compatibilidad con disparadores de selectores IPsec existentes. 1 habilita la condición y 0 la inhibe. Admite contexto por nombre de VPN."
+          },
+          {
             "macro": "{$ZFG.UTC.MINUTES}",
             "value": "0",
             "description": "Desfase UTC en minutos para la fecha HA sin zona horaria."
