@@ -224,7 +224,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			return `<button type="button" class="zw-cell zw-${h.level}" data-open="device-${h.id}" aria-label="${label}" title="${label}">${id}${h.maintenance?'<sup>M</sup>':''}</button>`;
 		}).join('');
 		const columns=visible.length<=5?visible.length:visible.length<=20?Math.ceil(visible.length/Math.ceil(visible.length/7)):10;
-		return `<section class="zw-box zw-fleet"><div class="zw-head"><h3>Estado de ${hosts.length} FortiGate</h3>
+		return `<section class="zw-box zw-fleet"><div class="zw-head"><h3><button class="zw-fleet-open" type="button" data-open="fleet" title="Ver lista de equipos">Estado de ${hosts.length} FortiGate ›</button></h3>
 			<div class="zw-keys">${legend}</div></div>
 			<div class="zw-matrix" style="--cols:${columns};--rows:${Math.ceil(visible.length/columns)}">${cells}</div>
 			${pages>1?`<div class="zw-pages"><button type="button" data-page="-1" ${this.#page?'':'disabled'}>‹ Anterior</button> ${this.#page+1}/${pages} <button type="button" data-page="1" ${this.#page+1<pages?'':'disabled'}>Siguiente ›</button></div>`:''}</section>`;
@@ -280,15 +280,30 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 	#detail(focus) {
 		const d=this.#board, [kind,id]=this.#selected.split('-');
 		const esc=x=>this.#esc(x);
-		let title, content, compact=false;
-		if (kind==='device') {
+		let title, content, compact=false, summary='', listLabel='Lista de alertas';
+		if (kind==='fleet') {
+			compact=true;
+			listLabel='Lista de equipos';
+			title='Estado de '+d.hosts.length+' FortiGate';
+			const labels={ok:'Normal',crit:'Crítico',warn:'Aviso',unknown:'Sin datos'};
+			content=d.hosts.map((h,i)=>{
+				const number=String(i+1).padStart(2,'0');
+				const wan=h.wan.total?h.wan.up+' / '+h.wan.total:'—';
+				return `<button type="button" class="zw-event zw-unit zw-${h.level}" data-open="device-${h.id}" title="${esc(h.name)}">
+					<b>${number}</b><span>${esc(h.name)}${h.maintenance?' · Mantenimiento':''}</span>
+					<small>WAN ${wan}</small><strong>${labels[h.level]} ›</strong></button>`;
+			}).join('');
+		}
+		else if (kind==='device') {
+			compact=true;
+			listLabel='Alertas y observaciones del equipo';
 			const h=d.hosts.find(r=>r.id===id);
 			if (!h) return this.#close();
 			title=esc(h.name);
 			const fields=[['CPU',h.cpu===null?'—':this.#num(h.cpu)+' %'],['RAM',h.ram===null?'—':this.#num(h.ram)+' %'],
 				['Alta disponibilidad',h.ha],['WAN',h.wan.total?h.wan.up+' / '+h.wan.total:'—'],
 				['VPN',h.vpn.total?h.vpn.up+' / '+h.vpn.total:'—'],['Última lectura',h.clock?this.#time(h.clock,true):'—']];
-			content=`<div class="zw-fields">${fields.map(([k,v])=>`<div>${k}<strong>${esc(v)}</strong></div>`).join('')}</div>`;
+			summary=`<div class="zw-fields">${fields.map(([k,v])=>`<div>${k}<strong>${esc(v)}</strong></div>`).join('')}</div>`;
 			const notes=[...h.notes];
 			if (h.maintenance) notes.push('Equipo en mantenimiento');
 			if (h.haExcluded) notes.push('Eventos exclusivos de HA fuera del panel por falta de clúster confirmado · '+h.haExcluded);
@@ -296,8 +311,11 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			if (h.vpn.unmapped) notes.push('Selectores sin fase 1 · '+h.vpn.unmapped);
 			if (h.vpn.partial) notes.push('Grupos parcialmente activos · '+h.vpn.partial);
 			if (h.wan.pending) notes.push('WAN sin estado · '+h.wan.pending);
-			content+=notes.map(n=>'<p>'+esc(n)+'</p>').join('')+
-				(d.issues?.filter(p=>p.hosts.includes(id)).map(p=>this.#issue(p)).join('')||'');
+			const issues=d.issues?.filter(p=>p.hosts.includes(id))||[];
+			content=issues.map(p=>this.#issue(p)).join('')+
+				notes.filter(n=>!issues.some(p=>p.name===n)).map(n=>
+					`<div class="zw-device-note" title="${esc(n)}"><span>${esc(n)}</span></div>`).join('');
+			if (!d.issues) content+='<div class="zw-device-note">Problemas no disponibles</div>';
 		}
 		else if (kind==='event') {
 			const p=d.issues?.find(p=>p.id===id);
@@ -336,7 +354,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 		this.#root.querySelector('.zw-overlay')?.remove();
 		const overlay=document.createElement('div');
 		overlay.className='zw-overlay';
-		overlay.innerHTML=`<div class="zw-dialog${compact?' zw-alerts':''}" role="dialog" aria-label="Detalle"><div class="zw-head"><h3 title="${title}">${title}</h3><button type="button" data-close>Cerrar ×</button></div><div class="zw-scroll"${compact?' tabindex="0" aria-label="Lista de alertas"':''}>${content}</div></div>`;
+		overlay.innerHTML=`<div class="zw-dialog${compact?' zw-alerts':''}" role="dialog" aria-label="Detalle"><div class="zw-head"><h3 title="${title}">${title}</h3><button type="button" data-close>Cerrar ×</button></div>${summary}<div class="zw-scroll"${compact&&content?` tabindex="0" aria-label="${listLabel}"`:''}>${content}</div></div>`;
 		this.#root.appendChild(overlay);
 		if (focus || !this.#focus?.isConnected) overlay.querySelector('[data-close]').focus({preventScroll:true});
 	}

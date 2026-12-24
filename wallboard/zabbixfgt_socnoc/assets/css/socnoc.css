@@ -178,3 +178,25 @@ div.dashboard-widget-zabbixfgt_socnoc { padding:0; overflow:hidden }
 .zwn .zw-original { display:flex; flex-direction:column; justify-content:center; gap:.2em; border-bottom:1px solid #244355 }
 .zwn .zw-original a,.zwn .zw-original small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .zwn .zw-original small { color:#bad6ea }
+
+.zwn .zw-head .zw-fleet-open { font:inherit; letter-spacing:inherit; color:inherit }
+.zwn .zw-fleet-open:hover { color:#93d9ff }
+.zwn .zw-unit b,.zwn .zw-unit strong { color:var(--c); flex:none }
+.zwn .zw-unit strong { min-width:6em; text-align:right; font-size:.9em }
+.zwn .zw-unit small { color:#bad6ea }
+.zwn .zw-alerts .zw-fields { flex:none; font-size:.9em; gap:.4em; grid-template-columns:repeat(3,minmax(0,1fr)) }
+.zwn .zw-alerts .zw-fields>div { color:#bad6ea }
+.zwn .zw-alerts .zw-fields strong { margin-top:.2em }
+.zwn .zw-fields+.zw-scroll:not(:empty) { margin-top:.55em }
+.zwn .zw-device-note {
+	display:flex; align-items:center; color:#bad6ea; padding:0 .5em;
+	height:var(--row); border-bottom:1px solid #244355; scroll-snap-align:start;
+}
+.zwn .zw-device-note span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+@container (width < 480px) {
+	.zwn .zw-unit small { display:none }
+	.zwn .zw-alerts .zw-fields { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@container (height < 420px) {
+	.zwn .zw-alerts .zw-fields { max-height:34cqh; overflow:auto }
+}

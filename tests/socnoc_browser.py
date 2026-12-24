@@ -75,9 +75,16 @@ with sync_playwright() as p:
         page.keyboard.press('Escape')
     for width,height in [(1920,1040),(1366,746),(1280,720)]:
         page.set_viewport_size({'width':width,'height':height})
-        for selector in ['.zw-ack','.zw-kpi[data-open="issues"]','.zw-more','.zw-problems .zw-event']:
+        for selector in ['.zw-ack','.zw-kpi[data-open="issues"]','.zw-more','.zw-problems .zw-event','.zw-fleet-open','.zw-cell']:
             page.locator(selector).first.click()
             check_list()
+    page.locator('.zw-fleet-open').click()
+    assert page.locator('.zw-unit').count()==50
+    page.locator('.zw-unit').nth(40).click()
+    assert page.locator('.zw-dialog h3').inner_text()=='FGT-40'
+    assert page.locator('.zw-fields>div').count()==6
+    assert page.locator('.zw-dialog .zw-scroll').evaluate('el=>el.clientHeight===0')
+    page.keyboard.press('Escape')
     page.evaluate('data.issues=window.baseIssues; w.setContents({socnoc:data})')
     page.locator('.zw-ack').click()
     assert page.locator('.zw-alerts .zw-scroll').evaluate('el=>el.scrollHeight===el.clientHeight')

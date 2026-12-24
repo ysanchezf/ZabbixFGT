@@ -1,6 +1,6 @@
 # ZabbixFGT Enterprise – SNMP Edition
 
-## IPS de 24 h y alertas de ISP · Plantillas 3.3.0 y SOC + NOC 1.4.1
+## IPS de 24 h y alertas de ISP · Plantillas 3.3.0 y SOC + NOC 1.4.2
 
 [Actualizar el panel y la plantilla](docs/socnoc.md#actualización). Los disparadores High distinguen puerto WAN caído, sonda SD-WAN caída y pérdida. La pérdida SD-WAN superior al 30 % genera un problema High por equipo, interfaz y sonda. El panel incluye cada WAN caída en Problemas agrupados y permite activar un [respaldo de Teams](docs/socnoc.md#respaldo-de-teams-en-rocky-linux-10). Cuenta cada enlace una vez y mantiene una hora de tráfico WAN.
 
@@ -8,11 +8,11 @@
 
 [Guía de actualización y migración de alertas](docs/vpn-3.1.md). Las plantillas conservan las claves de los selectores y añaden actividad por fase 1. El panel permite consultar los eventos originales dentro de cada grupo.
 
-## Centro de operaciones SOC + NOC 1.4.1
+## Centro de operaciones SOC + NOC 1.4.2
 
 Vista para TV de 50 FortiGate por página con problemas activos, tráfico WAN, VPN por fase 1 e IPS. Los equipos individuales y los que carecen de modo HA confirmado no reciben avisos por falta de HA. Funciona en Zabbix 8.0 sin sustituir los otros widgets.
 
-**[Descargar widget SOC + NOC](https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/ZabbixFGT-SOC-NOC-1.4.1.zip)** · [SHA-256](dist/ZabbixFGT-SOC-NOC-1.4.1.zip.sha256) · [Instalación en Rocky Linux y criterios de alerta](docs/socnoc.md) · [Captura de laboratorio](docs/socnoc.png)
+**[Descargar widget SOC + NOC](https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/ZabbixFGT-SOC-NOC-1.4.2.zip)** · [SHA-256](dist/ZabbixFGT-SOC-NOC-1.4.2.zip.sha256) · [Instalación en Rocky Linux y criterios de alerta](docs/socnoc.md) · [Captura de laboratorio](docs/socnoc.png)
 
 ## ZabbixFGT Security & Threat Intelligence 1.0.1
 
