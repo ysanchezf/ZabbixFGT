@@ -28,7 +28,7 @@ test('standalone identities, graphs, dependencies, dashboard and OIDs are self-c
 	}
 	for (const rule of rules) {
 		assert.equal(rule.lifetime_type,'DELETE_NEVER');
-		assert.equal(rule.enabled_lifetime, '7d');
+		assert.equal(rule.enabled_lifetime, ['vpn.tunnel.discovery','zfg.vpn.discovery','zfg.ipsec.discovery'].includes(rule.key)?'1h':'7d');
 		assert(!all.has(rule.key));
 		all.add(rule.key);
 		let master = keys.get(rule.master_item.key);
@@ -49,7 +49,7 @@ test('standalone identities, graphs, dependencies, dashboard and OIDs are self-c
 				continue;
 			}
 			assert.deepEqual(p.master_item,rule.master_item);
-			if (oids) assert(covered(p.preprocessing[0].parameters[0]));
+			if (oids && rule.key !== 'zfg.ipsec.discovery') assert(covered(p.preprocessing[0].parameters[0]));
 			if (p.valuemap) assert(template.valuemaps.some((m) => m.name === p.valuemap.name));
 		}
 	}
@@ -61,7 +61,7 @@ test('standalone identities, graphs, dependencies, dashboard and OIDs are self-c
 });
 
 test('empty, duplicated and malformed discovery batches fail before LLD', () => {
-	for (const r of rules.filter((r) => r.key !== 'zfg.ike.discovery')) {
+	for (const r of rules.filter((r) => !['zfg.ike.discovery','zfg.ipsec.discovery'].includes(r.key))) {
 		const guard = code(r);
 		for (const raw of ['[]', '{}', 'null', '[{}]', '[{"{#SNMPINDEX}":"x"}]', 'bad']) {
 			assert.throws(() => guard(raw));
@@ -88,4 +88,33 @@ test('optional IKE rejects ambiguous, absent or invalid observations', () => {
 	for (const text of ['[]','[{"phase":"a","up":"0"}]','[{"phase":"a","up":2}]',
 		'[{"phase":"a","up":0},{"phase":"a","up":1}]']) assert.throws(()=>parse(text));
 	assert.equal(parse('[{"phase":"A","up":0}]'),'[{"phase":"A","up":0}]');
+});
+
+test('VPN groups survive renumbering and never convert missing rows to down', () => {
+ for (const variant of ['Standalone','Migration']) {
+    const t=require('../templates/ZabbixFGT-Enterprise-SNMP-'+variant+'.json').zabbix_export.templates[0];
+    const snap=code(t.items.find(i=>i.key==='zfg.ipsec.snapshot'));
+    const lld=t.discovery_rules.find(r=>r.key==='zfg.ipsec.discovery');
+    const discover=code(lld);
+    const row=(i,s,p='HQ')=>({'{#SNMPINDEX}':i,'{#PHASE1}':p,'{#VPN.STATUS}':s});
+    const raw=(...rows)=>snap(JSON.stringify(rows));
+    const data=raw(row('49.1',1),row('49.2',2));
+    const groups=JSON.parse(discover(data));
+    assert.equal(groups.length,1);
+    const id=groups[0]['{#GROUPID}'];
+    const proto=lld.item_prototypes[0];
+    const evaluate=new Function('value',proto.preprocessing[0].parameters[0].replace('{#GROUPID}',id));
+    assert.equal(evaluate(data),1);
+    assert.equal(evaluate(raw(row('87.1',1),row('87.2',1))),0);
+    assert.equal(evaluate(raw(row('49.1',1,'Another'))),2);
+    assert.equal(evaluate(raw()),2);
+    assert.throws(()=>discover(raw()));
+    assert.throws(()=>raw(row('1',1),row('1',2)));
+    assert.throws(()=>raw(row('1','')));
+    assert.throws(()=>raw(row('1',1,'')));
+    assert.equal(t.macros.find(m=>m.macro==='{$ZFG.VPN.ALWAYS.UP}').value,'0');
+    assert.match(proto.trigger_prototypes[0].expression,/count\(.*5m\)>=3 and max\(.*5m\)=0 and nodata/);
+    assert.equal(lld.enabled_lifetime,'1h');
+    assert.equal(lld.lifetime_type,'DELETE_NEVER');
+ }
 });

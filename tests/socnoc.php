@@ -89,4 +89,29 @@ foreach ([[1,20,6],[1,25,4],[2,30,7],[5,800,10],[5,80,1],[5,20,2]] as [$id,$age,
 $result=$series->result(1,2);
 check($result['lines']['in'][59]===12.0 && $result['lines']['in'][58]===null,'Average before summing, retain gaps');
 check($result['ips']['blocked']===120.0 && $result['ips']['partial'],'Do not extrapolate SNMP over gaps');
+
+// Reproduce 38 lost selectors and an active pair on a single gateway.
+API::$events=API::$triggers=[];
+API::$items=$both;
+for ($i=1;$i<=40;$i++) {
+	$type=$i<=2?'is down':'data missing';
+	API::$events[]=['eventid'=>(string)(200+$i),'objectid'=>(string)$i,'name'=>"VPN IPsec [Lab] selector [$i] $type",
+		'severity'=>4,'clock'=>NOW-$i,'acknowledged'=>(int)($i!==3)];
+	API::$triggers[$i]=['hosts'=>[['hostid'=>'1']],'items'=>[['key_'=>"vpn.tunnel.status[fgVpnTunEntStatus.$i]"]]];
+}
+$result=$read();
+check(count($result['issues'])===2 && $result['hosts'][0]['level']==='warn','Two groups, no assumed IKE outage');
+[$active,$lost]=$result['issues'];
+check(count($lost['children'])===38 && !$lost['ack'] && $lost['severity']===1 && $lost['children'][0]['severity']===4,'Missing telemetry grouped without dropping events');
+check(count($active['children'])===2 && $active['severity']===2 && $active['ack'],'Group by phase');
+check(!isset($result['hosts'][0]['vpn']['index']),'Internal mapping stays on server');
+API::$items[]=$ike;
+check($read()['hosts'][0]['level']==='crit','Confirmed IKE + all phase 2 down still critical');
+API::$items=[$cpu];
+check($read()['hosts'][0]['level']==='ok','Lost selectors alone never mark the firewall down');
+API::$triggers[3]['items'][]=['key_'=>$cpu['key_']];
+check($read()['hosts'][0]['level']==='crit','Mixed dependency is not suppressed');
+API::$events[2]['name']='VPN IPsec [Lab] selector [99] data missing';
+array_pop(API::$triggers[3]['items']);
+check($read()['hosts'][0]['level']==='crit','Different index cannot be reclassified');
 echo "SOC + NOC backend OK\n";

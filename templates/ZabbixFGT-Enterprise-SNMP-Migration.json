@@ -20,7 +20,7 @@
         "description": "Migración desde FortiGate by SNMP 8.0 y ZabbixFGT Advanced. Sustituya ambas en el mismo guardado mediante Desvincular sin limpiar. No combinar con Standalone. Revise las macros y los disparadores locales antes de retirar el mantenimiento.",
         "vendor": {
           "name": "ZabbixFGT",
-          "version": "3.0.1"
+          "version": "3.1.0"
         },
         "items": [
           {
@@ -961,6 +961,9 @@
                   "0",
                   "{#VPN.STATUS}",
                   "1.3.6.1.4.1.12356.101.12.2.2.1.20",
+                  "0",
+                  "{#PHASE1}",
+                  "1.3.6.1.4.1.12356.101.12.2.2.1.2",
                   "0"
                 ]
               },
@@ -1029,6 +1032,9 @@
                 "parameters": [
                   "{#PHASE1}",
                   "1.3.6.1.4.1.12356.101.12.2.2.1.2",
+                  "0",
+                  "{#VPN.STATUS}",
+                  "1.3.6.1.4.1.12356.101.12.2.2.1.20",
                   "0"
                 ]
               },
@@ -1037,6 +1043,84 @@
                 "parameters": [
                   "var r=JSON.parse(value); if (!Array.isArray(r)) throw 'Formato no válido'; return r.length;"
                 ]
+              }
+            ]
+          },
+          {
+            "uuid": "a6a9fb31abb8420c9ed76a1b4eecfa28",
+            "name": "IPsec · tabla validada por fase 1",
+            "type": "DEPENDENT",
+            "key": "zfg.ipsec.snapshot",
+            "value_type": "TEXT",
+            "history": "0",
+            "trends": "0",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "vpn"
+              }
+            ],
+            "master_item": {
+              "key": "vpn.tunnel.walk"
+            },
+            "preprocessing": [
+              {
+                "type": "SNMP_WALK_TO_JSON",
+                "parameters": [
+                  "{#PHASE1}",
+                  "1.3.6.1.4.1.12356.101.12.2.2.1.2",
+                  "0",
+                  "{#VPN.STATUS}",
+                  "1.3.6.1.4.1.12356.101.12.2.2.1.20",
+                  "0"
+                ]
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "var rows=JSON.parse(value), seen={}, groups={};\nif (!Array.isArray(rows)) throw 'Tabla IPsec inválida';\nfor (var i=0; i<rows.length; i++) {\n    var r=rows[i], idx=String(r['{#SNMPINDEX}']||''), phase=String(r['{#PHASE1}']||'').trim();\n    var state=String(r['{#VPN.STATUS}']||'').trim();\n    if (!/^\\d+(\\.\\d+)*$/.test(idx) || seen[idx] || !phase || !/^[12]$/.test(state))\n        throw 'Tabla IPsec incompleta o duplicada';\n    seen[idx]=1;\n    var id='p';\n    for (var j=0;j<phase.length;j++) id+=('0000'+phase.charCodeAt(j).toString(16)).slice(-4);\n    if (!groups[id]) groups[id]={name:phase,up:0};\n    if (state==='2') groups[id].up=1;\n}\nreturn JSON.stringify(groups);"
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "15b1d3d039c44c24b681198c2273fa3f",
+            "name": "IPsec · fases observadas",
+            "type": "DEPENDENT",
+            "key": "zfg.ipsec.groups",
+            "value_type": "UNSIGNED",
+            "history": "31d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "discovery"
+              }
+            ],
+            "master_item": {
+              "key": "zfg.ipsec.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "return Object.keys(JSON.parse(value)).length;"
+                ]
+              }
+            ],
+            "triggers": [
+              {
+                "uuid": "bf8d6cd323f947ed9b2dfe075c290598",
+                "name": "IPsec · sin inventario válido",
+                "priority": "WARNING",
+                "expression": "(nodata(/ZabbixFGT Enterprise SNMP Migration/zfg.ipsec.groups,{$ZFG.VPN.NODATA})=1 or max(/ZabbixFGT Enterprise SNMP Migration/zfg.ipsec.groups,{$ZFG.VPN.NODATA})=0) and {$ZFG.VPN.EXPECTED}=1",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "discovery"
+                  }
+                ],
+                "description": "Fallo de recopilación o tabla vacía. Verifique vpn.tunnel.walk antes de diagnosticar una caída."
               }
             ]
           },
@@ -1985,7 +2069,7 @@
             },
             "lifetime_type": "DELETE_NEVER",
             "enabled_lifetime_type": "DISABLE_AFTER",
-            "enabled_lifetime": "7d",
+            "enabled_lifetime": "1h",
             "preprocessing": [
               {
                 "type": "SNMP_WALK_TO_JSON",
@@ -1995,13 +2079,16 @@
                   "0",
                   "{#VPN.STATUS}",
                   "1.3.6.1.4.1.12356.101.12.2.2.1.20",
+                  "0",
+                  "{#PHASE1}",
+                  "1.3.6.1.4.1.12356.101.12.2.2.1.2",
                   "0"
                 ]
               },
               {
                 "type": "JAVASCRIPT",
                 "parameters": [
-                  "var rows = JSON.parse(value), seen = {};\nfunction clean(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''; }\nif (!Array.isArray(rows) || !rows.length) throw 'Inventario vacío. Revise el walk SNMP.';\nfor (var i = 0; i < rows.length; i++) {\n    var row = rows[i], id = row && clean(row['{#SNMPINDEX}']);\n    if (!id || !/^\\d+(\\.\\d+)*$/.test(id) || seen[id]) throw 'Índice SNMP inválido o duplicado';\n    seen[id] = true;\n    row['{#VPN.NAME}'] = clean(row['{#VPN.NAME}']) || 'selector-' + id;\n    var required = [\"{#VPN.NAME}\", \"{#VPN.STATUS}\"];\n    for (var j = 0; j < required.length; j++) {\n        if (!clean(row[required[j]])) throw 'Fila incompleta en ' + required[j];\n    }\n}\nreturn JSON.stringify(rows);"
+                  "var rows = JSON.parse(value), seen = {};\nfunction clean(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''; }\nif (!Array.isArray(rows) || !rows.length) throw 'Inventario vacío. Revise el walk SNMP.';\nfor (var i = 0; i < rows.length; i++) {\n    var row = rows[i], id = row && clean(row['{#SNMPINDEX}']);\n    if (!id || !/^\\d+(\\.\\d+)*$/.test(id) || seen[id]) throw 'Índice SNMP inválido o duplicado';\n    seen[id] = true;\n    row['{#VPN.NAME}'] = clean(row['{#VPN.NAME}']) || 'selector-' + id;\n    if (!clean(row['{#PHASE1}']) || !/^[12]$/.test(clean(row['{#VPN.STATUS}'])))\n        throw 'Fila IPsec sin fase o estado válido';\n    var required = [\"{#VPN.NAME}\", \"{#VPN.STATUS}\"];\n    for (var j = 0; j < required.length; j++) {\n        if (!clean(row[required[j]])) throw 'Fila incompleta en ' + required[j];\n    }\n}\nreturn JSON.stringify(rows);"
                 ]
               },
               {
@@ -2054,13 +2141,16 @@
             },
             "lifetime_type": "DELETE_NEVER",
             "enabled_lifetime_type": "DISABLE_AFTER",
-            "enabled_lifetime": "7d",
+            "enabled_lifetime": "1h",
             "preprocessing": [
               {
                 "type": "SNMP_WALK_TO_JSON",
                 "parameters": [
                   "{#PHASE1}",
                   "1.3.6.1.4.1.12356.101.12.2.2.1.2",
+                  "0",
+                  "{#VPN.STATUS}",
+                  "1.3.6.1.4.1.12356.101.12.2.2.1.20",
                   "0",
                   "{#VPN.NAME}",
                   "1.3.6.1.4.1.12356.101.12.2.2.1.3",
@@ -2070,7 +2160,7 @@
               {
                 "type": "JAVASCRIPT",
                 "parameters": [
-                  "var rows = JSON.parse(value), seen = {};\nfunction clean(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''; }\nif (!Array.isArray(rows) || !rows.length) throw 'Inventario vacío. Revise el walk SNMP.';\nfor (var i = 0; i < rows.length; i++) {\n    var row = rows[i], id = row && clean(row['{#SNMPINDEX}']);\n    if (!id || !/^\\d+(\\.\\d+)*$/.test(id) || seen[id]) throw 'Índice SNMP inválido o duplicado';\n    seen[id] = true;\n    \n    var required = [\"{#PHASE1}\"];\n    for (var j = 0; j < required.length; j++) {\n        if (!clean(row[required[j]])) throw 'Fila incompleta en ' + required[j];\n    }\n}\nreturn JSON.stringify(rows);"
+                  "var rows = JSON.parse(value), seen = {};\nfunction clean(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''; }\nif (!Array.isArray(rows) || !rows.length) throw 'Inventario vacío. Revise el walk SNMP.';\nfor (var i = 0; i < rows.length; i++) {\n    var row = rows[i], id = row && clean(row['{#SNMPINDEX}']);\n    if (!id || !/^\\d+(\\.\\d+)*$/.test(id) || seen[id]) throw 'Índice SNMP inválido o duplicado';\n    seen[id] = true;\n    \n    if (!clean(row['{#PHASE1}']) || !/^[12]$/.test(clean(row['{#VPN.STATUS}'])))\n        throw 'Fila IPsec sin fase o estado válido';\n    var required = [\"{#PHASE1}\"];\n    for (var j = 0; j < required.length; j++) {\n        if (!clean(row[required[j]])) throw 'Fila incompleta en ' + required[j];\n    }\n}\nreturn JSON.stringify(rows);"
                 ]
               },
               {
@@ -2242,6 +2332,78 @@
                       "host": "ZabbixFGT Enterprise SNMP Migration",
                       "key": "vpn.tunnel.out[fgVpnTunEntStatus.{#SNMPINDEX}]"
                     }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "7ff7d81ba1004aa3bdcd4658ed7d84e5",
+            "key": "zfg.ipsec.discovery",
+            "name": "IPsec · grupos por fase 1",
+            "type": "DEPENDENT",
+            "master_item": {
+              "key": "zfg.ipsec.snapshot"
+            },
+            "lifetime_type": "DELETE_NEVER",
+            "enabled_lifetime_type": "DISABLE_AFTER",
+            "enabled_lifetime": "1h",
+            "preprocessing": [
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "var groups=JSON.parse(value), ids=Object.keys(groups).sort();\nif (!ids.length) throw 'No retirar grupos por tabla vacía';\nreturn JSON.stringify(ids.map(function(id){return {'{#GROUPID}':id,'{#PHASE1}':groups[id].name};}));"
+                ]
+              },
+              {
+                "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                "parameters": [
+                  "5m"
+                ]
+              }
+            ],
+            "item_prototypes": [
+              {
+                "uuid": "1892b5ad052d487ca630afefdf025669",
+                "name": "IPsec [{#PHASE1}] · actividad de selectores",
+                "type": "DEPENDENT",
+                "key": "zfg.ipsec.active[{#GROUPID}]",
+                "value_type": "UNSIGNED",
+                "history": "31d",
+                "trends": "365d",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "vpn"
+                  }
+                ],
+                "master_item": {
+                  "key": "zfg.ipsec.snapshot"
+                },
+                "valuemap": {
+                  "name": "Actividad IPsec"
+                },
+                "preprocessing": [
+                  {
+                    "type": "JAVASCRIPT",
+                    "parameters": [
+                      "var g=JSON.parse(value)['{#GROUPID}']; return g ? g.up : 2;"
+                    ]
+                  }
+                ],
+                "trigger_prototypes": [
+                  {
+                    "uuid": "29afb57c1d4c44faadf9588899327b0e",
+                    "name": "IPsec [{#PHASE1}] · sin selectores activos",
+                    "priority": "WARNING",
+                    "expression": "count(/ZabbixFGT Enterprise SNMP Migration/zfg.ipsec.active[{#GROUPID}],5m)>=3 and max(/ZabbixFGT Enterprise SNMP Migration/zfg.ipsec.active[{#GROUPID}],5m)=0 and nodata(/ZabbixFGT Enterprise SNMP Migration/zfg.ipsec.active[{#GROUPID}],2m)=0 and {$ZFG.VPN.ALWAYS.UP:\"{#PHASE1}\"}=1",
+                    "tags": [
+                      {
+                        "tag": "component",
+                        "value": "vpn"
+                      }
+                    ],
+                    "description": "Sin actividad de fase 2. No confirma caída de IKE. Verifique la fase 1."
                   }
                 ]
               }
@@ -3283,6 +3445,24 @@
                 "newvalue": "Desconocida"
               }
             ]
+          },
+          {
+            "uuid": "c49155c8c3b84e91bcc14f6b28f1a83b",
+            "name": "Actividad IPsec",
+            "mappings": [
+              {
+                "value": "0",
+                "newvalue": "Sin selectores activos"
+              },
+              {
+                "value": "1",
+                "newvalue": "Con actividad"
+              },
+              {
+                "value": "2",
+                "newvalue": "Ausente"
+              }
+            ]
           }
         ],
         "macros": [
@@ -3295,6 +3475,21 @@
             "macro": "{$ZFG.UTC.MINUTES}",
             "value": "0",
             "description": "Desfase UTC en minutos para la fecha HA sin zona horaria."
+          },
+          {
+            "macro": "{$ZFG.VPN.ALWAYS.UP}",
+            "value": "0",
+            "description": "1 solo para fases 1 permanentes. Use contexto con el nombre exacto. 0 para túneles bajo demanda."
+          },
+          {
+            "macro": "{$ZFG.VPN.EXPECTED}",
+            "value": "0",
+            "description": "1 si el equipo debe entregar una tabla IPsec no vacía. 0 omite la alerta de inventario ausente."
+          },
+          {
+            "macro": "{$ZFG.VPN.NODATA}",
+            "value": "15m",
+            "description": "Ventana para detectar ausencia de inventario IPsec."
           },
           {
             "macro": "{$CPU.UTIL.CRIT}",

@@ -63,6 +63,17 @@ with sync_playwright() as p:
     assert page.locator('.zw-dialog a').get_attribute('href')=='tr_events.php?triggerid=234&eventid=1'
     page.locator('[data-close]').click()
     page.evaluate("""() => {
+        const e=data.issues[0];
+        data.issues=[{...e,name:'IPsec · revisar datos de selectores (2)',severity:1,children:[e,{...e,id:'91'}]}];
+        w.setContents({socnoc:data});
+    }""")
+    assert 'Problemas agrupados' in page.locator('.zw-kpi').first.inner_text()
+    page.locator('.zw-event').first.click()
+    assert page.locator('.zw-dialog a').count()==2
+    assert 'Alta' in page.locator('.zw-dialog').inner_text()
+    assert not page.locator('img').count()
+    page.locator('[data-close]').click()
+    page.evaluate("""() => {
         data.hosts.push({...data.hosts[1],id:'51'});
         data.issues=null;
         data.ips={blocked:null,parts:{},actions:false,coverage:0};

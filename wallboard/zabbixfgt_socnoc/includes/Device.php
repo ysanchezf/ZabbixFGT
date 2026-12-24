@@ -129,9 +129,10 @@ final class Device {
 
 	private static function vpn(array $states, array $phases, array $ike, array $config): array {
 		$groups = $counts = [];
-		$vpn = ['total'=>0,'up'=>0,'pending'=>0,'down'=>[],'unmapped'=>0,'partial'=>0];
+		$vpn = ['total'=>0,'up'=>0,'pending'=>0,'down'=>[],'unmapped'=>0,'partial'=>0,'index'=>[]];
 		foreach ($states as $index=>[$status,$name]) {
 			$phase = $phases[$index] ?? $config['phase1'][$name] ?? '';
+			$vpn['index'][$index] = [$status,null];
 			if ($phase==='') {
 				$vpn['unmapped']++;
 				continue;
@@ -143,6 +144,7 @@ final class Device {
 				$counts[$phase] = ($counts[$phase] ?? 0)+1;
 			}
 			$groups[$id]['states'][] = $status;
+			$vpn['index'][$index][1] = $groups[$id]['name'];
 		}
 		foreach ($groups as $g) {
 			$vpn['total']++;

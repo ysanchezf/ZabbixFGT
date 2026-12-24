@@ -311,6 +311,63 @@ for key, label, col in [("phase", "Fase 1", "2"), ("peer", "Extremo remoto", "4"
     proto(phase, "phase1", "zfg.vpn." + key + "[" + IDX + "]", "IPsec {#PHASE1} [{#SNMPINDEX}] · " + label,
           tun + col, value_type="CHAR", steps=[STATIC])
 
+# Keep LLD ownership and history. Missing indices are never converted to down.
+for rule in (vpn, phase):
+    rule["enabled_lifetime"] = "1h"
+    params = rule["preprocessing"][0]["parameters"]
+    for field, column in [("{#PHASE1}", "2"), ("{#VPN.STATUS}", "20")]:
+        if field not in params:
+            params.extend([field, tun + column, "0"])
+    js = rule["preprocessing"][1]["parameters"]
+    js[0] = js[0].replace("var required =", """if (!clean(row['{#PHASE1}']) || !/^[12]$/.test(clean(row['{#VPN.STATUS}'])))
+        throw 'Fila IPsec sin fase o estado válido';
+    var required =""")
+
+# One validated snapshot per walk. Stable, key-safe identity independent of SNMP index.
+always = macro("VPN.ALWAYS.UP", "0", "1 solo para fases 1 permanentes. Use contexto con el nombre exacto. 0 para túneles bajo demanda.")
+expected = macro("VPN.EXPECTED", "0", "1 si el equipo debe entregar una tabla IPsec no vacía. 0 omite la alerta de inventario ausente.")
+window = macro("VPN.NODATA", "15m", "Ventana para detectar ausencia de inventario IPsec.")
+snapshot_js = r"""var rows=JSON.parse(value), seen={}, groups={};
+if (!Array.isArray(rows)) throw 'Tabla IPsec inválida';
+for (var i=0; i<rows.length; i++) {
+    var r=rows[i], idx=String(r['{#SNMPINDEX}']||''), phase=String(r['{#PHASE1}']||'').trim();
+    var state=String(r['{#VPN.STATUS}']||'').trim();
+    if (!/^\d+(\.\d+)*$/.test(idx) || seen[idx] || !phase || !/^[12]$/.test(state))
+        throw 'Tabla IPsec incompleta o duplicada';
+    seen[idx]=1;
+    var id='p';
+    for (var j=0;j<phase.length;j++) id+=('0000'+phase.charCodeAt(j).toString(16)).slice(-4);
+    if (!groups[id]) groups[id]={name:phase,up:0};
+    if (state==='2') groups[id].up=1;
+}
+return JSON.stringify(groups);"""
+snap = item("zfg.ipsec.snapshot", "IPsec · tabla validada por fase 1", "vpn", "DEPENDENT", "TEXT",
+            history="0", master_item=dict(key="vpn.tunnel.walk"),
+            steps=[step("SNMP_WALK_TO_JSON", "{#PHASE1}", tun+"2", "0", "{#VPN.STATUS}", tun+"20", "0"),
+                   step("JAVASCRIPT", snapshot_js)])
+ITEMS.append(snap)
+quality = item("zfg.ipsec.groups", "IPsec · fases observadas", "discovery", "DEPENDENT",
+               master_item=dict(key=snap["key"]), steps=[step("JAVASCRIPT", "return Object.keys(JSON.parse(value)).length;")])
+ITEMS.append(quality)
+trigger(quality, "IPsec · sin inventario válido", "(nodata(@,"+window+")=1 or max(@,"+window+")=0) and "+expected+"=1",
+        description="Fallo de recopilación o tabla vacía. Verifique vpn.tunnel.walk antes de diagnosticar una caída.")
+groupkey = "zfg.ipsec.discovery"
+group_js = """var groups=JSON.parse(value), ids=Object.keys(groups).sort();
+if (!ids.length) throw 'No retirar grupos por tabla vacía';
+return JSON.stringify(ids.map(function(id){return {'{#GROUPID}':id,'{#PHASE1}':groups[id].name};}));"""
+group = item("zfg.ipsec.active[{#GROUPID}]", "IPsec [{#PHASE1}] · actividad de selectores", "vpn", "DEPENDENT",
+             master_item=dict(key=snap["key"]), mapping=value_map("Actividad IPsec",{0:"Sin selectores activos",1:"Con actividad",2:"Ausente"}),
+             steps=[step("JAVASCRIPT", "var g=JSON.parse(value)['{#GROUPID}']; return g ? g.up : 2;")])
+trigger(group, "IPsec [{#PHASE1}] · sin selectores activos",
+        'count(@,5m)>=3 and max(@,5m)=0 and nodata(@,2m)=0 and {$ZFG.VPN.ALWAYS.UP:"{#PHASE1}"}=1',
+        "WARNING", True, "Sin actividad de fase 2. No confirma caída de IKE. Verifique la fase 1.")
+RULES.append(dict(uuid=uid("rule", groupkey), key=groupkey, name="IPsec · grupos por fase 1",
+                  type="DEPENDENT", master_item=dict(key=snap["key"]), lifetime_type="DELETE_NEVER",
+                  enabled_lifetime_type="DISABLE_AFTER", enabled_lifetime="1h",
+                  preprocessing=[step("JAVASCRIPT",group_js),step("DISCARD_UNCHANGED_HEARTBEAT","5m")],
+                  item_prototypes=[group]))
+
+
 ha = FG + "13.2.1.1."
 members = discovery("ha", "Alta disponibilidad", "ha.members.walk", "ha.discovery",
                     [ha.rstrip(".")], {"{#HA.SN}": ha + "2"})
@@ -406,7 +463,7 @@ def build():
                     description="Plantilla autónoma para FortiGate con interfaz SNMP. Vincular por separado "
                                 "de FortiGate by SNMP y del complemento ZabbixFGT Advanced. "
                                 "Las entradas locales IKE, ruta y firmware HA son opcionales.",
-                    vendor=dict(name="ZabbixFGT", version="3.0.0"), items=ITEMS, discovery_rules=RULES,
+                    vendor=dict(name="ZabbixFGT", version="3.1.0"), items=ITEMS, discovery_rules=RULES,
                     valuemaps=MAPS, macros=MACROS, dashboards=[dashboard()])
     group = dict(uuid="36bff6c29af64692839d077febfc7079", name=GROUP)
     export = dict(version="8.0", template_groups=[group], templates=[template], graphs=GRAPHS)

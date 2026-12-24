@@ -1,8 +1,10 @@
-# ZabbixFGT · Centro de operaciones SOC + NOC 1.0.0
+# ZabbixFGT · Centro de operaciones SOC + NOC 1.1.0
 
 Widget para una pantalla de operaciones en Zabbix 8.0. La captura corresponde al módulo en modo quiosco, con 50 equipos simulados en un laboratorio. El paquete consulta los equipos seleccionados con los permisos de la sesión.
 
 ![Vista de laboratorio con 50 equipos y tres problemas](socnoc.png)
+
+Para actualizar desde 1.0.0 y conocer los criterios de agrupación, consulta la [guía VPN](vpn-3.1.md).
 
 ## Instalación en Rocky Linux 10
 
@@ -15,12 +17,12 @@ En el servidor del frontend con `/usr/share/zabbix/ui/modules`, ejecuta como roo
   set -e
   base=/usr/share/zabbix/ui/modules
   nombre=zabbixfgt_socnoc
-  zip=ZabbixFGT-SOC-NOC-1.0.0.zip
+  zip=ZabbixFGT-SOC-NOC-1.1.0.zip
   test -d "$base"
   if [ -e "$base/$nombre" ]; then echo 'El módulo ya existe. Se conserva sin cambios.'; exit 1; fi
   cd "$(mktemp -d /root/socnoc.XXXXXXXX)"
   curl -fL --retry 3 -o "$zip" "https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/$zip"
-  echo "c31a464716a7b64691b37befc8f7dd0cb428f33e0905f16f6ffb3f6869c869e1  $zip" | sha256sum -c -
+  echo "bc8e1f79f6c52e1e1efefa48bdc5452dcd3b8d982b7714bb840dd2deacddd8b8  $zip" | sha256sum -c -
   unzip -q "$zip"
   chmod -R u=rwX,go=rX "$nombre"
   mv -Tn "$nombre" "$base/$nombre"

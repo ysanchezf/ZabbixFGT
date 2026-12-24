@@ -113,7 +113,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 		const color=v=>v.down?'warn':!v.total||v.pending?'unknown':'ok';
 		const ips=d.ips;
 		const blocks=ips.blocked===null?'—':(ips.actions?(ips.limited?'≥ ':''):'≈ ')+this.#num(ips.blocked);
-		return this.#stat('issues','Problemas abiertos',d.issues?.length??'—',
+		return this.#stat('issues',d.issues?.some(p=>p.children)?'Problemas agrupados':'Problemas abiertos',d.issues?.length??'—',
 			d.issues?[critical+' crítico'+(critical===1?'':'s'),warning+' aviso'+(warning===1?'':'s'),info?info+' inf.':''].filter(Boolean).join(' · '):'Consulta no disponible',
 			!d.issues?'unknown':critical?'crit':warning?'warn':info?'unknown':'ok','issues')+
 		this.#stat('wan','Enlaces WAN',ratio(wan),note(wan,'Sin enlaces evaluables','Enlaces activos',
@@ -287,7 +287,11 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			const p=d.issues?.find(p=>p.id===id);
 			if (!p) return this.#close();
 			title=esc(p.name);
-			content=`<p>${d.hosts.filter(h=>p.hosts.includes(h.id)).map(h=>esc(h.name)).join(', ')}</p>
+			if (p.children) {
+				content='<p>Eventos originales de Zabbix · gravedad y reconocimiento individuales</p>'+
+					p.children.map(e=>`<p><a target="_blank" rel="noopener noreferrer" href="tr_events.php?triggerid=${e.trigger}&amp;eventid=${e.id}">${esc(e.name)} ↗</a><br>${['Sin clasificar','Información','Aviso','Media','Alta','Desastre'][e.severity]} · ${e.ack?'Reconocido':'Sin reconocer'} · ${this.#age(d.now-e.time)}</p>`).join('');
+			}
+			else content=`<p>${d.hosts.filter(h=>p.hosts.includes(h.id)).map(h=>esc(h.name)).join(', ')}</p>
 				<p>${esc(new Date(p.time*1000).toLocaleString('es-DO'))} · ${p.ack?'Reconocido':'Sin reconocer'}</p>
 				<a href="tr_events.php?triggerid=${p.trigger}&amp;eventid=${p.id}" target="_blank" rel="noopener noreferrer">Ver evento en Zabbix ↗</a>`;
 		}

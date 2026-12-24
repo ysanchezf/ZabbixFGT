@@ -1,10 +1,14 @@
 # ZabbixFGT Enterprise – SNMP Edition
 
-## Centro de operaciones SOC + NOC 1.0.0
+## Alertas VPN · Plantillas 3.1.0 y SOC + NOC 1.1.0
+
+[Guía de actualización y migración de alertas](docs/vpn-3.1.md). Las plantillas conservan las claves de los selectores y añaden actividad por fase 1. El panel permite consultar los eventos originales dentro de cada grupo.
+
+## Centro de operaciones SOC + NOC 1.1.0
 
 Vista para TV de 50 FortiGate por página con problemas activos, tráfico WAN, VPN por fase 1 e IPS. Los equipos individuales y los que carecen de modo HA confirmado no reciben avisos por falta de HA. Funciona en Zabbix 8.0 sin sustituir los otros widgets.
 
-**[Descargar widget SOC + NOC](https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/ZabbixFGT-SOC-NOC-1.0.0.zip)** · [SHA-256](dist/ZabbixFGT-SOC-NOC-1.0.0.zip.sha256) · [Instalación en Rocky Linux y criterios de alerta](docs/socnoc.md) · [Captura de laboratorio](docs/socnoc.png)
+**[Descargar widget SOC + NOC](https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/ZabbixFGT-SOC-NOC-1.1.0.zip)** · [SHA-256](dist/ZabbixFGT-SOC-NOC-1.1.0.zip.sha256) · [Instalación en Rocky Linux y criterios de alerta](docs/socnoc.md) · [Captura de laboratorio](docs/socnoc.png)
 
 ## ZabbixFGT Security & Threat Intelligence 1.0.1
 

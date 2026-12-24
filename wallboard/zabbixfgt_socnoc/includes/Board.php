@@ -58,6 +58,8 @@ final class Board {
 			}
 			unset($host);
 		}
+		foreach ($hosts as &$host) unset($host['vpn']['index']);
+		unset($host);
 		return ['hosts'=>array_values($hosts),'issues'=>$issues,'partial'=>$partial]+$series->result(count($hosts),$ports);
 	}
 
@@ -90,6 +92,24 @@ final class Board {
 		return true;
 	}
 
+	// Match only the known selector prototypes, never mixed triggers.
+	private static function selector(array $trigger, array $event, array $hosts): ?array {
+		if (count($trigger['hosts'])!==1 || count($trigger['items'] ?? [])!==1) return null;
+		$id = array_values($trigger['hosts'])[0]['hostid'];
+		$key = array_values($trigger['items'])[0]['key_'] ?? '';
+		if (!isset($hosts[$id]) || !preg_match('/^vpn\.tunnel\.status\[fgVpnTunEntStatus\.([\d.]+)\]$/D',$key,$m)
+				|| !preg_match('/^VPN IPsec \[.+\] selector \[([\d.]+)\] (data missing|is down)$/D',$event['name'],$n)
+				|| $m[1]!==$n[1]) return null;
+		$vpn = $hosts[$id]['vpn'];
+		[$state,$phase] = $vpn['index'][$m[1]] ?? [null,null];
+		if ($n[2]==='data missing' || $state!==1.0) {
+			return [$id,'collection','IPsec · revisar datos de selectores',1];
+		}
+		if ($phase===null) return [$id,'unmapped','Fase 2 inactiva · sin asociación',2];
+		if (in_array($phase,$vpn['down'],true)) return [$id,'down/'.$phase,'VPN confirmada abajo · '.$phase,4];
+		return [$id,'check/'.$phase,'Fase 2 inactiva · '.$phase,2];
+	}
+
 	private function problems(array &$hosts): array {
 		$rows = API::Problem()->get(['hostids'=>array_keys($hosts),'source'=>EVENT_SOURCE_TRIGGERS,
 			'object'=>EVENT_OBJECT_TRIGGER,'recent'=>false,'suppressed'=>false,
@@ -98,12 +118,14 @@ final class Board {
 		if (!$rows) return [];
 		$triggers = API::Trigger()->get(['triggerids'=>array_values(array_unique(array_column($rows,'objectid'))),
 			'output'=>['triggerid'],'selectHosts'=>['hostid'],'selectItems'=>['key_'],'preservekeys'=>true]);
-		$result = [];
+		$result = $groups = [];
 		foreach ($rows as $event) {
 			$t = $triggers[$event['objectid']] ?? null;
 			if (!$t || empty($t['hosts'])) throw new \RuntimeException('Missing trigger mapping');
 			$haOnly = self::onlyHa($t['items'] ?? []);
 			$severity = (int)$event['severity'];
+			$group = self::selector($t,$event,$hosts);
+			if ($group) $severity = min($severity,$group[3]);
 			$ids = [];
 			foreach ($t['hosts'] as $ref) {
 				$id = $ref['hostid'];
@@ -118,8 +140,26 @@ final class Board {
 				elseif ($severity>=2 && $hosts[$id]['level']!=='crit') $hosts[$id]['level']='warn';
 			}
 			if (!$ids) continue;
-			$result[] = ['id'=>(string)$event['eventid'],'trigger'=>(string)$event['objectid'],'hosts'=>$ids,'severity'=>$severity,
+			$entry = ['id'=>(string)$event['eventid'],'trigger'=>(string)$event['objectid'],'hosts'=>$ids,'severity'=>$severity,
 				'name'=>$event['name'],'ack'=>(bool)$event['acknowledged'],'time'=>(int)$event['clock']];
+			if (!$group) {
+				$result[] = $entry;
+				continue;
+			}
+			$key = $group[0].'/'.$group[1];
+			if (!isset($groups[$key])) {
+				$groups[$key] = $entry + ['children'=>[]];
+				$groups[$key]['name'] = $group[2];
+			}
+			$entry['severity'] = (int)$event['severity'];
+			$groups[$key]['children'][] = $entry;
+			$groups[$key]['ack'] = $groups[$key]['ack'] && $entry['ack'];
+			$groups[$key]['time'] = min($groups[$key]['time'],$entry['time']);
+			$groups[$key]['severity'] = max($groups[$key]['severity'],$severity);
+		}
+		foreach ($groups as $entry) {
+			$entry['name'] .= ' ('.count($entry['children']).')';
+			$result[] = $entry;
 		}
 		usort($result,fn($a,$b)=>$b['severity']<=>$a['severity'] ?: $a['ack']<=>$b['ack'] ?: $b['time']<=>$a['time']);
 		return $result;
