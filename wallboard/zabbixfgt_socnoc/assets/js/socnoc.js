@@ -113,7 +113,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 		const color=v=>v.down?'warn':!v.total||v.pending?'unknown':'ok';
 		const ips=d.ips;
 		const blocks=ips.blocked===null?'—':(ips.actions?(ips.limited?'≥ ':''):'≈ ')+this.#num(ips.blocked);
-		return this.#stat('issues',d.issues?.some(p=>p.children)?'Problemas agrupados':'Problemas abiertos',d.issues?.length??'—',
+		return this.#stat('issues',d.issues?.some(p=>p.children||p.observed)?'Problemas agrupados':'Problemas abiertos',d.issues?.length??'—',
 			d.issues?[critical+' crítico'+(critical===1?'':'s'),warning+' aviso'+(warning===1?'':'s'),info?info+' inf.':''].filter(Boolean).join(' · '):'Consulta no disponible',
 			!d.issues?'unknown':critical?'crit':warning?'warn':info?'unknown':'ok','issues')+
 		this.#stat('wan','Enlaces WAN',ratio(wan),note(wan,'Sin enlaces evaluables','Enlaces activos',
@@ -179,6 +179,9 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 	#issue(p) {
 		const names=p.hosts.map(id=>this.#board.hosts.find(h=>h.id===id)?.name).filter(Boolean).join(', ');
 		const cls=p.severity>=4?'crit':p.severity>=2?'warn':'unknown';
+		if (p.observed) return `<button type="button" class="zw-event zw-crit" data-open="device-${p.hosts[0]}">
+			${this.#icon('alert')}<span><b>${this.#esc(names)}</b> · ${this.#esc(p.name)}</span>
+			<small>Lectura WAN</small></button>`;
 		const title=this.#esc(names+' · '+p.name);
 		return `<button type="button" class="zw-event zw-${cls}" data-open="event-${p.id}" title="${title}">
 			${this.#icon('alert')}<span><b>${this.#esc(names)}</b> · ${this.#esc(p.name)}</span>
@@ -195,11 +198,11 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 	}
 
 	#problems() {
-		const events=this.#board.issues, n=events?.filter(p=>!p.ack).length;
+		const events=this.#board.issues, visible=events?.filter(p=>!p.observed), n=events?.filter(p=>p.ack===false).length;
 		return `<section class="zw-box zw-problems"><div class="zw-head"><h3>Problemas activos</h3>
 			${events?`<button class="zw-ack ${n?'zw-urgent':''}" data-open="issues" type="button">${n?n+' sin reconocer':'Ver todos'}</button>`:''}</div>
 			${this.#wanNotice()}
-			${events?.length?`<div class="zw-events">${events.slice(0,3).map(p=>this.#issue(p)).join('')}</div>`:
+			${visible?.length?`<div class="zw-events">${visible.slice(0,3).map(p=>this.#issue(p)).join('')}</div>`:
 				`<div class="zw-empty">${events?'Sin eventos abiertos en Zabbix':'Problemas no disponibles'}</div>`}
 			${events?.length>3?`<button type="button" class="zw-more" data-open="issues">Ver los ${events.length} problemas</button>`:''}</section>`;
 	}

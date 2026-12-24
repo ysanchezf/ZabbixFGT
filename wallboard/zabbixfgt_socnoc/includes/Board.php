@@ -58,7 +58,7 @@ final class Board {
 			}
 			unset($host);
 		}
-		foreach ($hosts as &$host) unset($host['vpn']['index']);
+		foreach ($hosts as &$host) unset($host['vpn']['index'],$host['wan']['index'],$host['wan']['online']);
 		unset($host);
 		return ['hosts'=>array_values($hosts),'issues'=>$issues,'partial'=>$partial]+$series->result(count($hosts),$ports);
 	}
@@ -110,18 +110,44 @@ final class Board {
 		return [$id,'check/'.$phase,'Fase 2 inactiva · '.$phase,2];
 	}
 
+	// Only merge outage signals from the same host and the same resolved interface.
+	public static function wanLink(array $trigger, string $name, array $wan): ?string {
+		if (count($trigger['hosts'])!==1 || !preg_match('/^(?:ISP DOWN|WAN DOWN|Sonda SD-WAN DOWN) · /u',$name)) return null;
+		$link = null;
+		foreach ($trigger['items'] ?? [] as $item) {
+			$current = $wan['index'][$item['key_']] ?? null;
+			if ($current===null || ($link!==null && $link!==$current)) return null;
+			$link = $current;
+		}
+		return $link;
+	}
+
 	private function problems(array &$hosts): array {
 		$rows = API::Problem()->get(['hostids'=>array_keys($hosts),'source'=>EVENT_SOURCE_TRIGGERS,
-			'object'=>EVENT_OBJECT_TRIGGER,'recent'=>false,'suppressed'=>false,
-			'output'=>['eventid','objectid','severity','clock','acknowledged','name']]);
+			'object'=>EVENT_OBJECT_TRIGGER,'recent'=>false,
+			'output'=>['eventid','objectid','severity','clock','acknowledged','name','suppressed']]);
 		if (!is_array($rows)) throw new \RuntimeException('Problems unavailable');
-		if (!$rows) return [];
-		$triggers = API::Trigger()->get(['triggerids'=>array_values(array_unique(array_column($rows,'objectid'))),
+
+		$triggers = !$rows ? [] : API::Trigger()->get(['triggerids'=>array_values(array_unique(array_column($rows,'objectid'))),
 			'output'=>['triggerid'],'selectHosts'=>['hostid'],'selectItems'=>['key_'],'preservekeys'=>true]);
-		$result = $groups = [];
+		$result = $groups = $observed = [];
+		foreach ($hosts as $id=>$host) {
+			if ($host['maintenance']) continue;
+			foreach ($host['wan']['down'] as $i=>$link) {
+				$observed[$id.'/wan/'.strtolower($link)] = [$id,$i,$host['wan']['outages'][$i]];
+			}
+		}
+		// Evaluate suppressed outages first so event order cannot change grouping.
+		usort($rows,fn($a,$b)=>(int)($b['suppressed'] ?? 0)<=>(int)($a['suppressed'] ?? 0));
 		foreach ($rows as $event) {
 			$t = $triggers[$event['objectid']] ?? null;
 			if (!$t || empty($t['hosts'])) throw new \RuntimeException('Missing trigger mapping');
+			if (!empty($event['suppressed'])) {
+				$id = array_values($t['hosts'])[0]['hostid'];
+				$link = self::wanLink($t,$event['name'],$hosts[$id]['wan'] ?? []);
+				if ($link!==null) unset($observed[$id.'/wan/'.$link]);
+				continue;
+			}
 			$haOnly = self::onlyHa($t['items'] ?? []);
 			$severity = (int)$event['severity'];
 			$group = self::selector($t,$event,$hosts);
@@ -140,6 +166,13 @@ final class Board {
 				elseif ($severity>=2 && $hosts[$id]['level']!=='crit') $hosts[$id]['level']='warn';
 			}
 			if (!$ids) continue;
+			if (count($ids)===1) {
+				$id = $ids[0];
+				$link = self::wanLink($t,$event['name'],$hosts[$id]['wan']);
+				if ($link!==null && isset($observed[$id.'/wan/'.$link])) {
+					$group = [$id,'wan/'.$link,$observed[$id.'/wan/'.$link][2]];
+				}
+			}
 			$entry = ['id'=>(string)$event['eventid'],'trigger'=>(string)$event['objectid'],'hosts'=>$ids,'severity'=>$severity,
 				'name'=>$event['name'],'ack'=>(bool)$event['acknowledged'],'time'=>(int)$event['clock']];
 			if (!$group) {
@@ -156,6 +189,16 @@ final class Board {
 			$groups[$key]['ack'] = $groups[$key]['ack'] && $entry['ack'];
 			$groups[$key]['time'] = min($groups[$key]['time'],$entry['time']);
 			$groups[$key]['severity'] = max($groups[$key]['severity'],$severity);
+		}
+		foreach ($observed as $key=>[$id,$i,$label]) {
+			$hosts[$id]['level'] = 'crit';
+			if (isset($groups[$key])) {
+				$groups[$key]['severity'] = max(4,$groups[$key]['severity']);
+				continue;
+			}
+			// A measured outage has no native event ID, acknowledgement or incident start time.
+			$result[] = ['id'=>'wan'.$id.'x'.$i,'hosts'=>[(string)$id],'severity'=>4,
+				'name'=>$label,'ack'=>null,'time'=>0,'observed'=>true];
 		}
 		foreach ($groups as $entry) {
 			$entry['name'] .= ' ('.count($entry['children']).')';

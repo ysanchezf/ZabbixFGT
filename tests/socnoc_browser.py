@@ -57,6 +57,13 @@ with sync_playwright() as p:
         assert not overflow,overflow
     page.evaluate('window.original=data.issues; data.issues=[]; w.setContents({socnoc:data})')
     assert 'wan1' in page.locator('.zw-outage').inner_text()
+    page.evaluate("data.issues=[{id:'wan1x0',hosts:['1'],name:'WAN caída',observed:true,ack:null,severity:4,time:0}];w.setContents({socnoc:data})")
+    assert page.locator('.zw-kpi strong').first.inner_text()=='1'
+    assert '1 crítico' in page.locator('.zw-kpi').first.inner_text()
+    assert page.locator('.zw-ack').inner_text()=='Ver todos'
+    page.locator('.zw-ack').click()
+    assert 'Lectura WAN' in page.locator('.zw-dialog').inner_text()
+    page.keyboard.press('Escape')
     assert 'Sin eventos abiertos en Zabbix' in page.locator('.zw-problems').inner_text()
     page.locator('.zw-outage').click()
     assert 'wan1' in page.locator('.zw-dialog .zw-link').first.inner_text()

@@ -1,4 +1,4 @@
-# ZabbixFGT · Centro de operaciones SOC + NOC 1.3.0
+# ZabbixFGT · Centro de operaciones SOC + NOC 1.4.0
 
 Widget para una pantalla de operaciones en Zabbix 8.0. La captura corresponde al módulo en modo quiosco, con 50 equipos simulados en un laboratorio. El paquete consulta los equipos seleccionados con los permisos de la sesión.
 
@@ -9,14 +9,14 @@ Para actualizar desde 1.0.0 y conocer los criterios de agrupación, consulta la 
 ## Actualización
 
 
-Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/update-socnoc-1.3.0.sh) comprueba el paquete, respalda el módulo, renueva las fechas de los archivos, valida las 14 copias y recarga PHP-FPM. Si hay dos instalaciones o una versión desconocida se detiene antes de cambiar el módulo.
+Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/update-socnoc-1.4.0.sh) comprueba el paquete, respalda el módulo, renueva las fechas de los archivos, valida las 14 copias y recarga PHP-FPM. Si hay dos instalaciones o una versión desconocida se detiene antes de cambiar el módulo.
 
 ```bash
 (
   set -e
   cd "$(mktemp -d /root/zfg-update.XXXXXXXX)"
-  curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.3.0.sh
-  echo 'fb1aa317ed2f0c1965926b07e9c6740a62e94b117e767502b305b02429a7d226  actualizar.sh' | sha256sum -c -
+  curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.4.0.sh
+  echo 'cc9785a37947a6b5cc382a43abc0ba2158dace3fdf5c7da6a0806d23e7e4affe  actualizar.sh' | sha256sum -c -
   bash actualizar.sh
 )
 ```
@@ -25,7 +25,17 @@ Escanea el directorio de módulos, verifica la versión y recarga sin caché. Si
 
 ### Alertas por enlace en Enterprise 3.3.0
 
-La franja WAN de Problemas activos muestra la primera caída y el número de enlaces afectados aunque Zabbix no tenga un evento visible. Pulsa para ver las interfaces afectadas y sus causas. La franja muestra telemetría y no se suma al recuento de eventos. Puede aparecer durante un mantenimiento. La lista de eventos sigue respetando las supresiones.
+La franja WAN de Problemas activos muestra la primera caída y el número de enlaces afectados aunque Zabbix no tenga un evento visible. Pulsa para ver las interfaces afectadas y sus causas. Cada WAN caída fuera de mantenimiento suma un crítico por equipo e interfaz. El panel agrupa con ella los eventos activos de los tres prototipos de Enterprise identificados por nombre y claves de los ítems. Los eventos originales conservan su gravedad y enlaces. Una lectura sin evento se denomina **Lectura WAN**, abre el equipo y carece de reconocimiento o fecha de inicio. El contador de pendientes solo incluye grupos con eventos reales. La franja puede mostrar telemetría en mantenimiento. Las alertas suprimidas coincidentes no se recrean como lecturas.
+
+### Respaldo de Teams en Rocky Linux 10
+
+Ejecuta el bloque de actualización anterior reemplazando la última orden por `bash actualizar.sh --teams`. Instala el servicio en un único servidor. Requiere PHP CLI con HTTPS, systemd y el grupo numérico de los FortiGate (hasta 250 equipos). Para replicar el alcance del panel utiliza un grupo con esos mismos equipos. Introduce en el servidor la URL base del frontend, el ID de grupo, el ID del medio MS Teams Workflow, el token API de un usuario de lectura y el webhook del canal. El usuario necesita lectura de esos hosts y acceso a host.get, usermacro.get, item.get, problem.get, trigger.get y alert.get. Usa HTTPS con certificado válido o HTTP en 127.0.0.1. El flujo debe aceptar tarjetas de Teams. Los secretos se guardan en /etc/zabbixfgt-wan/config con permisos 0600 y se cargan con LoadCredential. Las reinstalaciones pueden guardar una copia en el respaldo privado.
+
+La comprobación inicial consulta Zabbix sin publicar. Si hay enlaces evaluables activa zabbixfgt-wan.timer. Cada 30 segundos se evalúan las últimas lecturas de hasta 179 segundos. Sin evento nativo coincidente, la primera detección envía una tarjeta directamente al flujo. Si hay evento, se espera al menos un minuto y se omite el envío si hay una notificación pendiente o enviada en ese medio. Revisa que el usuario pueda ver esas alertas, que el medio corresponda al canal y que no existan otras acciones retrasadas. No se garantiza entrega única ante fallos de red, cambios de índice o acciones independientes. No se publica en mantenimiento ni con eventos asociados suprimidos. Las alertas de respaldo no crean eventos nativos ni figuran en el registro de acciones. El estado local evita repeticiones y exige un enlace operativo con recuperación de las lecturas que causaron la alerta antes de informar el restablecimiento. La ausencia de datos no confirma recuperación.
+
+Consulta `journalctl -u zabbixfgt-wan.service -n 30 --no-pager` y el historial del flujo. Una respuesta HTTP 2xx indica aceptación y no confirma entrega en el canal. Para detener el respaldo usa `systemctl disable --now zabbixfgt-wan.timer`. Actualizar únicamente el módulo deja intacto el servicio ya instalado.
+
+### Disparadores nativos
 
 Las siguientes señales High son independientes de la disponibilidad de otro enlace.
 
@@ -52,12 +62,12 @@ En el servidor del frontend con `/usr/share/zabbix/ui/modules`, ejecuta como roo
   set -e
   base=/usr/share/zabbix/ui/modules
   nombre=zabbixfgt_socnoc
-  zip=ZabbixFGT-SOC-NOC-1.3.0.zip
+  zip=ZabbixFGT-SOC-NOC-1.4.0.zip
   test -d "$base"
   if [ -e "$base/$nombre" ]; then echo 'El módulo ya existe. Se conserva sin cambios.'; exit 1; fi
   cd "$(mktemp -d /root/socnoc.XXXXXXXX)"
   curl -fL --retry 3 -o "$zip" "https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/$zip"
-  echo "19d458eb92b123dafd7c898d56dacb23781c96de96b0b9a6b1ba176a1565b413  $zip" | sha256sum -c -
+  echo "cb77418b328a15097a8b9720c657b5d79b257ce359c768e6bd5209b9ebcc6609  $zip" | sha256sum -c -
   unzip -q "$zip"
   chmod -R u=rwX,go=rX "$nombre"
   mv -Tn "$nombre" "$base/$nombre"

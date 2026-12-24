@@ -28,3 +28,4 @@ done
 node --check wallboard/zabbixfgt_socnoc/assets/js/socnoc.js
 php tests/socnoc.php
 python3 scripts/socnoc_package.py --check
+python3 tests/wan_teams.py

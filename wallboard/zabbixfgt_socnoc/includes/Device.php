@@ -23,7 +23,7 @@ final class Device {
 	}
 
 	public static function summarize(array $items, array $config, int $now, int $ttl): array {
-		$ports = $losses = $probes = $states = $phases = $ike = $sync = $core = [];
+		$probeKeys = $ports = $losses = $probes = $states = $phases = $ike = $sync = $core = [];
 		$clock = 0;
 		foreach ($items as $i) {
 			$k = $i['key_'];
@@ -49,12 +49,16 @@ final class Device {
 				if ($m[1]==='in' || $m[1]==='out') {
 					$ports[$id]['traffic'][$m[1]] = [$i['itemid'],(int)$i['value_type']];
 				}
-				else $ports[$id][$m[1]] = $n;
+				else {
+					$ports[$id][$m[1]] = $n;
+					$ports[$id]['keys'][] = $k;
+				}
 			}
 			elseif (preg_match('/^sdwan_health\.(state|loss)\[/',$k,$m)
 					&& preg_match('/^SD-WAN\s+\[([^\]]+)\]\s*:\s*\[([^\]]+)\]/i',$i['name'],$parts)) {
 				$link = strtolower(trim($parts[2]));
 				if ($link==='') continue;
+				$probeKeys[$link][] = $k;
 				if ($m[1]==='state') $probes[$link][] = $n;
 				elseif ($n!==null && $n>=0 && $n<=100 && $age<180) {
 					$probes[$link] ??= [];
@@ -79,7 +83,7 @@ final class Device {
 			1.0=>'Individual · HA no aplica', 2.0=>'Activo-activo', 3.0=>'Activo-pasivo', default=>'Sin información'
 		};
 		if ($cluster) $ha .= $haFault ? ' · Sin sincronizar' : (in_array(1.0,$sync,true) ? ' · Sincronización observada' : ' · Sin lectura de sincronización');
-		$wan = self::wan($ports,$probes,$losses,$config);
+		$wan = self::wan($ports,$probes,$losses,$probeKeys,$config);
 		$vpn = self::vpn($states,$phases,$ike,$config);
 		$snmp = $core['snmp'] ?? null;
 		$fresh = $clock>0 && $now-$clock<=$ttl && $snmp!==0.0;
@@ -94,10 +98,10 @@ final class Device {
 			'ha'=>$ha,'cluster'=>$cluster,'wan'=>$wan,'vpn'=>$vpn,'notes'=>$notes];
 	}
 
-	private static function wan(array $ports, array $probes, array $losses, array $config): array {
+	private static function wan(array $ports, array $probes, array $losses, array $probeKeys, array $config): array {
 		$manual = self::names($config['wan'] ?? '') + ($config['links'] ?? []);
 		$exclude = self::names($config['exclude'] ?? '');
-		$byName = $aliases = $worst = $members = [];
+		$keys = $byName = $aliases = $worst = $members = [];
 		foreach ($ports as $port) {
 			if (empty($port['name'])) continue;
 			$name = strtolower($port['name']);
@@ -105,14 +109,17 @@ final class Device {
 			$byName[$name] = ($byName[$name] ?? []) + $port;
 			if ($alias!=='') $aliases[$alias][$name] = true;
 		}
-		foreach ($probes as $label=>$samples) {
+		foreach ($probeKeys as $label=>$rawKeys) {
 			$name = !isset($byName[$label]) && count($aliases[$label] ?? [])===1 ? array_key_first($aliases[$label]) : $label;
+			$keys[$name] = array_merge($keys[$name] ?? [],$rawKeys);
+			if (!isset($probes[$label])) continue;
+			$samples = $probes[$label];
 			if (isset($losses[$label]) && $losses[$label][0]>($worst[$name][0] ?? 0)) {
 				$worst[$name] = $losses[$label];
 			}
 			$members[$name] = array_merge($members[$name] ?? [],$samples);
 		}
-		$wan = ['total'=>0,'up'=>0,'down'=>[],'pending'=>0,'traffic'=>[],'outages'=>[]];
+		$wan = ['total'=>0,'up'=>0,'down'=>[],'pending'=>0,'traffic'=>[],'outages'=>[],'index'=>[],'online'=>[]];
 		foreach ($byName+$members as $name=>$_) {
 			$p = $byName[$name] ?? [];
 			$identity = $name.' '.($p['alias'] ?? '');
@@ -120,6 +127,9 @@ final class Device {
 					|| preg_match('/^(ssl\.|quarantine\.|onboarding\.|fortilink)/i',$name)) continue;
 			if (!isset($members[$name]) && !isset($manual[$name]) && !preg_match('/wan|internet|isp|outside|uplink|broadband/i',$identity)) continue;
 			$wan['total']++;
+			foreach (array_merge($p['keys'] ?? [],$keys[$name] ?? []) as $key) {
+				$wan['index'][$key] = (string)$name;
+			}
 			$state = $p['status'] ?? null;
 			// Probe-only links are counted once. A failed probe alone cannot override an UP port.
 			if (!array_key_exists('status',$p) && isset($members[$name])) {
@@ -133,7 +143,10 @@ final class Device {
 				$wan['outages'][] = 'ISP DOWN · '.trim(($p['name'] ?? $name).' '.($p['alias'] ?? ''))
 					.' · '.$probe.' · pérdida '.$loss.' %';
 			}
-			if ($state===1.0) $wan['up']++;
+			if ($state===1.0) {
+				$wan['up']++;
+				$wan['online'][] = (string)$name;
+			}
 			elseif (in_array($state,[2.0,6.0,7.0],true)) {
 				$wan['down'][] = $p['name'] ?? (string)$name;
 				if (!isset($worst[$name])) {

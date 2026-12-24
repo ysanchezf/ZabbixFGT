@@ -70,7 +70,7 @@ class API {
 			case 'Item': return self::$items;
 			case 'Trigger': return self::$triggers;
 			case 'Problem':
-				check($opt['suppressed']===false && !$opt['recent'],'Active unsuppressed only');
+				check(in_array('suppressed',$opt['output'],true) && !$opt['recent'],'Active unsuppressed only');
 				return self::$events;
 			case 'Trend':
 				check($opt['time_from']===115200 && $opt['time_till']===194399,'Interior trend hours');
@@ -133,4 +133,16 @@ check($read()['hosts'][0]['level']==='crit','Mixed dependency is not suppressed'
 API::$events[2]['name']='VPN IPsec [Lab] selector [99] data missing';
 array_pop(API::$triggers[3]['items']);
 check($read()['hosts'][0]['level']==='crit','Different index cannot be reclassified');
+API::$items=[$cpu,$port,$loss(48)];
+API::$events=API::$triggers=[];
+$result=$read();
+check(count($result['issues'])===1 && $result['issues'][0]['observed'] && $result['issues'][0]['ack']===null,'One measured critical outage without a native event');
+foreach ([1,2] as $n) {
+	API::$events[]=['eventid'=>(string)$n,'objectid'=>(string)$n,'name'=>'ISP DOWN · SDPilot · Fiber · SLA','severity'=>4,'clock'=>NOW-2,'acknowledged'=>0];
+	API::$triggers[$n]=['hosts'=>[['hostid'=>'1']],'items'=>[['key_'=>$loss(48)['key_']]]];
+}
+$result=$read();
+check(count($result['issues'])===1 && count($result['issues'][0]['children'])===2,'One link with two native events');
+API::$events[0]['suppressed']=API::$events[1]['suppressed']=1;
+check(!$read()['issues'],'Do not recreate suppressed problems');
 echo "SOC + NOC backend OK\n";
