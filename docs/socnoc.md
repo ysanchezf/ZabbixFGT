@@ -9,25 +9,15 @@ Para actualizar desde 1.0.0 y conocer los criterios de agrupación, consulta la 
 ## Actualización
 
 
-El siguiente bloque requiere root, curl, unzip y el módulo anterior instalado. Crea una copia privada y valida el ZIP antes del cambio. Durante el reemplazo puede fallar un refresco. Repite en cada frontend.
+Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/update-socnoc-1.2.0.sh) comprueba el paquete, respalda el módulo, renueva las fechas de los archivos, valida las 14 copias y recarga PHP-FPM. Si hay dos instalaciones o una versión desconocida se detiene antes de cambiar el módulo.
 
 ```bash
 (
- set -e
- d=/usr/share/zabbix/ui/modules
- n=zabbixfgt_socnoc
- test -f "$d/$n/manifest.json"
- b=$(mktemp -d /root/zfg-soc.XXXXXXXX)
- cd "$b"
- echo "Respaldo en $b"
- curl -fL --retry 3 -o soc.zip https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/ZabbixFGT-SOC-NOC-1.2.0.zip
- echo 'e55941f30b8879bc27e5993de3223ec3bfb59b5fa810b88947cdaaf8b1ea19c8  soc.zip' | sha256sum -c -
- unzip -q soc.zip
- test -s "$n/includes/Board.php"
- chmod -R u=rwX,go=rX "$n"
- cp -a "$d/$n" anterior
- cp -a "$n/." "$d/$n/"
- restorecon -RF "$d/$n"
+  set -e
+  cd "$(mktemp -d /root/zfg-update.XXXXXXXX)"
+  curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.2.0.sh
+  echo '9b4349a1c608689cfbbe21e04dcf8c1678c582660cc6b56a45cc8fe4ba0f9776  actualizar.sh' | sha256sum -c -
+  bash actualizar.sh
 )
 ```
 
