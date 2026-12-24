@@ -146,3 +146,11 @@ div.dashboard-widget-zabbixfgt_socnoc { padding:0; overflow:hidden }
 	.zwn .zw-matrix { margin:.5em 0 0 }
 	.zwn .zw-cell { font-size:1.1em }
 }
+
+.zwn .zw-outage {
+	display:flex; align-items:center; gap:.6em; margin-top:.45em; padding:.4em .6em;
+	background:#431e2b; color:#fff; border-left:3px solid var(--crit); border-radius:.35em;
+	font-size:.86em; flex:none; text-align:left;
+}
+.zwn .zw-outage b,.zwn .zw-outage small { flex:none; color:#ffbbc1 }
+.zwn .zw-outage span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; flex:1 }

@@ -185,12 +185,22 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			<small>${p.ack?'✓ ':''}${this.#age(this.#board.now-p.time)}</small></button>`;
 	}
 
+	#wanNotice() {
+		const affected=this.#board.hosts.filter(h=>h.wan.down.length);
+		if (!affected.length) return '';
+		const h=affected[0], count=affected.reduce((sum,host)=>sum+host.wan.down.length,0);
+		const text=h.name+' · '+(h.wan.outages?.[0]||h.wan.down[0]);
+		return `<button type="button" class="zw-outage" data-open="wan" title="Lectura WAN · ${this.#esc(text)}">
+			<b>WAN ↓ ${count}</b><span>${this.#esc(text)}</span><small>Ver enlaces ›</small></button>`;
+	}
+
 	#problems() {
 		const events=this.#board.issues, n=events?.filter(p=>!p.ack).length;
 		return `<section class="zw-box zw-problems"><div class="zw-head"><h3>Problemas activos</h3>
 			${events?`<button class="zw-ack ${n?'zw-urgent':''}" data-open="issues" type="button">${n?n+' sin reconocer':'Ver todos'}</button>`:''}</div>
+			${this.#wanNotice()}
 			${events?.length?`<div class="zw-events">${events.slice(0,3).map(p=>this.#issue(p)).join('')}</div>`:
-				`<div class="zw-empty">${events?'Sin problemas abiertos':'Problemas no disponibles'}</div>`}
+				`<div class="zw-empty">${events?'Sin eventos abiertos en Zabbix':'Problemas no disponibles'}</div>`}
 			${events?.length>3?`<button type="button" class="zw-more" data-open="issues">Ver los ${events.length} problemas</button>`:''}</section>`;
 	}
 
@@ -297,7 +307,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 		}
 		else if (kind==='issues') {
 			title='Problemas activos';
-			content=d.issues?.map(p=>this.#issue(p)).join('')||(d.issues?'Sin problemas abiertos':'Consulta no disponible');
+			content=d.issues?.map(p=>this.#issue(p)).join('')||(d.issues?'Sin eventos abiertos en Zabbix':'Consulta no disponible');
 		}
 		else if (kind==='ips') {
 			title='IPS · Últimas 24 h';
@@ -306,10 +316,11 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 		}
 		else {
 			title=kind==='wan'?'Enlaces WAN':'VPN por fase 1';
-			content=kind==='wan'?'Un enlace alternativo disponible no confirma el desvío de tráfico.':'Solo se confirma una caída con IKE abajo y todas las fases 2 abajo.';
-			content+=d.hosts.map(h=>{
+			content=kind==='wan'?'Lecturas del panel. Solo los disparadores de Zabbix generan eventos y notificaciones. Una alternativa disponible no confirma el desvío de tráfico.':'Solo se confirma una caída con IKE abajo y todas las fases 2 abajo.';
+			const ordered=kind==='wan'?[...d.hosts].sort((a,b)=>b.wan.down.length-a.wan.down.length):d.hosts;
+			content+=ordered.map(h=>{
 				const v=h[kind];
-				return `<button type="button" class="zw-link" data-open="device-${h.id}"><b>${esc(h.name)}</b> · ${v.total?v.up+' / '+v.total:'Sin datos'} ${esc(v.down.join(', '))}${v.pending?' · '+v.pending+' sin confirmar':''}</button>`;
+				return `<button type="button" class="zw-link" data-open="device-${h.id}"><b>${esc(h.name)}</b> · ${v.total?v.up+' / '+v.total:'Sin datos'} ${esc((v.outages?.length?v.outages:v.down).join(', '))}${v.pending?' · '+v.pending+' sin confirmar':''}</button>`;
 			}).join('');
 		}
 		this.#root.querySelector('.zw-overlay')?.remove();

@@ -20,7 +20,7 @@
         "description": "Plantilla autónoma para FortiGate con interfaz SNMP. Vincular por separado de FortiGate by SNMP y del complemento ZabbixFGT Advanced. Las entradas locales IKE, ruta y firmware HA son opcionales.",
         "vendor": {
           "name": "ZabbixFGT",
-          "version": "3.2.0"
+          "version": "3.3.0"
         },
         "items": [
           {
@@ -1822,6 +1822,31 @@
                 ]
               }
             ],
+            "trigger_prototypes": [
+              {
+                "uuid": "6e48ecf9d31d4070b973ff7c2c2d94f7",
+                "name": "WAN DOWN · {HOST.NAME} · {#IFNAME} ({#IFALIAS})",
+                "expression": "in(last(/ZabbixFGT Enterprise SNMP Standalone/net.if.status[ifOperStatus.{#SNMPINDEX}]),2,6,7)=1 and last(/ZabbixFGT Enterprise SNMP Standalone/net.if.adminstatus[ifAdminStatus.{#SNMPINDEX}])=1 and nodata(/ZabbixFGT Enterprise SNMP Standalone/net.if.status[ifOperStatus.{#SNMPINDEX}],3m)=0 and nodata(/ZabbixFGT Enterprise SNMP Standalone/net.if.adminstatus[ifAdminStatus.{#SNMPINDEX}],3m)=0 and ({$ZFG.WAN.MONITOR:\"{#IFNAME}\"}=1 or ({$ZFG.WAN.MONITOR:\"{#IFNAME}\"}=2 and \"{#ZFG.ROLE}\"=\"wan\"))",
+                "priority": "HIGH",
+                "recovery_mode": "RECOVERY_EXPRESSION",
+                "recovery_expression": "(last(/ZabbixFGT Enterprise SNMP Standalone/net.if.status[ifOperStatus.{#SNMPINDEX}])=1 and nodata(/ZabbixFGT Enterprise SNMP Standalone/net.if.status[ifOperStatus.{#SNMPINDEX}],3m)=0) or (last(/ZabbixFGT Enterprise SNMP Standalone/net.if.adminstatus[ifAdminStatus.{#SNMPINDEX}])=2 and nodata(/ZabbixFGT Enterprise SNMP Standalone/net.if.adminstatus[ifAdminStatus.{#SNMPINDEX}],3m)=0) or not ({$ZFG.WAN.MONITOR:\"{#IFNAME}\"}=1 or ({$ZFG.WAN.MONITOR:\"{#IFNAME}\"}=2 and \"{#ZFG.ROLE}\"=\"wan\"))",
+                "opdata": "Estado operativo: {ITEM.LASTVALUE1}",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "wan"
+                  },
+                  {
+                    "tag": "interface",
+                    "value": "{#IFNAME}"
+                  },
+                  {
+                    "tag": "scope",
+                    "value": "availability"
+                  }
+                ]
+              }
+            ],
             "graph_prototypes": [
               {
                 "uuid": "23f4e5bd8f2e4d46a6c94338a7be7dc5",
@@ -1916,15 +1941,30 @@
                 "trigger_prototypes": [
                   {
                     "uuid": "3a87219c49f144a1be18dbaf38ef34d3",
-                    "name": "SD-WAN · {#HNAME} en {#IFNAME} no disponible",
-                    "priority": "AVERAGE",
-                    "expression": "min(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.state[fgVWLHealthCheckLinkState.{#SNMPINDEX}],5m)>0",
+                    "name": "Sonda SD-WAN DOWN · {HOST.NAME} · {#IFNAME} · {#HNAME}",
+                    "priority": "HIGH",
+                    "expression": "last(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.state[fgVWLHealthCheckLinkState.{#SNMPINDEX}])=1 and nodata(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.state[fgVWLHealthCheckLinkState.{#SNMPINDEX}],3m)=0",
                     "tags": [
                       {
                         "tag": "component",
                         "value": "sdwan"
+                      },
+                      {
+                        "tag": "interface",
+                        "value": "{#IFNAME}"
+                      },
+                      {
+                        "tag": "health-check",
+                        "value": "{#HNAME}"
+                      },
+                      {
+                        "tag": "scope",
+                        "value": "availability"
                       }
-                    ]
+                    ],
+                    "recovery_mode": "RECOVERY_EXPRESSION",
+                    "recovery_expression": "last(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.state[fgVWLHealthCheckLinkState.{#SNMPINDEX}])=0 and nodata(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.state[fgVWLHealthCheckLinkState.{#SNMPINDEX}],3m)=0",
+                    "description": "La sonda no alcanza su destino. Otras sondas del mismo enlace pueden responder."
                   }
                 ]
               },
@@ -3523,6 +3563,11 @@
             "macro": "{$ZFG.UTC.MINUTES}",
             "value": "0",
             "description": "Desfase UTC en minutos para la fecha HA sin zona horaria."
+          },
+          {
+            "macro": "{$ZFG.WAN.MONITOR}",
+            "value": "2",
+            "description": "Por interfaz: 2 automático por nombre o alias WAN, 1 incluir, 0 excluir."
           },
           {
             "macro": "{$ZFG.VPN.ALWAYS.UP}",

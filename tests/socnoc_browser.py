@@ -55,6 +55,13 @@ with sync_playwright() as p:
         overflow=page.evaluate("""() => [...document.querySelectorAll('.zwn,.zw-box,.zw-cell,.zw-board,.zw-kpi strong,.zw-bottom')]
             .filter(e=>e.scrollWidth>e.clientWidth+1 || e.scrollHeight>e.clientHeight+1).map(e=>e.className)""")
         assert not overflow,overflow
+    page.evaluate('window.original=data.issues; data.issues=[]; w.setContents({socnoc:data})')
+    assert 'wan1' in page.locator('.zw-outage').inner_text()
+    assert 'Sin eventos abiertos en Zabbix' in page.locator('.zw-problems').inner_text()
+    page.locator('.zw-outage').click()
+    assert 'wan1' in page.locator('.zw-dialog .zw-link').first.inner_text()
+    page.keyboard.press('Escape')
+    page.evaluate('data.issues=window.original; w.setContents({socnoc:data})')
     page.locator('.zw-cell').first.click()
     assert 'HA no aplica' in page.locator('.zw-dialog').inner_text()
     page.evaluate('w.setContents({socnoc:data})')

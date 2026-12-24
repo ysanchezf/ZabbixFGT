@@ -134,3 +134,18 @@ test('both Enterprise variants raise High only above 30% and require fresh recov
 		assert.equal(tr.recovery_expression, 'last('+ref+')>=0 and last('+ref+')<=30 and nodata('+ref+',3m)=0');
 	}
 });
+
+test('both variants detect physical WAN and dead probes independently from loss', () => {
+	for (const t of [template,require('../templates/ZabbixFGT-Enterprise-SNMP-Migration.json').zabbix_export.templates[0]]) {
+		const rule = key => t.discovery_rules.find(r=>r.key===key);
+		const [wan] = rule('net.if.discovery').trigger_prototypes;
+		assert.equal(wan.priority,'HIGH');
+		assert.match(wan.expression,/2,6,7.*adminstatus.*=1 and nodata/);
+		assert.match(wan.expression,/ZFG.WAN.MONITOR/);
+		assert.equal(t.macros.find(m=>m.macro==='{$ZFG.WAN.MONITOR}').value,'2');
+		const [dead] = rule('sdwan_health.discovery').item_prototypes.find(p=>p.key.startsWith('sdwan_health.state[')).trigger_prototypes;
+		assert.equal(dead.priority,'HIGH');
+		assert.match(dead.expression,/last\(.*\)=1 and nodata/);
+		assert.match(dead.recovery_expression,/last\(.*\)=0 and nodata/);
+	}
+});

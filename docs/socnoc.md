@@ -1,4 +1,4 @@
-# ZabbixFGT · Centro de operaciones SOC + NOC 1.2.0
+# ZabbixFGT · Centro de operaciones SOC + NOC 1.3.0
 
 Widget para una pantalla de operaciones en Zabbix 8.0. La captura corresponde al módulo en modo quiosco, con 50 equipos simulados en un laboratorio. El paquete consulta los equipos seleccionados con los permisos de la sesión.
 
@@ -9,23 +9,34 @@ Para actualizar desde 1.0.0 y conocer los criterios de agrupación, consulta la 
 ## Actualización
 
 
-Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/update-socnoc-1.2.0.sh) comprueba el paquete, respalda el módulo, renueva las fechas de los archivos, valida las 14 copias y recarga PHP-FPM. Si hay dos instalaciones o una versión desconocida se detiene antes de cambiar el módulo.
+Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/update-socnoc-1.3.0.sh) comprueba el paquete, respalda el módulo, renueva las fechas de los archivos, valida las 14 copias y recarga PHP-FPM. Si hay dos instalaciones o una versión desconocida se detiene antes de cambiar el módulo.
 
 ```bash
 (
   set -e
   cd "$(mktemp -d /root/zfg-update.XXXXXXXX)"
-  curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.2.0.sh
-  echo '9b4349a1c608689cfbbe21e04dcf8c1678c582660cc6b56a45cc8fe4ba0f9776  actualizar.sh' | sha256sum -c -
+  curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.3.0.sh
+  echo 'fb1aa317ed2f0c1965926b07e9c6740a62e94b117e767502b305b02429a7d226  actualizar.sh' | sha256sum -c -
   bash actualizar.sh
 )
 ```
 
 Escanea el directorio de módulos, verifica la versión y recarga sin caché. Si necesitas volver al widget anterior, copia el contenido de `anterior/` sobre el directorio del módulo, ejecuta restorecon y vuelve a escanear. Si tu PHP-FPM no comprueba cambios en disco, recarga su servicio en la ventana de mantenimiento.
 
-### Alerta de ISP por localidad
+### Alertas por enlace en Enterprise 3.3.0
 
-1. Exporta la plantilla actual y respalda la base. En Recopilación de datos → Plantillas → Importar, actualiza la misma variante 3.2.0 vinculada a los equipos, [Standalone](../templates/ZabbixFGT-Enterprise-SNMP-Standalone.json) o [Migration](../templates/ZabbixFGT-Enterprise-SNMP-Migration.json). Activa crear y actualizar, deja desactivado eliminar ausentes. Afecta a todos los equipos vinculados. Evita combinar variantes.
+La franja WAN de Problemas activos muestra la primera caída y el número de enlaces afectados aunque Zabbix no tenga un evento visible. Pulsa para ver las interfaces afectadas y sus causas. La franja muestra telemetría y no se suma al recuento de eventos. Puede aparecer durante un mantenimiento. La lista de eventos sigue respetando las supresiones.
+
+Las siguientes señales High son independientes de la disponibilidad de otro enlace.
+
+- **WAN DOWN** requiere estado operativo 2, 6 o 7 y administrativo 1, ambos recientes (3 minutos). Recupera con estado operativo 1, deshabilitación administrativa o exclusión. En automático se usa el nombre o alias con el patrón wan, internet, isp, outside, uplink o broadband, sin distinguir mayúsculas. Revisa la etiqueta role=wan. En Macros del equipo añade `{$ZFG.WAN.MONITOR:"port4"}` con valor `1` para un ISP que solo se identifica por membresía SD-WAN o configuración del widget. Usa el nombre exacto de la interfaz. El valor `0` excluye el puerto y `2` usa detección automática. Evita fijar 1 globalmente porque incluiría las LAN.
+- **Sonda SD-WAN DOWN** se activa con estado 1 y recupera con 0. Puede fallar un destino sin perder todo el ISP. Esta alerta es independiente del filtro de puertos físicos.
+- **ISP DOWN** por pérdida continúa por encima de 30 %. Varias señales pueden generar varios eventos de un mismo incidente.
+- Tras importar, ejecuta los maestros `net.if.walk` y `sdwan_health.walk`. Revisa los disparadores del equipo tras el siguiente descubrimiento (hasta 15 minutos con inventario estable) y las próximas lecturas. Los eventos no se generan de forma retroactiva.
+
+### Actualizar la plantilla de la localidad
+
+1. Exporta la plantilla actual y respalda la base. En Recopilación de datos → Plantillas → Importar, actualiza la misma variante 3.3.0 vinculada a los equipos, [Standalone](../templates/ZabbixFGT-Enterprise-SNMP-Standalone.json) o [Migration](../templates/ZabbixFGT-Enterprise-SNMP-Migration.json). Activa crear y actualizar, deja desactivado eliminar ausentes. Afecta a todos los equipos vinculados. Evita combinar variantes.
 2. Comprueba en Últimos datos las lecturas de pérdida de cada sonda e interfaz. Ejecuta el maestro sdwan_health.walk y deja que se procese el descubrimiento. La regla puede descartar inventarios sin cambios hasta 15 minutos.
 3. La primera lectura válida superior a 30 % y hasta 100 % crea un evento High con el nombre visible del host, la interfaz y la sonda. El dato operativo contiene el porcentaje. La recuperación requiere una muestra de 0 a 30 % con menos de tres minutos de antigüedad. Perder telemetría no cierra el incidente. El panel deja de aplicar una pérdida vencida y vuelve a evaluar el estado de interfaz y sonda. Una caída operativa por pérdida puede coincidir con un puerto físico activo. Conviene que el nombre visible del equipo identifique la localidad.
 4. El panel usa la peor pérdida reciente por enlace y muestra el alias disponible. Cada sonda de Zabbix puede generar un evento independiente. Las exclusiones visuales no desactivan disparadores. Migration conserva las alertas locales antiguas. Si tienes una acción Teams para High, comprueba su grupo de equipos, medios, permisos y operaciones de recuperación en Alertas. Verifica el envío en Informes → Registro de acciones.
@@ -41,12 +52,12 @@ En el servidor del frontend con `/usr/share/zabbix/ui/modules`, ejecuta como roo
   set -e
   base=/usr/share/zabbix/ui/modules
   nombre=zabbixfgt_socnoc
-  zip=ZabbixFGT-SOC-NOC-1.2.0.zip
+  zip=ZabbixFGT-SOC-NOC-1.3.0.zip
   test -d "$base"
   if [ -e "$base/$nombre" ]; then echo 'El módulo ya existe. Se conserva sin cambios.'; exit 1; fi
   cd "$(mktemp -d /root/socnoc.XXXXXXXX)"
   curl -fL --retry 3 -o "$zip" "https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/$zip"
-  echo "e55941f30b8879bc27e5993de3223ec3bfb59b5fa810b88947cdaaf8b1ea19c8  $zip" | sha256sum -c -
+  echo "19d458eb92b123dafd7c898d56dacb23781c96de96b0b9a6b1ba176a1565b413  $zip" | sha256sum -c -
   unzip -q "$zip"
   chmod -R u=rwX,go=rX "$nombre"
   mv -Tn "$nombre" "$base/$nombre"

@@ -266,6 +266,20 @@ for key, field, label, oid, opts in [
     p["tags"].extend([dict(tag="interface", value="{#IFNAME}"), dict(tag="role", value="{#ZFG.ROLE}")])
     if key in ("in", "out"):
         traffic.append(p["key"])
+macro("WAN.MONITOR", "2", "Por interfaz: 2 automático por nombre o alias WAN, 1 incluir, 0 excluir.")
+wan_control = '{$ZFG.WAN.MONITOR:"{#IFNAME}"}'
+wan_auto = f'({wan_control}=1 or ({wan_control}=2 and "{{#ZFG.ROLE}}"="wan"))'
+port_ref = "/" + NAME + "/" + indexed("net.if.status", "ifOperStatus")
+admin_ref = "/" + NAME + "/" + indexed("net.if.adminstatus", "ifAdminStatus")
+interfaces["trigger_prototypes"] = [dict(
+    uuid=uid("trigger", "wan.oper.down"), name="WAN DOWN · {HOST.NAME} · {#IFNAME} ({#IFALIAS})",
+    expression=(f"in(last({port_ref}),2,6,7)=1 and last({admin_ref})=1 and "
+                f"nodata({port_ref},3m)=0 and nodata({admin_ref},3m)=0 and {wan_auto}"),
+    priority="HIGH", recovery_mode="RECOVERY_EXPRESSION",
+    recovery_expression=(f"(last({port_ref})=1 and nodata({port_ref},3m)=0) or "
+                         f"(last({admin_ref})=2 and nodata({admin_ref},3m)=0) or not {wan_auto}"),
+    opdata="Estado operativo: {ITEM.LASTVALUE1}",
+    tags=tags("wan")+[dict(tag="interface", value="{#IFNAME}"), dict(tag="scope", value="availability")])]
 graph("Tráfico · {#IFNAME} [{#SNMPINDEX}]", traffic, interfaces)
 
 sd = FG + "4.9.2.1."
@@ -287,6 +301,16 @@ for key, field, label, n, opts in [
         quality.append(p["key"])
     if key == "state":
         trigger(p, "SD-WAN · {#HNAME} en {#IFNAME} no disponible", "min(@,5m)>0", "AVERAGE", True)
+        # Preserve the 3.2 Standalone UUID when upgrading the probe trigger.
+        dead = p["trigger_prototypes"][-1]
+        ref = "/" + NAME + "/" + p["key"]
+        dead.update(name="Sonda SD-WAN DOWN · {HOST.NAME} · {#IFNAME} · {#HNAME}", priority="HIGH",
+                    expression=f"last({ref})=1 and nodata({ref},3m)=0",
+                    recovery_mode="RECOVERY_EXPRESSION",
+                    recovery_expression=f"last({ref})=0 and nodata({ref},3m)=0",
+                    description="La sonda no alcanza su destino. Otras sondas del mismo enlace pueden responder.")
+        dead["tags"].extend([dict(tag="interface", value="{#IFNAME}"),
+                             dict(tag="health-check", value="{#HNAME}"), dict(tag="scope", value="availability")])
     if key == "loss":
         trigger(p, "SD-WAN · Pérdida elevada en {#HNAME} por {#IFNAME}", "min(@,5m)>" + loss_limit,
                 prototype=True)
@@ -474,7 +498,7 @@ def build():
                     description="Plantilla autónoma para FortiGate con interfaz SNMP. Vincular por separado "
                                 "de FortiGate by SNMP y del complemento ZabbixFGT Advanced. "
                                 "Las entradas locales IKE, ruta y firmware HA son opcionales.",
-                    vendor=dict(name="ZabbixFGT", version="3.2.0"), items=ITEMS, discovery_rules=RULES,
+                    vendor=dict(name="ZabbixFGT", version="3.3.0"), items=ITEMS, discovery_rules=RULES,
                     valuemaps=MAPS, macros=MACROS, dashboards=[dashboard()])
     group = dict(uuid="36bff6c29af64692839d077febfc7079", name=GROUP)
     export = dict(version="8.0", template_groups=[group], templates=[template], graphs=GRAPHS)

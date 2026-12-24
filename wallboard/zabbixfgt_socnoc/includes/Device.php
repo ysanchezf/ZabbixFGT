@@ -85,7 +85,6 @@ final class Device {
 		$fresh = $clock>0 && $now-$clock<=$ttl && $snmp!==0.0;
 		$notes = $wan['outages'];
 		if ($haFault) $notes[] = 'HA sin sincronizar';
-		if ($wan['down']) $notes[] = 'WAN caídas · '.implode(', ',$wan['down']);
 		if ($vpn['down']) $notes[] = 'VPN confirmadas abajo · '.implode(', ',$vpn['down']);
 		if ($snmp===0.0) $notes[] = 'SNMP no disponible';
 		elseif (!$fresh) $notes[] = 'Sin telemetría reciente de CPU, RAM, sesiones o uptime';
@@ -135,7 +134,15 @@ final class Device {
 					.' · '.$probe.' · pérdida '.$loss.' %';
 			}
 			if ($state===1.0) $wan['up']++;
-			elseif (in_array($state,[2.0,6.0,7.0],true)) $wan['down'][] = $p['name'] ?? (string)$name;
+			elseif (in_array($state,[2.0,6.0,7.0],true)) {
+				$wan['down'][] = $p['name'] ?? (string)$name;
+				if (!isset($worst[$name])) {
+					$reason = !array_key_exists('status',$p) ? 'Todas las sondas caídas' : match ($state) {
+						6.0=>'Interfaz ausente', 7.0=>'Capa inferior caída', default=>'Estado operativo DOWN'
+					};
+					$wan['outages'][] = trim(($p['name'] ?? $name).' '.($p['alias'] ?? '')).' · '.$reason;
+				}
+			}
 			else $wan['pending']++;
 			foreach ($p['traffic'] ?? [] as $dir=>[$id,$type]) $wan['traffic'][$id] = [$type,$dir];
 		}
