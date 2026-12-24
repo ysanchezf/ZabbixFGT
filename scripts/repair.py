@@ -37,9 +37,9 @@ def installed(root, directory, module_id):
     return str(data["version"])
 
 
-def plan(root, package, laka_only):
+def plan(root, package, laka_only, enterprise_only=False):
     updates = {}
-    laka = installed(root, LAKA, "laka_fortigate_overview")
+    laka = None if enterprise_only else installed(root, LAKA, "laka_fortigate_overview")
     if laka == "2.0":
         current = checked(root, CSS).read_bytes()
         if MARKER not in current:
@@ -48,11 +48,11 @@ def plan(root, package, laka_only):
             updates[CSS] = current + b"\n\n" + package.read("laka-zabbix8.css")
         else:
             print("LAKA ya tiene la corrección.")
-    else:
+    elif not enterprise_only:
         print("LAKA 2.0 no detectado. Se omite.")
     if not laka_only:
         version = installed(root, ZFG, ZFG)
-        if version in ("1.4", "1.5.0", "1.5.1", "1.6.0", "2.1.0", "2.1.1", "2.1.2", "2.2.0", "2.2.1", "2.2.2"):
+        if version in ("1.4", "1.5.0", "1.5.1", "1.6.0", "2.1.0", "2.1.1", "2.1.2", "2.2.0", "2.2.1", "2.2.2", "3.0.0"):
             for name in package.namelist():
                 if name.startswith(ZFG + "/"):
                     path = checked(root, name)
@@ -152,6 +152,7 @@ def main():
     import manage
     parser = argparse.ArgumentParser(description="Corrige el diseño de FortiGate en Zabbix 8.")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--enterprise-only", action="store_true", help="Actualizar únicamente el módulo Enterprise")
     mode.add_argument("--laka-only", action="store_true", help="Limitar la reparación a LAKA 2.0")
     mode.add_argument("--restore", metavar="layout-XXXXXXXX", help="Restaurar un respaldo por nombre")
     mode.add_argument("--install-cli", action="store_true", help="Instalar también /usr/local/sbin/zabbixfgt")
@@ -166,7 +167,7 @@ def main():
         parser.error("--auto requiere update")
     if Path(sys.argv[0]) == manage.COMMAND and not args.command:
         args.command = "status"
-    if args.command and (args.install_cli or args.restore or args.laka_only):
+    if args.command and (args.install_cli or args.restore or args.laka_only or args.enterprise_only):
         parser.error("Use el comando de gestión por separado.")
     if args.key and args.command != "rollback":
         parser.error("Solo rollback admite el nombre de respaldo.")
@@ -199,11 +200,11 @@ def main():
                 elif args.command:
                     manage.run(args, root, BACKUPS, ZFG, LAKA, CSS, MARKER, installed, checked, digest, apply, undo)
                 else:
-                    updates = plan(root, package, args.laka_only)
+                    updates = plan(root, package, args.laka_only, args.enterprise_only)
                     if CSS in updates:
                         print("Se aplicará el ajuste de diseño de LAKA 2.0.")
                     if any(name.startswith(ZFG + "/") for name in updates):
-                        print("Se actualizará ZabbixFGT a la versión 3.0.0.")
+                        print("Se actualizará ZabbixFGT a la versión 3.1.0.")
                     verify = None
                     if any(name.startswith(ZFG + "/") for name in updates):
                         source = manage.embedded(package, ZFG)

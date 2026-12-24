@@ -1,4 +1,16 @@
-# ZabbixFGT Enterprise – SNMP Edition 3.0.0
+# ZabbixFGT Enterprise – SNMP Edition 3.1.0
+
+## Vista de flota
+
+En **Todos los firewalls**, las cuatro tarjetas superiores reflejan la selección completa, incluidas las páginas siguientes. Los indicadores de la banda inferior conservan el total de la flota y sirven como filtros. Selecciona una tarjeta para abrir o cerrar su lista de seis filas con desplazamiento.
+
+- **Estado de la selección** muestra las excepciones por prioridad. Abre el diagnóstico de un equipo sin datos.
+- **Problemas por equipo** cuenta equipos afectados. Muestra el problema de mayor gravedad de cada uno y abre sus eventos. Un evento compartido puede aparecer en varios equipos.
+- **Tráfico WAN** suma las últimas tasas recientes por sentido, incluso si solo hay una de las dos. La cobertura cuenta los enlaces con ambas tasas. Excluye equipos deshabilitados, enlaces administrativamente apagados y bajas previstas. Una lectura ausente figura como raya y un cero válido conserva su valor. Las cifras miden tráfico de interfaces y pueden incluir tráfico entre sedes.
+- Filtra por proveedor dentro del desglose WAN. El filtro solo afecta a la lista y al subtotal contiguo. Ordena por entrada, salida o porcentaje máximo de uso, o revisa lecturas incompletas. El uso compara cada sentido con su contrato o, en su defecto, con la velocidad del puerto. Abre el equipo para consultar el histórico por enlace.
+- **Mayor uso de CPU o RAM** ordena los equipos por el mayor de los dos porcentajes disponibles.
+
+![Ejemplo con tráfico WAN simulado](enterprise-3.1.png)
 
 ## Decidir qué instalar
 
@@ -20,15 +32,15 @@ El módulo mantiene el ID `obsernia_fortigate_overview`, el directorio y el name
 
 ```bash
 cd "$(mktemp -d)" &&
-curl -fSL -o repair-rocky-3.0.0.pyz https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/repair-rocky-3.0.0.pyz &&
-echo 'afc2e0ed3acc3a836fa44691e5625cebe595d158bafd362529c943dee02a3802  repair-rocky-3.0.0.pyz' | sha256sum -c - &&
-sudo python3 -I repair-rocky-3.0.0.pyz &&
-sudo python3 -I repair-rocky-3.0.0.pyz validate
+curl -fSL -o repair-rocky-3.1.0.pyz https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/repair-rocky-3.1.0.pyz &&
+echo 'dafce32b5d85d1c6ec27155584abeee89b79d5927d3539d38d6f925e753a78b0  repair-rocky-3.1.0.pyz' | sha256sum -c - &&
+sudo python3 -I repair-rocky-3.1.0.pyz --enterprise-only &&
+sudo python3 -I repair-rocky-3.1.0.pyz validate
 ```
 
-3. Para instalación limpia usa `sudo python3 -I repair-rocky-3.0.0.pyz install` tras verificar la descarga. También puedes verificar y descomprimir [el ZIP del módulo](../dist/ZabbixFGT-3.0.0.zip) en la carpeta `modules` del frontend. En Rocky suele ser `/usr/share/zabbix/ui/modules`. Evita anidar dos veces el directorio. Con SELinux conserva la política vigente y aplica `restorecon -RF` únicamente al directorio instalado si descomprimes a mano.
+3. Para instalación limpia usa `sudo python3 -I repair-rocky-3.1.0.pyz install` tras verificar la descarga. También puedes verificar y descomprimir [el ZIP del módulo](../dist/ZabbixFGT-3.1.0.zip) en la carpeta `modules` del frontend. En Rocky suele ser `/usr/share/zabbix/ui/modules`. Evita anidar dos veces el directorio. Con SELinux conserva la política vigente y aplica `restorecon -RF` únicamente al directorio instalado si descomprimes a mano.
 4. En **Administración → General → Módulos** explora el directorio y comprueba que el módulo está habilitado. Recarga con Ctrl + F5. En un dashboard de prueba selecciona **ZabbixFGT Enterprise – SNMP Edition**, configura hosts o grupos y guarda los cambios del widget y del dashboard.
-5. Para volver atrás desde el mismo directorio, ejecuta `sudo python3 -I repair-rocky-3.0.0.pyz --restore layout-XXXXXXXX` con el nombre real del respaldo de esa ejecución. El respaldo local protege archivos. Para revertir cambios de campos recién guardados conserva también el dashboard anterior.
+5. Para volver atrás desde el mismo directorio, ejecuta `sudo python3 -I repair-rocky-3.1.0.pyz --restore layout-XXXXXXXX` con el nombre real del respaldo de esa ejecución. El respaldo local protege archivos. Para revertir cambios de campos recién guardados conserva también el dashboard anterior.
 
 ## Evaluar VPN sin un recolector IKE
 

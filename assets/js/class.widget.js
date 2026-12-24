@@ -437,6 +437,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			this._num(data.memory_used) ??
 			(memoryTotal !== null && memory !== null ? (memoryTotal * memory) / 100 : null);
 		const wan = data.wan;
+		const rates = ZabbixFgtFleet.rates(this, host, wan);
 		const kpis = [
 			this._metricCard('CPU', cpu, '%', settings.cpu_warn, settings.cpu_crit, data.cpu, 'Uso de CPU'),
 			this._metricCard(
@@ -499,10 +500,11 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 			${settings.show_interface_map && data.interfaces.length ? this._interfaceMap(data, settings) : ''}
 			<div class="zfg-two-columns ${wan.length ? '' : 'no-wan'}">
 				<article class="zfg-panel zfg-wan-panel"><div class="zfg-panel-title"><div><h3>Consumo de interfaces WAN</h3><p>Entrada y salida durante la última hora · clic para ampliar</p></div><div class="zfg-panel-actions"><span class="zfg-chip">${wan.length} WAN</span><button class="zfg-config-button" data-analysis="WAN">Disponibilidad</button><button class="zfg-config-button" data-wan-editor-toggle title="Personalizar las interfaces WAN únicamente para ${this._e(host.name)}">⚙ Configurar WAN</button></div></div>
+					${rates.length ? `<div class="zfg-pulse-tools">${this._e(host.name)} · WAN actuales ${ZabbixFgtFleet.totals(this, rates)} · ${rates.filter((l) => l.complete).length}/${rates.length} WAN con ambas tasas</div>` : ''}
 					<div class="zfg-wan-editor" hidden><label>Interfaces adicionales de <strong>${this._e(host.name)}</strong><input type="text" data-wan-editor-input value="${this._e([...this._hostWanSet(host.hostid)].join(', '))}" placeholder="port1, port12, x4"></label><small>Separe los nombres con comas. Esta selección sólo afecta a este firewall y se conserva al recargar.</small><div><button data-wan-editor-save>Guardar</button><button data-wan-editor-clear>Limpiar</button><button data-wan-editor-cancel>Cancelar</button></div></div>
 					${data.wan_excluded.length ? `<p class="zfg-wan-note">SD-WAN excluidas por {$FGT.EXCLUDE} · ${this._e(data.wan_excluded.join(', '))}</p>` : ''}
 					${data.wan_hidden.length ? `<p class="zfg-wan-note">SD-WAN ocultas por el filtro local de Interfaces · ${this._e(data.wan_hidden.join(', '))}</p>` : ''}
-					${wan.length ? wan.map((row) => this._wanCard(row, settings)).join('') : this._empty('No se identificaron interfaces WAN', data.discoveredInterfaces ? 'Revise las exclusiones o añada nombres en Configurar WAN.' : 'Sin ítems de interfaz visibles. Consulte Interfaces → Descubrimiento de recursos.')}
+					${wan.length ? wan.map((row) => this._wanCard(row, settings, host)).join('') : this._empty('No se identificaron interfaces WAN', data.discoveredInterfaces ? 'Revise las exclusiones o añada nombres en Configurar WAN.' : 'Sin ítems de interfaz visibles. Consulte Interfaces → Descubrimiento de recursos.')}
 				</article>
 				<article class="zfg-panel"><div class="zfg-panel-title"><div><h3>Estado operativo</h3><p>Disponibilidad, plataforma y eventos</p></div></div>
 					<div class="zfg-facts">
@@ -629,7 +631,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		return `<button class="zfg-kpi neutral" ${itemid ? `data-chart-items="${itemid}" data-chart-title="${this._e(label)}"` : ''}><div class="zfg-kpi-head"><span>${label}</span><b class="zfg-dot ${value === null ? 'nodata' : 'ok'}"></b></div><strong>${value === null ? '—' : this._compact(value)}</strong><p>${detail}</p></button>`;
 	}
 
-	_wanCard(row, settings) {
+	_wanCard(row, settings, host) {
 		if (row.sdwan_only) {
 			const states = row.probes.map((probe) => this._sdwanState(probe.state));
 			const active = states.filter((s) => s === 'alive').length;
@@ -647,7 +649,7 @@ class WidgetObserniaFortiGateOverview extends CWidget {
 		const level = this._levelHigh(util, settings.bandwidth_warn, settings.bandwidth_crit);
 		const ids = [row.in?.itemid, row.out?.itemid].filter(Boolean);
 		const state = this._interfaceStatus(row.status, row);
-		return `<div class="zfg-wan ${level}" ${ids.length ? `data-chart-items="${ids.join(',')}" data-chart-title="WAN ${this._e(row.name)}" data-chart-units="bps"` : ''}>
+		return `<div class="zfg-wan ${level}" ${ids.length ? `data-chart-items="${ids.join(',')}" data-chart-title="${this._e([host?.name, host?.config?.site || host?.inventory?.site_city, 'WAN ' + row.name, row.contract?.isp].filter(Boolean).join(' · '))}" data-chart-units="bps"` : ''}>
 			<div class="zfg-wan-head"><div>${ZabbixFgtEnterprise.logo(this, row.contract?.logo)}<strong>${this._e(row.name)}</strong><small>${row.is_sdwan ? 'SD-WAN · ' : ''}${this._e(row.contract?.isp || row.alias || 'Interfaz WAN')}</small><small>${this._e([row.contract?.role, row.active ? 'Ruta activa' : '', row.flow].filter(Boolean).join(' · '))}</small></div><span class="zfg-state ${state.class}" title="${this._e(state.detail)}">${this._e(state.label)}</span></div>
 			<div class="zfg-traffic-values"><span>↓ ${this._bits(input)}</span><span>↑ ${this._bits(output)}</span><b>${util === null ? '—' : this._fmt(util) + '%'}</b></div>
 			${ids.length ? `<canvas class="zfg-chart" data-series="${ids.join(',')}"></canvas>` : '<p>Sin ítems de tráfico de interfaz</p>'}<p>↓ ${this._bits(down)} (${pct(incoming)}) ${row.contract?.download ? 'contrato' : 'puerto'} · ↑ ${this._bits(up)} (${pct(outgoing)}) ${row.contract?.upload ? 'contrato' : 'puerto'}</p>

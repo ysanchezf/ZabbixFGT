@@ -1,5 +1,11 @@
 # Cambios
 
+## Enterprise 3.1.0
+
+- Cuatro tarjetas interactivas para revisar equipos, problemas, tráfico WAN y CPU/RAM en la selección actual.
+- Desglose por proveedor e interfaz, lecturas incompletas y títulos de gráficas con el origen del tráfico.
+- Actualización desde 3.0.0 con respaldo y opción `--enterprise-only` para conservar LAKA sin cambios.
+
 ## Centro de operaciones SOC + NOC 1.0.0
 
 - Nuevo widget de flota para Zabbix 8.0 con cuatro indicadores, tráfico WAN, problemas por gravedad, matriz de 50 equipos y distribución IPS.

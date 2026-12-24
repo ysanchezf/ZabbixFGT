@@ -138,6 +138,9 @@ class ZabbixFgtFleet {
 		if (host.problem_count > 0) flags.push('events');
 		return {
 			host,
+			links: this.rates(v, host, wan),
+			worst: host.problems?.[0],
+			severity: host.problems?.[0]?.severity ?? -1,
 			health,
 			site,
 			values,
@@ -159,7 +162,7 @@ class ZabbixFgtFleet {
 						ZabbixFgtMetrics.fresh(data.ping, v._now(), settings.stale_minutes)
 				)
 			},
-			haystack: [...values, ...(host.groups || []), host.technical_name].join(' ').toLowerCase()
+			haystack: [...values, ...wan.map((r) => r.name), ...(host.groups || []), host.technical_name].join(' ').toLowerCase()
 		};
 	}
 	static sorted(rows, state) {
@@ -182,6 +185,118 @@ class ZabbixFgtFleet {
 			);
 		});
 	}
+	static rates(v, host, wan) {
+		if (!host.enabled) return [];
+		const read = (item) => {
+			const n = v._num(item);
+			return n !== null && n >= 0 && ZabbixFgtMetrics.fresh(item, v._now(), v._payload.settings.stale_minutes) ? n : null;
+		};
+		return wan.filter((r) => !r.expected_down && !r.adminDown).map((r) => {
+			const rx = read(r.in), tx = read(r.out);
+			const { incoming, outgoing } = ZabbixFgtOps.capacity(v, r);
+			const used = [rx === null ? null : incoming, tx === null ? null : outgoing].filter(Number.isFinite);
+			return { host, name: r.name, isp: r.contract?.isp || '', rx, tx,
+				util: used.length ? Math.max(...used) : null, complete: rx !== null && tx !== null };
+		});
+	}
+
+	static totals(v, links) {
+		const sum = (key) => {
+			const values = links.map((l) => l[key]).filter(Number.isFinite);
+			return v._bits(values.length ? values.reduce((a, b) => a + b, 0) : null);
+		};
+		return `<span class="zfg-rx">↓ ${sum('rx')}</span> <span class="zfg-tx">↑ ${sum('tx')}</span>`;
+	}
+
+	static pulse(v, box, rows, state, paint) {
+		const e = (s) => v._e(s);
+		const links = rows.flatMap((r) => r.links);
+		const measured = links.filter((l) => l.complete).length;
+		const missing = rows.filter((r) => r.host.enabled && !r.links.length).length;
+		const alerts = rows.filter((r) => r.host.problem_count > 0)
+			.sort((a,b) => b.severity - a.severity || b.host.problem_count - a.host.problem_count);
+		const unknown = rows.filter((r) => r.host.problem_count == null).length;
+		const load = rows.filter((r) => r.host.enabled && (r.values[5] != null || r.values[6] != null));
+		const maximum = (r) => Math.max(r.values[5] ?? -1, r.values[6] ?? -1);
+		load.sort((a,b) => maximum(b) - maximum(a));
+		const card = (id, title, value, detail) => `<button data-pulse="${id}" aria-expanded="${state.pulse === id}">
+			<small>${title}</small><strong>${value}</strong><small>${detail}</small></button>`;
+		const segments = ['crit','warn','nodata','maintenance','ok'].map((level) => {
+			const n = rows.filter((r) => r.health.level === level).length;
+			return n ? `<i class="${level}" style="flex:${n}"></i>` : '';
+		}).join('');
+		const count = (level) => rows.filter((r) => r.health.level === level).length;
+		const selected = state.pulse;
+		const issues = rows.filter((r) => r.health.level !== 'ok').sort((a,b) => a.priority - b.priority);
+		const summary = `<div class="zfg-pulse-grid">
+			${card('health','Estado de la selección',`${count('ok')} / ${rows.length} normales`,
+				`<span class="zfg-stripe">${segments}</span>${count('crit')} crít. · ${count('warn')} avisos · ${count('nodata')} sin datos · ${count('maintenance')} mant.`)}
+			${card('alerts','Problemas por equipo',unknown === rows.length ? '—' : `${alerts.length} ${alerts.length === 1 ? 'equipo' : 'equipos'}`,
+				unknown ? `${unknown} sin consulta de problemas` : alerts.length ? e(alerts[0].host.name) : 'Sin problemas activos')}
+			${card('traffic','Tráfico WAN · actual',this.totals(v,links),
+				`${measured}/${links.length} WAN con ambas tasas${missing ? ` · ${missing} equipos sin WAN` : ''}`)}
+			${card('load','Mayor uso de CPU o RAM',load.length ? (load[0].values[5] === maximum(load[0]) ? 'CPU ' : 'RAM ') + v._fmt(maximum(load[0]))+'%' : '—',
+				load.length ? e(load[0].host.name) : 'Sin lecturas recientes')}
+		</div>`;
+		let content = '';
+		const line = (host, label, detail, value, tab = 'overview') => `<button data-jump="${e(host.hostid)}" data-destination="${tab}">
+			<span><b>${e(host.name)}</b><small>${e(host.config?.site || host.inventory?.site_city || '')}</small></span>
+			<span>${label}${detail}</span><span>${value}</span></button>`;
+		if (selected === 'traffic') {
+			const providers = [...new Set(links.map((l) => l.isp).filter(Boolean))].sort();
+			if (!providers.includes(state.isp)) state.isp = '';
+			const subset = links.filter((l) => !state.isp || l.isp === state.isp);
+			const key = state.rate || 'rx';
+			const ordered = subset.filter((l) => key !== 'missing' || !l.complete)
+				.sort((a,b) => (b[key] ?? -1) - (a[key] ?? -1));
+			const max = ordered.reduce((m, l) => Math.max(m, l[key] ?? 0), key === 'util' ? 100 : 1);
+			content = `<div class="zfg-pulse-tools zfg-toolbar"><select aria-label="Proveedor WAN" data-breakdown="isp"><option value="">Todos los proveedores</option>
+				${providers.map((s) => `<option ${s === state.isp ? 'selected' : ''} value="${e(s)}">${e(s)}</option>`).join('')}</select>
+				<select aria-label="Orden WAN" data-breakdown="rate">${[['rx','Entrada'],['tx','Salida'],['util','Uso máximo'],['missing','Lecturas incompletas']]
+					.map(([k,t]) => `<option value="${k}" ${key === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+				${this.totals(v,subset)} · ${subset.length} enlaces · Últimas tasas por sentido ${key === 'missing' ? '' : key === 'util' ? '· Uso sobre contrato o puerto' : '· Barras relativas al máximo'}</div>`;
+			content += this.lines(ordered.map((l) => line(l.host, e(l.name) + ' · ' + e(l.isp || 'Sin proveedor'),
+				key === 'missing' || l[key] == null ? '' : `<span class="zfg-stripe"><i style="width:${100*l[key]/max}%"></i></span>`,
+				`${this.totals(v,[l])}<small>${l.util == null ? '—' : v._fmt(l.util)+'%'}${l.complete ? '' : ' · Datos incompletos'}</small>`)));
+		}
+		if (selected === 'alerts') content = this.lines(alerts.map(({host, worst}) => line(host,
+			e(worst?.name || 'Ver problemas'), worst ? `<small>${worst.acknowledged ? 'Reconocido' : 'Sin reconocer'} · ${v._age(worst.clock)}</small>` : '',
+			`${Number(host.problem_count)} ${host.problem_count === 1 ? 'problema' : 'problemas'}`, 'events')));
+		if (selected === 'health') content = this.lines(issues.map((r) => line(r.host, e(r.health.label), '',
+			r.health.level === 'nodata' ? 'Diagnóstico ›' : 'Resumen ›', r.health.level === 'nodata' ? 'audit' : 'overview')));
+		if (selected === 'load') {
+			const pct = (n) => n == null ? '—' : v._fmt(n)+'%';
+			content = this.lines(load.map((r) => line(r.host, `CPU ${pct(r.values[5])} · RAM ${pct(r.values[6])}`,
+				`<span class="zfg-stripe"><i style="width:${Math.min(100,Math.max(0,maximum(r)))}%"></i></span>`, 'Resumen ›')));
+		}
+		const scroll = box.dataset.open === selected ? box.querySelector('.zfg-pulse-list')?.scrollTop : 0;
+		box.dataset.open = selected || '';
+		box.innerHTML = summary + content;
+		const list = box.querySelector('.zfg-pulse-list');
+		if (list) {
+			list.scrollTop = scroll || 0;
+			for (const span of list.querySelectorAll('button > span')) span.title = Array.from(span.childNodes, (node) => node.textContent).join(' ');
+		}
+		box.querySelectorAll('[data-pulse]').forEach((b) => b.onclick = () => {
+			state.pulse = selected === b.dataset.pulse ? '' : b.dataset.pulse;
+			paint();
+			box.querySelector('[data-pulse="'+b.dataset.pulse+'"]').focus({preventScroll:true});
+		});
+		box.querySelectorAll('[data-breakdown]').forEach((s) => s.onchange = () => {
+			state[s.dataset.breakdown] = s.value;
+			box.querySelector('.zfg-pulse-list').scrollTop = 0;
+			paint();
+			box.querySelector('[data-breakdown="'+s.dataset.breakdown+'"]').focus({preventScroll:true});
+		});
+		box.querySelectorAll('[data-jump]').forEach((b) => b.onclick = () => {
+			this.leave(v);
+			v._showHost(b.dataset.jump, b.dataset.destination);
+		});
+	}
+	static lines(items) {
+		return `<div class="zfg-pulse-list">${items.join('') || '<p>Sin coincidencias en la selección</p>'}</div>`;
+	}
+
 	static render(v, main, hosts) {
 		const state = (v._fleetState ??= {
 			sort: 1,
@@ -259,7 +374,7 @@ class ZabbixFgtFleet {
 		list((r) => r.values[4])
 	)}
     <button data-reset>Limpiar</button></div>
-    <div class="zfg-content zfg-fleet"><div class="zfg-summary"></div><div data-fleet-body></div></div>
+    <div class="zfg-content zfg-fleet"><div class="zfg-pulse"></div><div class="zfg-summary"></div><div data-fleet-body></div></div>
     <div class="zfg-footer"><span data-visible></span><span data-pagination></span><span>↑ activos / total · ? sin datos · HA sincronizados · SLA cumplidos</span></div>`;
 		const body = main.querySelector('[data-fleet-body]');
 		const redraw = () => this.render(v, main, hosts);
@@ -280,6 +395,7 @@ class ZabbixFgtFleet {
 					r.haystack.includes(v._query.trim().toLowerCase())
 			);
 			filtered = this.sorted(matches, state.noc ? { sort: 1 } : state);
+			if (!state.noc) this.pulse(v, main.querySelector('.zfg-pulse'), filtered, state, paint);
 			const size = Number(v._payload.settings.fleet_size) || 50;
 			const pages = Math.max(1, Math.ceil(filtered.length / size));
 			if (state.search !== v._query) state.page = 0;
@@ -386,7 +502,7 @@ class ZabbixFgtFleet {
 		};
 		ZabbixFgtEnterprise.bind(v, main, all, redraw);
 		main.querySelector('[data-reset]').onclick = () => {
-			Object.assign(state, { filter: '', group: '', site: '', firmware: '', model: '' });
+			Object.assign(state, { isp: '', rate: 'rx', pulse: '', filter: '', group: '', site: '', firmware: '', model: '' });
 			v._query = '';
 			v._renderWidget();
 		};

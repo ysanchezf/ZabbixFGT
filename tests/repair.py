@@ -78,6 +78,8 @@ def test(package, base):
     old = original.read_bytes()
     original.write_text('{"id":"obsernia_fortigate_overview","version":"1.4"}')
     assert repair["ZFG"] + "/manifest.json" in repair["plan"](root, package, False)
+    enterprise = repair["plan"](root, package, False, True)
+    assert enterprise and all(k.startswith(repair["ZFG"] + "/") for k in enterprise)
     original.write_bytes(old)
     link = root / "testlink"
     link.symlink_to(css)
@@ -162,14 +164,14 @@ def maintenance(package, base):
         response = {"workflow_runs": [{"head_sha": commit, "conclusion": outcome}]}
         with patch.dict(manager, fetch=Mock(return_value=json.dumps(response).encode())):
             assert manager["auto_allowed"](f"https://raw.githubusercontent.com/repo/{commit}/dist/a", "a"*64) == allowed
-    for previous in ("1.6.0", "2.1.0", "2.1.1", "2.1.2", "2.2.0", "2.2.1", "2.2.2"):
+    for previous in ("1.6.0", "2.1.0", "2.1.1", "2.1.2", "2.2.0", "2.2.1", "2.2.2", "3.0.0"):
         prior = base / previous / "modules"
         with ZipFile(f"dist/ZabbixFGT-{previous}.zip") as old:
             old.extractall(prior)
         updates = repair["plan"](prior, package, False)
         repair["apply"](prior, backups, updates)
         assert snapshot(prior) == original
-    print("OK: CLI install, validation, repair, safe uninstall, rollback, auto gate, 1.6.0, 2.1.0, 2.1.1, 2.1.2, 2.2.0, 2.2.1 and 2.2.2 upgrades")
+    print("OK: CLI install, validation, repair, safe uninstall, rollback, auto gate, 1.6.0, 2.1.0, 2.1.1, 2.1.2, 2.2.0, 2.2.1, 2.2.2 and 3.0.0 upgrades")
 
 
 version = json.loads(Path("manifest.json").read_text())["version"]

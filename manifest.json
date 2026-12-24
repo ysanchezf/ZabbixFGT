@@ -4,7 +4,7 @@
   "type": "widget",
   "name": "ZabbixFGT Enterprise – SNMP Edition",
   "namespace": "ObserniaFortiGateOverview",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "author": "Pablo Lisaso (Obsernia) · ZabbixFGT",
   "url": "https://github.com/ysanchezf/ZabbixFGT",
   "copyright": "© 2026 Pablo Lisaso — Obsernia",

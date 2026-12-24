@@ -366,6 +366,49 @@ with sync_playwright() as tool:
     expect(page.locator(".zfg-sdwan")).to_contain_text("Incumple")
     page.locator(".zfg-fleet-button").click()
     expect(page.locator(".zfg-fleet tbody tr")).to_have_count(6)
+    if '--fleet-preview' in sys.argv:
+        page.set_viewport_size({"width": 1570, "height": 948})
+        page.evaluate("""() => {
+            document.documentElement.setAttribute('theme','dark-theme');
+            document.querySelector('.dashboard-widget-obsernia_fortigate_overview').style.width='100%';
+            const hosts=widget._payload.hosts;
+            hosts.forEach((h,i)=>{
+                h.config={site:['Centro','Norte','Sur','Este','Oeste','Central'][i],
+                    links:{wan1:{isp:'Fibra Norte',download:500000000,upload:100000000},wan2:{isp:'Metro Sur'}}};
+                h.items=structuredClone(hosts[0].items).filter(it=> !it.key_.includes('expire') && !it.key_.startsWith('vpn.') && !it.key_.startsWith('ha.'));
+                for(const it of h.items) {
+                    if(it.key_.startsWith('net.if.in[')||it.key_.startsWith('net.if.out['))
+                        it.lastvalue=String(Math.round(Number(it.lastvalue)*(1-i*0.15)));
+                    if(it.key_.includes('cpu.util')) it.lastvalue=String(24+i*6);
+                    if(it.key_.includes('memory.util')) it.lastvalue=String(60-i*4);
+                    if(it.key_.includes('sdwan_health.state')) it.lastvalue=i===1?'1':'0';
+                }
+            });
+            refresh();
+        }""")
+        page.locator('[data-pulse="traffic"]').click()
+        page.screenshot(path="docs/enterprise-3.1.png")
+        sys.exit(0)
+    page.locator('[data-pulse="alerts"]').click()
+    expect(page.locator('[data-jump]').first).to_contain_text('Sevilla')
+    page.locator('[data-pulse="health"]').click()
+    expect(page.locator('[data-jump]').first).to_contain_text('Sevilla')
+    page.locator('[data-pulse="load"]').click()
+    expect(page.locator('.zfg-pulse-list')).to_contain_text('RAM')
+    page.locator('[data-pulse="traffic"]').click()
+    expect(page.locator('.zfg-pulse-list')).to_contain_text('Fibra Norte')
+    page.locator('[data-breakdown="isp"]').select_option('Fibra Norte')
+    expect(page.locator('[data-jump]')).to_have_count(1)
+    page.evaluate("""() => {
+        const test = {name:'wanX',in:{state:0,lastclock:widget._now(),lastvalue:'0'},
+            out:{state:0,lastclock:1,lastvalue:'1000'}};
+        const links=ZabbixFgtFleet.rates(widget,{enabled:true},[test,{...test,adminDown:true},{...test,expected_down:true}]);
+        if(links.length !== 1 || links[0].rx !== 0 || links[0].tx !== null || links[0].complete)
+            throw Error('Stale WAN must not become zero');
+        refresh();
+    }""")
+    expect(page.locator('[data-breakdown="isp"]')).to_have_value('Fibra Norte')
+    page.locator('[data-pulse="traffic"]').click()
     expect(page.locator(".zfg-fleet tbody tr").first).to_contain_text("Sevilla")
     page.locator('[data-map]').click()
     expect(page.locator('.zfg-geo circle')).to_have_count(1)
@@ -477,6 +520,10 @@ with sync_playwright() as tool:
             refresh();
         }""", size)
         expect(page.locator(".zfg-fleet tbody tr")).to_have_count(min(size, 50))
+        if size == 50:
+            page.locator('[data-pulse="traffic"]').click()
+            assert page.locator('.zfg-pulse-list').evaluate('(el)=>el.clientHeight===336 && el.scrollHeight>336')
+            page.locator('[data-pulse="traffic"]').click()
         if size > 50:
             page.locator('[data-forward]').click()
             expect(page.locator('[data-pagination]')).to_contain_text("2 /")

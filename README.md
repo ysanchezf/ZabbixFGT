@@ -22,7 +22,7 @@ Añade un segundo widget a cualquier dashboard de Zabbix 8.0. Consolida las tasa
 
 ## Widget Enterprise
 
-Panel para **Zabbix 8.0**. El widget 3.0.0 lee los datos de Zabbix con los permisos de la sesión. En una red SNMP puedes mantener **FortiGate by SNMP + ZabbixFGT Advanced** y actualizar solo el módulo. Elige **SNMP Only** para prescindir de IKE, HTTP, SSH y agentes externos. El modo automático también evalúa IPsec sin IKE.
+Panel para **Zabbix 8.0**. El widget 3.1.0 lee los datos de Zabbix con los permisos de la sesión. En una red SNMP puedes mantener **FortiGate by SNMP + ZabbixFGT Advanced** y actualizar solo el módulo. Elige **SNMP Only** para prescindir de IKE, HTTP, SSH y agentes externos. El modo automático también evalúa IPsec sin IKE.
 
 **[Guía de Enterprise y migración](docs/enterprise.md)** · [Auditoría y rendimiento](docs/auditoria-3.0.md) · [Plantilla independiente JSON](https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/templates/ZabbixFGT-Enterprise-SNMP-Standalone.json) · [SHA-256 de la plantilla](templates/ZabbixFGT-Enterprise-SNMP-Standalone.json.sha256)
 
@@ -30,15 +30,15 @@ Panel para **Zabbix 8.0**. El widget 3.0.0 lee los datos de Zabbix con los permi
 
 **Si al cambiar de plantilla aparece `Cannot inherit item prototype`**, consulta la [migración para equipos existentes](docs/migracion-advanced.md). Esta variante mantiene las reglas originales de los prototipos HA y VPN. Evita «Desvincular y limpiar».
 
-**[Descargar módulo 3.0.0](https://github.com/ysanchezf/ZabbixFGT/raw/refs/heads/main/dist/ZabbixFGT-3.0.0.zip)** · [SHA-256](dist/ZabbixFGT-3.0.0.zip.sha256) · [Cambios](CHANGELOG.md)
+**[Descargar módulo 3.1.0](https://github.com/ysanchezf/ZabbixFGT/raw/refs/heads/main/dist/ZabbixFGT-3.1.0.zip)** · [SHA-256](dist/ZabbixFGT-3.1.0.zip.sha256) · [Cambios](CHANGELOG.md)
 
-**Versión 3.0.0** · [Descubrimiento de recursos](#descubrimiento-de-recursos) · [VPN confirmadas](#vpn-ipsec-por-fase-1) · [Datos atrasados](#si-dejan-de-llegar-datos) · [Panel ejecutivo y diagnóstico](#panel-ejecutivo-y-diagnóstico) · [Medición de IKE y rutas](#medición-de-ike-y-rutas) · [Avisos de actualización](#avisos-de-actualización)
+**Versión 3.1.0** · [Descubrimiento de recursos](#descubrimiento-de-recursos) · [VPN confirmadas](#vpn-ipsec-por-fase-1) · [Datos atrasados](#si-dejan-de-llegar-datos) · [Panel ejecutivo y diagnóstico](#panel-ejecutivo-y-diagnóstico) · [Medición de IKE y rutas](#medición-de-ike-y-rutas) · [Avisos de actualización](#avisos-de-actualización)
 
-![Vista de varias sedes con filtros, estado de enlaces y problemas](docs/fleet-2.1.png)
+![Vista de varias sedes con filtros, estado de enlaces y problemas](docs/enterprise-3.1.png)
 
 ![Resumen de un FortiGate con CPU, memoria, interfaces, gráficas WAN y problemas abiertos](docs/overview.png)
 
-*Capturas con datos simulados en Chromium. La primera muestra la vista global 2.1.0 y la segunda el resumen de la versión anterior.*
+*Capturas con datos simulados en Chromium. La primera muestra la vista global 3.1.0 y la segunda el resumen de la versión anterior.*
 
 ## Actualizar el módulo y reparar el diseño en Rocky Linux
 
@@ -48,16 +48,16 @@ Para instalaciones existentes en `/usr/share/zabbix/ui/modules/`, `/usr/share/za
 
 ```bash
 cd "$(mktemp -d)" &&
-curl -fsSLO https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/repair-rocky-3.0.0.pyz &&
-echo 'afc2e0ed3acc3a836fa44691e5625cebe595d158bafd362529c943dee02a3802  repair-rocky-3.0.0.pyz' | sha256sum -c - &&
-sudo python3 -I repair-rocky-3.0.0.pyz
+curl -fsSLO https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/repair-rocky-3.1.0.pyz &&
+echo 'dafce32b5d85d1c6ec27155584abeee89b79d5927d3539d38d6f925e753a78b0  repair-rocky-3.1.0.pyz' | sha256sum -c - &&
+sudo python3 -I repair-rocky-3.1.0.pyz
 ```
 
 Después, abre **Administración → General → Módulos**, pulsa **Escanear directorio**, comprueba que **ZabbixFGT · FortiGate Overview** esté activo y recarga el dashboard con **Ctrl + F5**. Si tu panel usa LAKA, añade ZabbixFGT como widget para ver las funciones nuevas. La corrección visual de LAKA mantiene ese widget independiente. El [instalador](scripts/repair.py) funciona sin conexión una vez descargado. Comprueba el ID y la versión de cada módulo y omite los que no están instalados.
 
 - Para **LAKA 2.0** (`FortiGateOverview`), añade un [bloque de estilos](scripts/laka-zabbix8.css) a `assets/css/widget.css` una sola vez. Solo afecta a su contenedor. Para limitar la reparación a este módulo, añade `--laka-only` al comando de Python. Una actualización del proveedor puede sustituir el CSS.
-- Para **ZabbixFGT 1.5.0, 1.5.1, 1.6.0, 2.1.0, 2.1.1, 2.1.2, 2.2.0, 2.2.1, 2.2.2 u Obsernia 1.4** (`obsernia_fortigate_overview`), actualiza los archivos del módulo a 3.0.0. Si personalizaste el código, revisa los cambios antes de instalar.
-- El instalador guarda los archivos afectados en `/var/backups/zabbixfgt/layout-…` y ejecuta `restorecon` cuando está disponible. No reinicia servicios ni edita la base de datos. Para deshacer la reparación, usa `sudo python3 -I repair-rocky-3.0.0.pyz --restore layout-XXXXXXXX` con el nombre exacto impreso al instalar. Si los archivos cambiaron después, se cancela la restauración para no sobrescribir esos cambios.
+- Para **ZabbixFGT 1.5.0, 1.5.1, 1.6.0, 2.1.0, 2.1.1, 2.1.2, 2.2.0, 2.2.1, 2.2.2, 3.0.0 u Obsernia 1.4** (`obsernia_fortigate_overview`), actualiza los archivos del módulo a 3.1.0. Si personalizaste el código, revisa los cambios antes de instalar.
+- El instalador guarda los archivos afectados en `/var/backups/zabbixfgt/layout-…` y ejecuta `restorecon` cuando está disponible. No reinicia servicios ni edita la base de datos. Para deshacer la reparación, usa `sudo python3 -I repair-rocky-3.1.0.pyz --restore layout-XXXXXXXX` con el nombre exacto impreso al instalar. Si los archivos cambiaron después, se cancela la restauración para no sobrescribir esos cambios.
 
 [Ver la prueba de LAKA 2.0 con el tema oscuro de Zabbix 8 y datos simulados](docs/laka-zabbix8.png). El widget [LAKA FortiGate Overview](https://github.com/lab24com/FortiGate-Overview) es de LAKA Soluciones Tecnológicas y se distribuye por separado. La corrección se limita a la presentación visual.
 
@@ -65,15 +65,15 @@ Si la detección encuentra varias instalaciones, especifica la ruta con `--modul
 
 ## Instalación nueva
 
-En Rocky Linux puedes usar la descarga verificada anterior con `sudo python3 -I repair-rocky-3.0.0.pyz install` para crear el módulo en una carpeta vacía. Para añadir la CLI ejecuta después el mismo archivo con `--install-cli`. También puedes instalar el ZIP.
+En Rocky Linux puedes usar la descarga verificada anterior con `sudo python3 -I repair-rocky-3.1.0.pyz install` para crear el módulo en una carpeta vacía. Para añadir la CLI ejecuta después el mismo archivo con `--install-cli`. También puedes instalar el ZIP.
 
 1. Comprueba que el frontend cumple los requisitos de Zabbix 8.0 y que los hosts ya reciben datos. El módulo no instala plantillas ni necesita credenciales de FortiGate.
 2. Descarga el ZIP y el archivo `.sha256` de `dist/`. El ZIP general que genera GitHub al pulsar **Code** contiene el repositorio entero y una carpeta con otro nombre.
 3. Desde el directorio de descarga, verifica el paquete y extráelo en el directorio de módulos del frontend con una cuenta que pueda escribir allí. Ajusta la ruta según tu instalación.
 
 ```bash
-sha256sum -c ZabbixFGT-3.0.0.zip.sha256
-unzip ZabbixFGT-3.0.0.zip -d /usr/share/zabbix/ui/modules/
+sha256sum -c ZabbixFGT-3.1.0.zip.sha256
+unzip ZabbixFGT-3.1.0.zip -d /usr/share/zabbix/ui/modules/
 ```
 
 4. Confirma que el servidor web puede leer `modules/obsernia_fortigate_overview/manifest.json`. En algunos paquetes, el directorio base es `/usr/share/zabbix/modules/`.
@@ -267,12 +267,12 @@ El diagnóstico se ejecuta al abrir la sección y reutiliza la respuesta durante
 
 1. Abre **Monitorización → Últimos datos** y compara las horas de CPU y RAM de un FortiGate y de otro equipo del mismo proxy. El pie del widget separa la hora del panel de la última métrica principal. En **Diagnóstico** revisa cada clave atrasada. El umbral predeterminado es 15 minutos.
 2. Si las muestras están atrasadas en Zabbix, revisa **Administración → Cola**, la última comunicación del proxy asignado, el estado del host y el mantenimiento sin recogida. En SNMP revisa el icono de disponibilidad y el error de CPU. En HTTP revisa los ítems maestros `fgate.resources.get_data` y `fgate.system.get_data`. Evita compartir respuestas, URL o credenciales.
-3. En el servidor o proxy de recogida ejecuta `sudo python3 -I repair-rocky-3.0.0.pyz collectors` tras verificar el archivo con el SHA-256 de la sección de instalación. También funciona en un proxy sin frontend. Lee el estado local de systemd, el espacio libre, hasta 500 entradas del diario por servicio revisado y los últimos 512 000 bytes de los registros estándar del servidor y proxy en `/var/log/zabbix`. Resume indicios de la última hora sin imprimir las líneas. No modifica servicios ni consulta los FortiGate. Un resultado sin coincidencias no descarta incidencias.
+3. En el servidor o proxy de recogida ejecuta `sudo python3 -I repair-rocky-3.1.0.pyz collectors` tras verificar el archivo con el SHA-256 de la sección de instalación. También funciona en un proxy sin frontend. Lee el estado local de systemd, el espacio libre, hasta 500 entradas del diario por servicio revisado y los últimos 512 000 bytes de los registros estándar del servidor y proxy en `/var/log/zabbix`. Resume indicios de la última hora sin imprimir las líneas. No modifica servicios ni consulta los FortiGate. Un resultado sin coincidencias no descarta incidencias.
 4. Si Zabbix ya recibe muestras nuevas y falla solo el panel, selecciona **Reintentar**. Ante HTTP 401 o 403 revisa sesión y permisos. Ante HTTP 5xx o tiempo agotado revisa el servidor web y PHP-FPM. Comprueba el módulo con `sudo /usr/local/sbin/zabbixfgt validate` si instalaste la herramienta. Tras actualizar, recarga el dashboard con **Ctrl + F5**.
 
 ## Gestión en Rocky Linux
 
-Para instalar también el comando `/usr/local/sbin/zabbixfgt`, añade `--install-cli` a la última línea del bloque de reparación. Puedes usar los mismos subcomandos con `sudo python3 -I repair-rocky-3.0.0.pyz` sin instalar el comando.
+Para instalar también el comando `/usr/local/sbin/zabbixfgt`, añade `--install-cli` a la última línea del bloque de reparación. Puedes usar los mismos subcomandos con `sudo python3 -I repair-rocky-3.1.0.pyz` sin instalar el comando.
 
 | Comando | Operación |
 |---|---|
