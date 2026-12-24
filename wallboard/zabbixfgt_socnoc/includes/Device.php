@@ -15,7 +15,7 @@ final class Device {
 
 	public static function needed(string $key): bool {
 		return isset(self::CORE[$key]) || preg_match(
-			'/^(?:net\.if\.(?:status|adminstatus|in|out)|sdwan_health\.state|ha\.sync\.status|vpn\.tunnel\.status|zfg\.vpn\.phase|zfg\.ike\.status)\[/', $key);
+			'/^(?:net\.if\.(?:status|adminstatus|in|out)|sdwan_health\.(?:state|loss)|ha\.sync\.status|vpn\.tunnel\.status|zfg\.vpn\.phase|zfg\.ike\.status)\[/', $key);
 	}
 
 	private static function names(string $csv): array {
@@ -23,7 +23,7 @@ final class Device {
 	}
 
 	public static function summarize(array $items, array $config, int $now, int $ttl): array {
-		$ports = $probes = $states = $phases = $ike = $sync = $core = [];
+		$ports = $losses = $probes = $states = $phases = $ike = $sync = $core = [];
 		$clock = 0;
 		foreach ($items as $i) {
 			$k = $i['key_'];
@@ -51,9 +51,15 @@ final class Device {
 				}
 				else $ports[$id][$m[1]] = $n;
 			}
-			elseif (str_starts_with($k,'sdwan_health.state[')
-					&& preg_match('/^SD-WAN\s+\[[^\]]+\]\s*:\s*\[([^\]]+)\]/i',$i['name'],$parts)) {
-				$probes[strtolower(trim($parts[1]))][] = $n;
+			elseif (preg_match('/^sdwan_health\.(state|loss)\[/',$k,$m)
+					&& preg_match('/^SD-WAN\s+\[([^\]]+)\]\s*:\s*\[([^\]]+)\]/i',$i['name'],$parts)) {
+				$link = strtolower(trim($parts[2]));
+				if ($link==='') continue;
+				if ($m[1]==='state') $probes[$link][] = $n;
+				elseif ($n!==null && $n>=0 && $n<=100 && $age<180) {
+					$probes[$link] ??= [];
+					if ($n>30 && $n>($losses[$link][0] ?? 0)) $losses[$link] = [$n,$parts[1]];
+				}
 			}
 			elseif (str_starts_with($k,'ha.sync.status[') && $n!==null) $sync[] = $n;
 			elseif (preg_match('/^vpn\.tunnel\.status\[fgVpnTunEntStatus\.([\d.]+)\]$/D',$k,$m)) {
@@ -73,11 +79,11 @@ final class Device {
 			1.0=>'Individual · HA no aplica', 2.0=>'Activo-activo', 3.0=>'Activo-pasivo', default=>'Sin información'
 		};
 		if ($cluster) $ha .= $haFault ? ' · Sin sincronizar' : (in_array(1.0,$sync,true) ? ' · Sincronización observada' : ' · Sin lectura de sincronización');
-		$wan = self::wan($ports,$probes,$config);
+		$wan = self::wan($ports,$probes,$losses,$config);
 		$vpn = self::vpn($states,$phases,$ike,$config);
 		$snmp = $core['snmp'] ?? null;
 		$fresh = $clock>0 && $now-$clock<=$ttl && $snmp!==0.0;
-		$notes = [];
+		$notes = $wan['outages'];
 		if ($haFault) $notes[] = 'HA sin sincronizar';
 		if ($wan['down']) $notes[] = 'WAN caídas · '.implode(', ',$wan['down']);
 		if ($vpn['down']) $notes[] = 'VPN confirmadas abajo · '.implode(', ',$vpn['down']);
@@ -89,10 +95,10 @@ final class Device {
 			'ha'=>$ha,'cluster'=>$cluster,'wan'=>$wan,'vpn'=>$vpn,'notes'=>$notes];
 	}
 
-	private static function wan(array $ports, array $probes, array $config): array {
+	private static function wan(array $ports, array $probes, array $losses, array $config): array {
 		$manual = self::names($config['wan'] ?? '') + ($config['links'] ?? []);
 		$exclude = self::names($config['exclude'] ?? '');
-		$byName = $aliases = $members = [];
+		$byName = $aliases = $worst = $members = [];
 		foreach ($ports as $port) {
 			if (empty($port['name'])) continue;
 			$name = strtolower($port['name']);
@@ -102,9 +108,12 @@ final class Device {
 		}
 		foreach ($probes as $label=>$samples) {
 			$name = !isset($byName[$label]) && count($aliases[$label] ?? [])===1 ? array_key_first($aliases[$label]) : $label;
+			if (isset($losses[$label]) && $losses[$label][0]>($worst[$name][0] ?? 0)) {
+				$worst[$name] = $losses[$label];
+			}
 			$members[$name] = array_merge($members[$name] ?? [],$samples);
 		}
-		$wan = ['total'=>0,'up'=>0,'down'=>[],'pending'=>0,'traffic'=>[]];
+		$wan = ['total'=>0,'up'=>0,'down'=>[],'pending'=>0,'traffic'=>[],'outages'=>[]];
 		foreach ($byName+$members as $name=>$_) {
 			$p = $byName[$name] ?? [];
 			$identity = $name.' '.($p['alias'] ?? '');
@@ -117,7 +126,13 @@ final class Device {
 			if (!array_key_exists('status',$p) && isset($members[$name])) {
 				$checks = $members[$name];
 				if (in_array(0.0,$checks,true)) $state = 1.0;
-				elseif (!array_filter($checks,fn($v)=>$v!==1.0)) $state = 2.0;
+				elseif ($checks && !array_filter($checks,fn($v)=>$v!==1.0)) $state = 2.0;
+			}
+			if (isset($worst[$name])) {
+				[$loss,$probe] = $worst[$name];
+				$state = 2.0;
+				$wan['outages'][] = 'ISP DOWN · '.trim(($p['name'] ?? $name).' '.($p['alias'] ?? ''))
+					.' · '.$probe.' · pérdida '.$loss.' %';
 			}
 			if ($state===1.0) $wan['up']++;
 			elseif (in_array($state,[2.0,6.0,7.0],true)) $wan['down'][] = $p['name'] ?? (string)$name;

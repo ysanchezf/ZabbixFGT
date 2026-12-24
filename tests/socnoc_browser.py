@@ -49,6 +49,8 @@ with sync_playwright() as p:
         assert page.locator('.zw-ack').inner_text()=='2 sin reconocer'
         assert page.locator('.zw-kpi strong').all_inner_texts()==['3','99 / 100','649 / 650','568']
         assert page.locator('.zw-ring strong').inner_text()=='728'
+        assert '24 h' in page.locator('.zw-ips h3').inner_text()
+        assert '1 h' in page.locator('.zw-chart h3').inner_text()
         assert page.locator('.zw-area path').count()==4
         overflow=page.evaluate("""() => [...document.querySelectorAll('.zwn,.zw-box,.zw-cell,.zw-board,.zw-kpi strong,.zw-bottom')]
             .filter(e=>e.scrollWidth>e.clientWidth+1 || e.scrollHeight>e.clientHeight+1).map(e=>e.className)""")

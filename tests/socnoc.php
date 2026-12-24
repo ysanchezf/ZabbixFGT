@@ -50,6 +50,15 @@ check(summary([...$both,$ike],['vdom'=>[1=>'a',2=>'b']])['vpn']['pending']===2,'
 $mix=summary([...$vpn,metric('vpn.tunnel.status[fgVpnTunEntStatus.2]',2)]);
 check($mix['vpn']['partial']===1 && $mix['vpn']['up']===1 && $mix['level']==='ok','Partial is not down');
 
+$port=metric('net.if.status[ifOperStatus.1]',1,'Interface port1(Fiber): Link');
+$loss=fn($v,$age=1)=>metric('sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.1.1]',$v,'SD-WAN [Google]:[Fiber]: Pérdida',$age);
+foreach ([$loss(30),$loss(31,181),$loss(101),$loss('')] as $reading) {
+	check(summary([$cpu,$port,$reading],['wan'=>'port1'])['wan']['up']===1,'Ignore expired or invalid readings and 30%');
+}
+$links=summary([$cpu,$port,$loss(30.1),metric('sdwan_health.loss[check.2]',60,'SD-WAN [DNS]:[port1]: Loss'),
+	metric('sdwan_health.state[check.3]',0,'SD-WAN [DNS]:[port2]: Status')]);
+check($links['wan']['down']===['port1'] && $links['wan']['up']===1 && str_contains($links['notes'][0],'60 %'),'One ISP down per link including aliases');
+check(summary([$cpu,$loss(31)])['wan']['down']===['fiber'],'Probe-only ISP');
 class API {
 	public static array $items=[], $events=[], $triggers=[], $history=[];
 	public static function __callStatic($name,$args) { return new self($name); }
@@ -63,7 +72,11 @@ class API {
 			case 'Problem':
 				check($opt['suppressed']===false && !$opt['recent'],'Active unsuppressed only');
 				return self::$events;
-			case 'History': return self::$history;
+			case 'Trend':
+				check($opt['time_from']===115200 && $opt['time_till']===194399,'Interior trend hours');
+				return [['itemid'=>5,'clock'=>144000,'value_avg'=>2,'num'=>60]];
+			case 'History': return array_filter(self::$history,fn($r)=>in_array($r['itemid'],$opt['itemids'])
+				&& $r['clock']>=$opt['time_from'] && $r['clock']<=$opt['time_till']);
 			default: throw new LogicException($this->name);
 		}
 	}
@@ -88,7 +101,13 @@ foreach ([[1,20,6],[1,25,4],[2,30,7],[5,800,10],[5,80,1],[5,20,2]] as [$id,$age,
 }
 $result=$series->result(1,2);
 check($result['lines']['in'][59]===12.0 && $result['lines']['in'][58]===null,'Average before summing, retain gaps');
-check($result['ips']['blocked']===120.0 && $result['ips']['partial'],'Do not extrapolate SNMP over gaps');
+check($result['ips']['blocked']===7320.0 && $result['ips']['partial'],'Do not extrapolate SNMP over gaps');
+
+check(abs($result['ips']['coverage']-3660/86400)<0.000001,'Daily coverage');
+$logs=new Series(NOW);
+$logs->remember(['itemid'=>6,'hostid'=>1,'key_'=>'zfg.security.syslog','value_type'=>4]);
+foreach ([86399,86401] as $age) API::$history[]=['itemid'=>6,'clock'=>NOW-$age,'value'=>'{"type":"utm","subtype":"ips","action":"blocked"}'];
+check($logs->result(1,0)['ips']['blocked']===1,'Only last 24 hours of IPS logs');
 
 // Reproduce 38 lost selectors and an active pair on a single gateway.
 API::$events=API::$triggers=[];

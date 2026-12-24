@@ -117,12 +117,12 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			d.issues?[critical+' crítico'+(critical===1?'':'s'),warning+' aviso'+(warning===1?'':'s'),info?info+' inf.':''].filter(Boolean).join(' · '):'Consulta no disponible',
 			!d.issues?'unknown':critical?'crit':warning?'warn':info?'unknown':'ok','issues')+
 		this.#stat('wan','Enlaces WAN',ratio(wan),note(wan,'Sin enlaces evaluables','Enlaces activos',
-			wan.down+' sin enlace'+(backup?' · '+backup+' con alternativa':'')),color(wan),'wan')+
+			wan.down+' DOWN'+(backup?' · '+backup+' con alternativa':'')),color(wan),'wan')+
 		this.#stat('vpn','VPN operativas',ratio(vpn),note(vpn,loose?'Sin asociación de fase 1':'Sin túneles evaluables','Fase 1 agrupada',
 			vpn.down+' caída'+(vpn.down===1?'':'s')+' confirmada'+(vpn.down===1?'':'s'),
 			[partial?partial+' parciales':'',loose?loose+' F2 sin grupo':''].filter(Boolean).join(' · ')),color(vpn),'vpn')+
-		this.#stat('ips','Bloqueos IPS',blocks,ips.actions?'Última hora'+(ips.partial?' · Muestra parcial':''):
-			ips.blocked===null?'Sin datos en la última hora':'SNMP · '+Math.round(100*ips.coverage)+' % de cobertura',ips.blocked===null?'unknown':'ok','ips');
+		this.#stat('ips','Bloqueos IPS',blocks,ips.actions?'Últimas 24 h'+(ips.partial?' · Muestra parcial':''):
+			ips.blocked===null?'Sin datos en 24 h':'24 h · SNMP · '+Math.round(100*ips.coverage)+' % de cobertura',ips.blocked===null?'unknown':'ok','ips');
 	}
 
 	#num(v) {
@@ -233,9 +233,9 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			}
 			legend.push(`<div><span class="zw-key"><i style="--c:${color}"></i>${this.#esc(key)}</span><b>${this.#num(v)}</b></div>`);
 		}
-		return `<section class="zw-box zw-ips"><div class="zw-head"><h3>${ips.actions?'Eventos IPS':'Severidad IPS · SNMP'} · 1 h</h3></div>
+		return `<section class="zw-box zw-ips"><div class="zw-head"><h3>${ips.actions?'Eventos IPS':'Severidad IPS · SNMP'} · 24 h</h3></div>
 		${values.length?`<div class="zw-ringrow"><div class="zw-ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="75" stroke="#243c50" stroke-width="43" fill="none"/>${arcs.join('')}${labels.join('')}</svg>
-			<div><strong class="${total>=1000?'zw-long':''}">${ips.actions?'':'≈'}${this.#num(total)}</strong><span>${ips.actions?'eventos':'detecciones'}</span></div></div>
+			<div><strong class="${total>=1000?'zw-long':''}">${ips.actions?(ips.limited?'≥':''):'≈'}${this.#num(total)}</strong><span>${ips.actions?'eventos':'detecciones'}</span></div></div>
 			<div class="zw-list">${legend.join('')}</div></div>`:'<div class="zw-empty">Sin datos IPS · revise ítems o registros</div>'}
 		${values.length && (ips.partial||!ips.actions)?`<div class="zw-note">${ips.actions?'Registros parciales':'Estimación por tasas'+(ips.partial?' · cobertura parcial':'')}</div>`:''}</section>`;
 	}
@@ -300,7 +300,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			content=d.issues?.map(p=>this.#issue(p)).join('')||(d.issues?'Sin problemas abiertos':'Consulta no disponible');
 		}
 		else if (kind==='ips') {
-			title='IPS · Última hora';
+			title='IPS · Últimas 24 h';
 			content=d.ips.actions?`Registros Syslog o FortiAnalyzer. Equipos con fuente configurada · ${d.ips.sources}/${d.hosts.length}. Solo cuentan como bloqueos las acciones explícitas.${d.ips.limited?' Muestra limitada o registros inválidos.':''}`:
 				`Tasas SNMP integradas durante los intervalos observados. Cobertura de bloqueos · ${Math.round(100*d.ips.coverage)} %. La distribución por acción requiere eventos Syslog o FortiAnalyzer.`;
 		}

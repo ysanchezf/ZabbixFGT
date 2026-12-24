@@ -118,3 +118,19 @@ test('VPN groups survive renumbering and never convert missing rows to down', ()
     assert.equal(lld.lifetime_type,'DELETE_NEVER');
  }
 });
+
+test('both Enterprise variants raise High only above 30% and require fresh recovery', () => {
+	const migration = require('../templates/ZabbixFGT-Enterprise-SNMP-Migration.json').zabbix_export.templates[0];
+	for (const t of [template, migration]) {
+		const rule = t.discovery_rules.find(r => r.key === 'sdwan_health.discovery');
+		const loss = rule.item_prototypes.find(p => p.key.startsWith('sdwan_health.loss['));
+		const high = loss.trigger_prototypes.filter(tr => tr.priority === 'HIGH');
+		assert.equal(high.length, 1);
+		const [tr] = high;
+		assert.match(tr.name, /ISP DOWN.*\{HOST.NAME\}.*\{#IFNAME\}.*\{#HNAME\}/);
+		const ref = '/' + t.template + '/' + loss.key;
+		assert.equal(tr.expression, 'last('+ref+')>30 and last('+ref+')<=100 and nodata('+ref+',3m)=0');
+		assert.equal(tr.recovery_mode, 'RECOVERY_EXPRESSION');
+		assert.equal(tr.recovery_expression, 'last('+ref+')>=0 and last('+ref+')<=30 and nodata('+ref+',3m)=0');
+	}
+});

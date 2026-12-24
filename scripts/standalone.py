@@ -290,6 +290,17 @@ for key, field, label, n, opts in [
     if key == "loss":
         trigger(p, "SD-WAN · Pérdida elevada en {#HNAME} por {#IFNAME}", "min(@,5m)>" + loss_limit,
                 prototype=True)
+        # Keep the original warning UUID on upgrade. High takes over above 30%.
+        p["trigger_prototypes"][0]["expression"] += " and last(/" + NAME + "/" + p["key"] + ")<=30"
+        trigger(p, "ISP DOWN · {HOST.NAME} · {#IFNAME} · SD-WAN {#HNAME} · pérdida > 30 %",
+                "last(@)>30 and last(@)<=100 and nodata(@,3m)=0", "HIGH", True,
+                "Caída operativa por pérdida SD-WAN. Requiere una lectura válida de 0 a 30 % para recuperar.")
+        failure = p["trigger_prototypes"][-1]
+        ref = "/" + NAME + "/" + p["key"]
+        failure.update(opdata="Pérdida: {ITEM.LASTVALUE1}", recovery_mode="RECOVERY_EXPRESSION",
+                       recovery_expression=f"last({ref})>=0 and last({ref})<=30 and nodata({ref},3m)=0")
+        failure["tags"].extend([dict(tag="interface", value="{#IFNAME}"),
+                                dict(tag="health-check", value="{#HNAME}"), dict(tag="scope", value="availability")])
 graph("SD-WAN · {#HNAME} / {#IFNAME} [{#SNMPINDEX}]", quality, sdwan)
 
 tun = FG + "12.2.2.1."
@@ -463,7 +474,7 @@ def build():
                     description="Plantilla autónoma para FortiGate con interfaz SNMP. Vincular por separado "
                                 "de FortiGate by SNMP y del complemento ZabbixFGT Advanced. "
                                 "Las entradas locales IKE, ruta y firmware HA son opcionales.",
-                    vendor=dict(name="ZabbixFGT", version="3.1.0"), items=ITEMS, discovery_rules=RULES,
+                    vendor=dict(name="ZabbixFGT", version="3.2.0"), items=ITEMS, discovery_rules=RULES,
                     valuemaps=MAPS, macros=MACROS, dashboards=[dashboard()])
     group = dict(uuid="36bff6c29af64692839d077febfc7079", name=GROUP)
     export = dict(version="8.0", template_groups=[group], templates=[template], graphs=GRAPHS)

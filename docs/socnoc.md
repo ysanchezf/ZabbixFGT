@@ -1,10 +1,44 @@
-# ZabbixFGT · Centro de operaciones SOC + NOC 1.1.0
+# ZabbixFGT · Centro de operaciones SOC + NOC 1.2.0
 
 Widget para una pantalla de operaciones en Zabbix 8.0. La captura corresponde al módulo en modo quiosco, con 50 equipos simulados en un laboratorio. El paquete consulta los equipos seleccionados con los permisos de la sesión.
 
 ![Vista de laboratorio con 50 equipos y tres problemas](socnoc.png)
 
 Para actualizar desde 1.0.0 y conocer los criterios de agrupación, consulta la [guía VPN](vpn-3.1.md).
+
+## Actualización
+
+
+El siguiente bloque requiere root, curl, unzip y el módulo anterior instalado. Crea una copia privada y valida el ZIP antes del cambio. Durante el reemplazo puede fallar un refresco. Repite en cada frontend.
+
+```bash
+(
+ set -e
+ d=/usr/share/zabbix/ui/modules
+ n=zabbixfgt_socnoc
+ test -f "$d/$n/manifest.json"
+ b=$(mktemp -d /root/zfg-soc.XXXXXXXX)
+ cd "$b"
+ echo "Respaldo en $b"
+ curl -fL --retry 3 -o soc.zip https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/ZabbixFGT-SOC-NOC-1.2.0.zip
+ echo 'e55941f30b8879bc27e5993de3223ec3bfb59b5fa810b88947cdaaf8b1ea19c8  soc.zip' | sha256sum -c -
+ unzip -q soc.zip
+ test -s "$n/includes/Board.php"
+ chmod -R u=rwX,go=rX "$n"
+ cp -a "$d/$n" anterior
+ cp -a "$n/." "$d/$n/"
+ restorecon -RF "$d/$n"
+)
+```
+
+Escanea el directorio de módulos, verifica la versión y recarga sin caché. Si necesitas volver al widget anterior, copia el contenido de `anterior/` sobre el directorio del módulo, ejecuta restorecon y vuelve a escanear. Si tu PHP-FPM no comprueba cambios en disco, recarga su servicio en la ventana de mantenimiento.
+
+### Alerta de ISP por localidad
+
+1. Exporta la plantilla actual y respalda la base. En Recopilación de datos → Plantillas → Importar, actualiza la misma variante 3.2.0 vinculada a los equipos, [Standalone](../templates/ZabbixFGT-Enterprise-SNMP-Standalone.json) o [Migration](../templates/ZabbixFGT-Enterprise-SNMP-Migration.json). Activa crear y actualizar, deja desactivado eliminar ausentes. Afecta a todos los equipos vinculados. Evita combinar variantes.
+2. Comprueba en Últimos datos las lecturas de pérdida de cada sonda e interfaz. Ejecuta el maestro sdwan_health.walk y deja que se procese el descubrimiento. La regla puede descartar inventarios sin cambios hasta 15 minutos.
+3. La primera lectura válida superior a 30 % y hasta 100 % crea un evento High con el nombre visible del host, la interfaz y la sonda. El dato operativo contiene el porcentaje. La recuperación requiere una muestra de 0 a 30 % con menos de tres minutos de antigüedad. Perder telemetría no cierra el incidente. El panel deja de aplicar una pérdida vencida y vuelve a evaluar el estado de interfaz y sonda. Una caída operativa por pérdida puede coincidir con un puerto físico activo. Conviene que el nombre visible del equipo identifique la localidad.
+4. El panel usa la peor pérdida reciente por enlace y muestra el alias disponible. Cada sonda de Zabbix puede generar un evento independiente. Las exclusiones visuales no desactivan disparadores. Migration conserva las alertas locales antiguas. Si tienes una acción Teams para High, comprueba su grupo de equipos, medios, permisos y operaciones de recuperación en Alertas. Verifica el envío en Informes → Registro de acciones.
 
 ## Instalación en Rocky Linux 10
 
@@ -17,12 +51,12 @@ En el servidor del frontend con `/usr/share/zabbix/ui/modules`, ejecuta como roo
   set -e
   base=/usr/share/zabbix/ui/modules
   nombre=zabbixfgt_socnoc
-  zip=ZabbixFGT-SOC-NOC-1.1.0.zip
+  zip=ZabbixFGT-SOC-NOC-1.2.0.zip
   test -d "$base"
   if [ -e "$base/$nombre" ]; then echo 'El módulo ya existe. Se conserva sin cambios.'; exit 1; fi
   cd "$(mktemp -d /root/socnoc.XXXXXXXX)"
   curl -fL --retry 3 -o "$zip" "https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/$zip"
-  echo "bc8e1f79f6c52e1e1efefa48bdc5452dcd3b8d982b7714bb840dd2deacddd8b8  $zip" | sha256sum -c -
+  echo "e55941f30b8879bc27e5993de3223ec3bfb59b5fa810b88947cdaaf8b1ea19c8  $zip" | sha256sum -c -
   unzip -q "$zip"
   chmod -R u=rwX,go=rX "$nombre"
   mv -Tn "$nombre" "$base/$nombre"
@@ -46,7 +80,7 @@ Para retirar la vista, elimina el widget del dashboard y deshabilita solo este m
 - **HA** reconoce el modo individual (1), activo-activo (2) o activo-pasivo (3) mediante `ha.mode[fgHaSystemMode.0]`. Se admiten hasta 26 h para el modo por el intervalo de descarte de valores sin cambios de la plantilla oficial. Solo 2 y 3 activan la evaluación de sincronización. El modo individual muestra **Individual · HA no aplica**. Un modo ausente, inválido o vencido queda como **Sin información**. Ninguno de estos casos genera aviso por sí solo. Los eventos basados exclusivamente en claves HA reconocidas quedan fuera del panel para equipos sin clúster confirmado. El detalle informa cuántos se omitieron. Se mantienen los eventos mixtos y los demás fallos. El módulo no reconoce, cierra ni cambia los triggers de Zabbix.
 - **WAN** combina interfaces por nombre, miembros SD-WAN y las macros de host `{$FGT.WAN}`, `{$FGT.WAN.*}` y `{$FGT.EXCLUDE}`. Excluye puertos administrativamente apagados. Una alternativa disponible no confirma que haya recibido el tráfico. La gráfica promedia cada interfaz por minuto y suma las lecturas disponibles. Muestra huecos y señala cobertura parcial si faltan muestras.
 - **VPN** agrupa selectores por equipo, VDOM configurado y fase 1. Lee `zfg.vpn.phase[índice]` o la asociación del host `{$FGT.VPN.PHASE1:"selector"}` y, si corresponde, `{$FGT.VPN.VDOM:"índice"}`. Una fase 2 activa sin contradicción de IKE permite contar el grupo como operativo. Para confirmar caída se exige una lectura IKE reciente e inequívoca en 0 y todas las fases 2 observadas abajo. Sin IKE, un grupo sin selectores activos queda pendiente. Los selectores sin asociación se indican aparte. Los problemas de triggers de fase 2 se siguen mostrando como eventos de Zabbix.
-- **IPS** usa los eventos de `zfg.security.syslog` y `zfg.security.faz` de la última hora cuando existen. Separa bloqueos, detecciones y reset con el lector de [Security](security.md). Se marcan muestras parciales si faltan fuentes configuradas, hay registros inválidos o se alcanza el límite de lectura de hasta 2.000 registros. Una fuente configurada no garantiza recepción continua. Sin eventos utilizables, estima los bloqueos y la distribución por gravedad integrando las tasas SNMP sobre los intervalos observados. El símbolo ≈ identifica estimaciones. Una raya indica ausencia de datos. Los dos métodos se presentan por separado para evitar contar dos veces.
+- **IPS** usa los eventos de `zfg.security.syslog` y `zfg.security.faz` de las últimas 24 horas cuando existen. Separa bloqueos, detecciones y reset con el lector de [Security](security.md). Se marcan muestras parciales si faltan fuentes configuradas, hay registros inválidos o se alcanza el límite de lectura de hasta 10.000 registros (50 páginas, menos si hay empates de tiempo o más de 200 registros en un segundo). Una fuente configurada no garantiza recepción continua. Sin eventos utilizables, estima los bloqueos y la distribución por gravedad usando tendencias horarias ponderadas por el número de muestras y la cadencia, con histórico en las horas parciales y la última hora completa. Si faltan tendencias, la cobertura disminuye. El símbolo ≈ identifica estimaciones. Una raya indica ausencia de datos. Los dos métodos se presentan por separado para evitar contar dos veces.
 - **Diagnóstico**. Si faltan métricas, revisa Últimos datos, los maestros y las reglas de descubrimiento. La vista no reactiva ítems ni sustituye la recolección. Para instalaciones grandes, revisa el tiempo de carga y el consumo del frontend con tu selección y aumenta el intervalo si es necesario.
 
 ## Construcción

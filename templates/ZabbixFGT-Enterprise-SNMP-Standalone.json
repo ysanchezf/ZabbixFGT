@@ -20,7 +20,7 @@
         "description": "Plantilla autónoma para FortiGate con interfaz SNMP. Vincular por separado de FortiGate by SNMP y del complemento ZabbixFGT Advanced. Las entradas locales IKE, ruta y firmware HA son opcionales.",
         "vendor": {
           "name": "ZabbixFGT",
-          "version": "3.1.0"
+          "version": "3.2.0"
         },
         "items": [
           {
@@ -2016,13 +2016,41 @@
                     "uuid": "86e9284000cf4d2f8c69a9a1b0baa8d5",
                     "name": "SD-WAN · Pérdida elevada en {#HNAME} por {#IFNAME}",
                     "priority": "WARNING",
-                    "expression": "min(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}],5m)>{$ZFG.LOSS.HIGH}",
+                    "expression": "min(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}],5m)>{$ZFG.LOSS.HIGH} and last(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}])<=30",
                     "tags": [
                       {
                         "tag": "component",
                         "value": "sdwan"
                       }
                     ]
+                  },
+                  {
+                    "uuid": "a1ef17225ac5419283eac66ed8eb5164",
+                    "name": "ISP DOWN · {HOST.NAME} · {#IFNAME} · SD-WAN {#HNAME} · pérdida > 30 %",
+                    "priority": "HIGH",
+                    "expression": "last(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}])>30 and last(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}])<=100 and nodata(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}],3m)=0",
+                    "tags": [
+                      {
+                        "tag": "component",
+                        "value": "sdwan"
+                      },
+                      {
+                        "tag": "interface",
+                        "value": "{#IFNAME}"
+                      },
+                      {
+                        "tag": "health-check",
+                        "value": "{#HNAME}"
+                      },
+                      {
+                        "tag": "scope",
+                        "value": "availability"
+                      }
+                    ],
+                    "description": "Caída operativa por pérdida SD-WAN. Requiere una lectura válida de 0 a 30 % para recuperar.",
+                    "opdata": "Pérdida: {ITEM.LASTVALUE1}",
+                    "recovery_mode": "RECOVERY_EXPRESSION",
+                    "recovery_expression": "last(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}])>=0 and last(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}])<=30 and nodata(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}],3m)=0"
                   }
                 ]
               },

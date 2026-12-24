@@ -6,31 +6,7 @@ Actualiza el widget primero para revisar el impacto antes de cambiar reglas. La 
 - Las fases 2 inactivas con datos vigentes se agrupan por fase 1 y VDOM configurado. Sin asociación quedan en un aviso separado. La gravedad visual de un selector se limita a aviso salvo que haya IKE explícitamente abajo y todos los selectores del grupo observados abajo. Si varias fases comparten nombre entre VDOM, una lectura IKE sin ámbito no confirma la caída.
 - Los totales del panel cuentan grupos y problemas individuales. Un grupo queda pendiente de reconocimiento mientras quede algún evento sin reconocer. Monitorización → Problemas y el widget Enterprise mantienen los eventos de Zabbix. La ausencia de cobertura de selectores puede ocultar el estado real de una VPN. Comprueba el inventario antes de inferir disponibilidad.
 
-## Actualizar el widget de Rocky Linux
-
-El siguiente bloque requiere root, curl, unzip y el módulo anterior instalado. Crea una copia privada y valida el ZIP antes del cambio. Durante el reemplazo puede fallar un refresco. Repite en cada frontend.
-
-```bash
-(
- set -e
- d=/usr/share/zabbix/ui/modules
- n=zabbixfgt_socnoc
- test -f "$d/$n/manifest.json"
- b=$(mktemp -d /root/zfg-vpn.XXXXXXXX)
- cd "$b"
- echo "Respaldo en $b"
- curl -fL --retry 3 -o soc.zip https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/ZabbixFGT-SOC-NOC-1.1.0.zip
- echo 'bc8e1f79f6c52e1e1efefa48bdc5452dcd3b8d982b7714bb840dd2deacddd8b8  soc.zip' | sha256sum -c -
- unzip -q soc.zip
- test -s "$n/includes/Board.php"
- chmod -R u=rwX,go=rX "$n"
- cp -a "$d/$n" anterior
- cp -a "$n/." "$d/$n/"
- restorecon -RF "$d/$n"
-)
-```
-
-Escanea el directorio de módulos, verifica la versión y recarga sin caché. Si necesitas volver al widget anterior, copia el contenido de `anterior/` sobre el directorio del módulo, ejecuta restorecon y vuelve a escanear. Si tu PHP-FPM no comprueba cambios en disco, recarga su servicio en la ventana de mantenimiento.
+Para actualizar el módulo existente, usa la [guía de SOC + NOC](socnoc.md#actualización).
 
 ## Actualizar la plantilla existente
 

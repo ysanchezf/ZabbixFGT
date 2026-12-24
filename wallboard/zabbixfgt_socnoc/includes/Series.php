@@ -16,10 +16,15 @@ final class Series {
 	private array $items = [], $logs = [], $bins = [], $rates = [], $seconds = [];
 	private bool $partial = false, $limited = false;
 	private int $calls = 0;
-	private int $start;
+	private const LOG_PAGES = 50;
+	private const DAY = 86400;
+	private int $start, $ipsStart;
+	private array $counters = [];
+	private bool $ipsPartial = false;
 
 	public function __construct(private int $now) {
 		$this->start = $now-3600;
+		$this->ipsStart = $now-self::DAY;
 	}
 
 	public function remember(array $item): void {
@@ -30,7 +35,7 @@ final class Series {
 		if (isset(self::IPS[$key]) && (int)$item['value_type']===0) {
 			if (!preg_match('/^(\d+)(s|m|h)?$/D',$item['delay'],$m)) return;
 			$cadence = (int)$m[1]*(['s'=>1,'m'=>60,'h'=>3600][$m[2] ?? 's']);
-			if ($cadence>0 && $cadence<=3600) $this->items[0][$item['itemid']] = [self::IPS[$key],$cadence];
+			if ($cadence>0 && $cadence<=3600) $this->counters[$item['itemid']] = [self::IPS[$key],$cadence];
 		}
 	}
 
@@ -49,17 +54,21 @@ final class Series {
 		return $rows;
 	}
 
-	private function numeric(array $items,int $type): void {
+	private function numeric(array $items,int $type,int $from,int $to): void {
+		$buffer = min(5400,(int)ceil(1.5*max(array_column($items,1))));
 		if (++$this->calls>48) {
-			$this->partial = true;
+			if ($buffer) $this->ipsPartial = true;
+			else $this->partial = true;
 			return;
 		}
-		$buffer = min(5400,(int)ceil(1.5*max(array_column($items,1))));
-		$rows = $this->history($items,$type,$this->start-$buffer,$this->now,7001);
+		$rows = $this->history($items,$type,$from-$buffer,$to,7001);
 		if (count($rows)>7000) {
 			unset($rows);
-			if (count($items)===1) $this->partial = true;
-			else foreach (array_chunk($items,(int)ceil(count($items)/2),true) as $part) $this->numeric($part,$type);
+			if (count($items)===1) {
+				if ($buffer) $this->ipsPartial = true;
+				else $this->partial = true;
+			}
+			else foreach (array_chunk($items,(int)ceil(count($items)/2),true) as $part) $this->numeric($part,$type,$from,$to);
 			return;
 		}
 		$series = [];
@@ -77,8 +86,8 @@ final class Series {
 			foreach ($samples as $time=>$v) {
 				if ($cadence) {
 					// CHANGE_PER_SECOND applies to the previous interval. Never extrapolate across a gap.
-					if ($time>$this->start && $prev!==null && $time-$prev<=1.5*$cadence) {
-						$dt = $time-max($prev,$this->start);
+					if ($time>=$from && $time<=$to && $prev!==null && $time-$prev<=1.5*$cadence) {
+						$dt = $time-max($prev,$this->ipsStart);
 						$this->rates[$key] = ($this->rates[$key] ?? 0)+$dt*$v;
 						$this->seconds[$key] = ($this->seconds[$key] ?? 0)+$dt;
 					}
@@ -96,14 +105,51 @@ final class Series {
 		}
 	}
 
+	// Hourly averages cover the interior. Keep raw data for the two edges
+	// and the last full hour, which may not yet have been flushed to trends.
+	private function dailyRates(): void {
+		$first = (int)ceil($this->ipsStart/3600)*3600;
+		$recent = intdiv($this->now,3600)*3600-3600;
+		foreach (array_chunk($this->counters,120,true) as $batch) {
+			try {
+				$rows = API::Trend()->get(['itemids'=>array_keys($batch),'time_from'=>$first,
+					'time_till'=>$recent-1,'output'=>['itemid','clock','value_avg','num']]);
+				if (!is_array($rows)) throw new \RuntimeException('Trends unavailable');
+				foreach ($rows as $row) {
+					[$key,$delay] = $batch[$row['itemid']];
+					if ($row['num']<=0 || $row['value_avg']<0) continue;
+					$duration = min(3600,$delay*(int)$row['num']);
+					$this->seconds[$key] = ($this->seconds[$key] ?? 0)+$duration;
+					$this->rates[$key] = ($this->rates[$key] ?? 0)+$duration*$row['value_avg'];
+				}
+				unset($rows);
+			}
+			catch (\Exception $e) {
+				$this->ipsPartial = true;
+			}
+		}
+		$this->calls = 0;
+		foreach ([[$this->ipsStart,$first-1],[$recent,$this->now]] as [$from,$to]) {
+			if ($from>$to) continue;
+			foreach (array_chunk($this->counters,50,true) as $batch) {
+				try {
+					$this->numeric($batch,0,$from,$to);
+				}
+				catch (\Exception $e) {
+					$this->ipsPartial = true;
+				}
+			}
+		}
+	}
+
 	private function actions(): array {
 		if (!$this->logs) return [];
 		$parser = new Events();
 		$until = $this->now;
-		for ($page=0;$page<10 && $until>=$this->start;$page++) {
-			$rows = $this->history($this->logs,4,$this->start,$until,201,true);
+		for ($page=0;$page<self::LOG_PAGES && $until>=$this->ipsStart;$page++) {
+			$rows = $this->history($this->logs,4,$this->ipsStart,$until,201,true);
 			$more = count($rows)>200;
-			$cut = $more ? (int)array_pop($rows)['clock'] : $this->start-1;
+			$cut = $more ? (int)array_pop($rows)['clock'] : $this->ipsStart-1;
 			if ($more && $cut===(int)$rows[0]['clock']) {
 				$cut--;
 				$this->limited = true;
@@ -111,11 +157,11 @@ final class Series {
 			foreach ($rows as $r) {
 				if ((int)$r['clock']<=$cut || !isset($this->logs[$r['itemid']])) continue;
 				[$host,$source] = $this->logs[$r['itemid']];
-				$parser->accept($host,$source,$r['value'],(int)$r['clock'],$this->start,$this->now);
+				$parser->accept($host,$source,$r['value'],(int)$r['clock'],$this->ipsStart,$this->now);
 			}
 			if (!$more || $this->limited) break;
 			$until = $cut;
-			if ($page===9) $this->limited = true;
+			if ($page===self::LOG_PAGES-1) $this->limited = true;
 		}
 		if ($parser->invalid) $this->limited = true;
 		$events = $parser->rows();
@@ -133,7 +179,7 @@ final class Series {
 		foreach ($this->items as $type=>$items) {
 			foreach (array_chunk($items,75,true) as $batch) {
 				try {
-					$this->numeric($batch,$type);
+					$this->numeric($batch,$type,$this->start,$this->now);
 				}
 				catch (\Exception $e) {
 					$this->partial = true;
@@ -156,13 +202,14 @@ final class Series {
 			$this->limited = true;
 			$actions = [];
 		}
+		if (!$actions) $this->dailyRates();
 		$blocks = $this->rates['Bloqueos'] ?? null;
 		unset($this->rates['Bloqueos']);
-		$coverage = min(1,($this->seconds['Bloqueos'] ?? 0)/max(1,$hosts*3600));
+		$coverage = min(1,($this->seconds['Bloqueos'] ?? 0)/max(1,$hosts*self::DAY));
 		$logHosts = count(array_unique(array_column($this->logs,0)));
-		$severityPartial = false;
+		$severityPartial = $this->ipsPartial || $coverage<0.95;
 		foreach (array_slice(self::IPS,1) as $key) {
-			if (($this->seconds[$key] ?? 0)<$hosts*3420) $severityPartial = true;
+			if (($this->seconds[$key] ?? 0)<$hosts*self::DAY*0.95) $severityPartial = true;
 		}
 		return ['lines'=>$lines,'trafficPartial'=>$this->partial,
 			'ips'=>['actions'=>(bool)$actions,'parts'=>$actions ?: array_map('round',$this->rates),

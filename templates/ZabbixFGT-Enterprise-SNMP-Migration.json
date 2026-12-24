@@ -20,7 +20,7 @@
         "description": "Migración desde FortiGate by SNMP 8.0 y ZabbixFGT Advanced. Sustituya ambas en el mismo guardado mediante Desvincular sin limpiar. No combinar con Standalone. Revise las macros y los disparadores locales antes de retirar el mantenimiento.",
         "vendor": {
           "name": "ZabbixFGT",
-          "version": "3.1.0"
+          "version": "3.2.0"
         },
         "items": [
           {
@@ -1970,6 +1970,36 @@
                       "1.3.6.1.4.1.12356.101.4.9.2.1.9.{#SNMPINDEX}",
                       "0"
                     ]
+                  }
+                ],
+                "trigger_prototypes": [
+                  {
+                    "uuid": "a53344a74fb84b84ab8bdb3ebff16f46",
+                    "name": "ISP DOWN · {HOST.NAME} · {#IFNAME} · SD-WAN {#HNAME} · pérdida > 30 %",
+                    "priority": "HIGH",
+                    "expression": "last(/ZabbixFGT Enterprise SNMP Migration/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}])>30 and last(/ZabbixFGT Enterprise SNMP Migration/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}])<=100 and nodata(/ZabbixFGT Enterprise SNMP Migration/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}],3m)=0",
+                    "tags": [
+                      {
+                        "tag": "component",
+                        "value": "sdwan"
+                      },
+                      {
+                        "tag": "interface",
+                        "value": "{#IFNAME}"
+                      },
+                      {
+                        "tag": "health-check",
+                        "value": "{#HNAME}"
+                      },
+                      {
+                        "tag": "scope",
+                        "value": "availability"
+                      }
+                    ],
+                    "description": "Caída operativa por pérdida SD-WAN. Requiere una lectura válida de 0 a 30 % para recuperar.",
+                    "opdata": "Pérdida: {ITEM.LASTVALUE1}",
+                    "recovery_mode": "RECOVERY_EXPRESSION",
+                    "recovery_expression": "last(/ZabbixFGT Enterprise SNMP Migration/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}])>=0 and last(/ZabbixFGT Enterprise SNMP Migration/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}])<=30 and nodata(/ZabbixFGT Enterprise SNMP Migration/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}],3m)=0"
                   }
                 ]
               },
