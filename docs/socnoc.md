@@ -1,4 +1,4 @@
-# ZabbixFGT · Centro de operaciones SOC + NOC 1.4.0
+# ZabbixFGT · Centro de operaciones SOC + NOC 1.4.1
 
 Widget para una pantalla de operaciones en Zabbix 8.0. La captura corresponde al módulo en modo quiosco, con 50 equipos simulados en un laboratorio. El paquete consulta los equipos seleccionados con los permisos de la sesión.
 
@@ -6,17 +6,23 @@ Widget para una pantalla de operaciones en Zabbix 8.0. La captura corresponde al
 
 Para actualizar desde 1.0.0 y conocer los criterios de agrupación, consulta la [guía VPN](vpn-3.1.md).
 
+## Listas de alertas
+
+Al abrir Problemas activos o Problemas agrupados se muestran hasta seis filas. Para ver el resto, desplázate con la rueda, la barra lateral o el teclado. El encabezado y el botón Cerrar permanecen visibles. La vista conserva el desplazamiento al actualizar los datos. En espacios de poca altura pueden caber menos filas.
+
+![Lista compacta con datos de ejemplo](socnoc-alertas.png)
+
 ## Actualización
 
 
-Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/update-socnoc-1.4.0.sh) comprueba el paquete, respalda el módulo, renueva las fechas de los archivos, valida las 14 copias y recarga PHP-FPM. Si hay dos instalaciones o una versión desconocida se detiene antes de cambiar el módulo.
+Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/update-socnoc-1.4.1.sh) comprueba el paquete, respalda el módulo, renueva las fechas de los archivos, valida las 14 copias y recarga PHP-FPM. Si hay dos instalaciones o una versión desconocida se detiene antes de cambiar el módulo.
 
 ```bash
 (
   set -e
   cd "$(mktemp -d /root/zfg-update.XXXXXXXX)"
-  curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.4.0.sh
-  echo '6298843a3915c21bde3203d5c87ddd2ff43d323fd61ad770f03e326f77c3f0d0  actualizar.sh' | sha256sum -c -
+  curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.4.1.sh
+  echo 'c547044e9b1f95ca261292f488eed4328774e1a43630efe16d148edc18c730a2  actualizar.sh' | sha256sum -c -
   bash actualizar.sh
 )
 ```
@@ -83,12 +89,12 @@ En el servidor del frontend con `/usr/share/zabbix/ui/modules`, ejecuta como roo
   set -e
   base=/usr/share/zabbix/ui/modules
   nombre=zabbixfgt_socnoc
-  zip=ZabbixFGT-SOC-NOC-1.4.0.zip
+  zip=ZabbixFGT-SOC-NOC-1.4.1.zip
   test -d "$base"
   if [ -e "$base/$nombre" ]; then echo 'El módulo ya existe. Se conserva sin cambios.'; exit 1; fi
   cd "$(mktemp -d /root/socnoc.XXXXXXXX)"
   curl -fL --retry 3 -o "$zip" "https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/$zip"
-  echo "cb77418b328a15097a8b9720c657b5d79b257ce359c768e6bd5209b9ebcc6609  $zip" | sha256sum -c -
+  echo "0f571afcf48b495549722762d96b0fa3dd3bcbb8bda7380a8b17f4eebd5e0dae  $zip" | sha256sum -c -
   unzip -q "$zip"
   chmod -R u=rwX,go=rX "$nombre"
   mv -Tn "$nombre" "$base/$nombre"

@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 assets = Path(__file__).resolve().parents[1]/'wallboard/zabbixfgt_socnoc/assets'
 with sync_playwright() as p:
-    browser = p.chromium.launch(executable_path=shutil.which('chromium'), headless=True)
+    browser = p.chromium.launch(executable_path=shutil.which('chromium'), headless=True, ignore_default_args=['--hide-scrollbars'])
     page = browser.new_page(viewport={'width':1920,'height':1080})
     errors = []
     page.on('pageerror',lambda e:errors.append(str(e)))
@@ -55,6 +55,33 @@ with sync_playwright() as p:
         overflow=page.evaluate("""() => [...document.querySelectorAll('.zwn,.zw-box,.zw-cell,.zw-board,.zw-kpi strong,.zw-bottom')]
             .filter(e=>e.scrollWidth>e.clientWidth+1 || e.scrollHeight>e.clientHeight+1).map(e=>e.className)""")
         assert not overflow,overflow
+    # Both entry points share a six-row list, including grouped originals.
+    page.evaluate("""() => {
+        window.baseIssues=data.issues;
+        const rows=Array.from({length:20},(_,i)=>({...data.issues[0],id:String(100+i),
+            name:'SD-WAN · Sonda de conectividad '+(i+1)+' · '+('Enlace principal '.repeat(9))}));
+        data.issues=rows.map((e,i)=>i?e:{...e,name:'Disponibilidad WAN (20)',children:rows});
+        w.setContents({socnoc:data});
+    }""")
+    def check_list():
+        box=page.locator('.zw-alerts .zw-scroll')
+        assert box.evaluate("""el=>Math.abs(el.getBoundingClientRect().height-
+            6*el.firstElementChild.getBoundingClientRect().height)<1 &&
+            el.scrollHeight>el.clientHeight && el.clientWidth===el.scrollWidth""")
+        box.evaluate('el=>{el.scrollTop=el.scrollHeight}')
+        assert box.evaluate('el=>el.lastElementChild.getBoundingClientRect().bottom<=el.getBoundingClientRect().bottom+1')
+        page.evaluate('w.setContents({socnoc:data})')
+        assert box.evaluate('el=>el.scrollTop>0')
+        page.keyboard.press('Escape')
+    for width,height in [(1920,1040),(1366,746),(1280,720)]:
+        page.set_viewport_size({'width':width,'height':height})
+        for selector in ['.zw-ack','.zw-kpi[data-open="issues"]','.zw-more','.zw-problems .zw-event']:
+            page.locator(selector).first.click()
+            check_list()
+    page.evaluate('data.issues=window.baseIssues; w.setContents({socnoc:data})')
+    page.locator('.zw-ack').click()
+    assert page.locator('.zw-alerts .zw-scroll').evaluate('el=>el.scrollHeight===el.clientHeight')
+    page.keyboard.press('Escape')
     page.evaluate('window.original=data.issues; data.issues=[]; w.setContents({socnoc:data})')
     assert 'wan1' in page.locator('.zw-outage').inner_text()
     page.evaluate("data.issues=[{id:'wan1x0',hosts:['1'],name:'WAN caída',observed:true,ack:null,severity:4,time:0}];w.setContents({socnoc:data})")

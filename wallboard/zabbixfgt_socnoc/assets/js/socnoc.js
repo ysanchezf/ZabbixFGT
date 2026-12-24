@@ -45,6 +45,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 	}
 
 	setContents(response) {
+		const position=this.#root?.querySelector('.zw-alerts .zw-scroll')?.scrollTop || 0;
 		super.setContents(response);
 		this.#root = this._body.querySelector('.zwn');
 		if (!this.#root) return;
@@ -76,6 +77,8 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			}
 		};
 		this.#render();
+		const list=this.#root.querySelector('.zw-alerts .zw-scroll');
+		if (list) list.scrollTop=position;
 	}
 
 	#icon(name) {
@@ -179,7 +182,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 	#issue(p) {
 		const names=p.hosts.map(id=>this.#board.hosts.find(h=>h.id===id)?.name).filter(Boolean).join(', ');
 		const cls=p.severity>=4?'crit':p.severity>=2?'warn':'unknown';
-		if (p.observed) return `<button type="button" class="zw-event zw-crit" data-open="device-${p.hosts[0]}">
+		if (p.observed) return `<button type="button" class="zw-event zw-crit" title="${this.#esc(names+' · '+p.name)}" data-open="device-${p.hosts[0]}">
 			${this.#icon('alert')}<span><b>${this.#esc(names)}</b> · ${this.#esc(p.name)}</span>
 			<small>Lectura WAN</small></button>`;
 		const title=this.#esc(names+' · '+p.name);
@@ -277,7 +280,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 	#detail(focus) {
 		const d=this.#board, [kind,id]=this.#selected.split('-');
 		const esc=x=>this.#esc(x);
-		let title, content;
+		let title, content, compact=false;
 		if (kind==='device') {
 			const h=d.hosts.find(r=>r.id===id);
 			if (!h) return this.#close();
@@ -301,15 +304,19 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			if (!p) return this.#close();
 			title=esc(p.name);
 			if (p.children) {
-				content='<p>Eventos originales de Zabbix · gravedad y reconocimiento individuales</p>'+
-					p.children.map(e=>`<p><a target="_blank" rel="noopener noreferrer" href="tr_events.php?triggerid=${e.trigger}&amp;eventid=${e.id}">${esc(e.name)} ↗</a><br>${['Sin clasificar','Información','Aviso','Media','Alta','Desastre'][e.severity]} · ${e.ack?'Reconocido':'Sin reconocer'} · ${this.#age(d.now-e.time)}</p>`).join('');
+				compact=true;
+				content=p.children.map(e=>`<div class="zw-original">
+					<a target="_blank" rel="noopener noreferrer" title="${esc(e.name)}" href="tr_events.php?triggerid=${e.trigger}&amp;eventid=${e.id}">${esc(e.name)} ↗</a>
+					<small>${['Sin clasificar','Información','Aviso','Media','Alta','Desastre'][e.severity]} · ${e.ack?'Reconocido':'Sin reconocer'} · ${this.#age(d.now-e.time)}</small></div>`).join('');
 			}
 			else content=`<p>${d.hosts.filter(h=>p.hosts.includes(h.id)).map(h=>esc(h.name)).join(', ')}</p>
 				<p>${esc(new Date(p.time*1000).toLocaleString('es-DO'))} · ${p.ack?'Reconocido':'Sin reconocer'}</p>
 				<a href="tr_events.php?triggerid=${p.trigger}&amp;eventid=${p.id}" target="_blank" rel="noopener noreferrer">Ver evento en Zabbix ↗</a>`;
 		}
 		else if (kind==='issues') {
-			title='Problemas activos';
+			compact=true;
+			title=(d.issues?.some(p=>p.children||p.observed)?'Problemas agrupados':'Problemas activos')
+				+(d.issues?.length?' · '+d.issues.length:'');
 			content=d.issues?.map(p=>this.#issue(p)).join('')||(d.issues?'Sin eventos abiertos en Zabbix':'Consulta no disponible');
 		}
 		else if (kind==='ips') {
@@ -329,7 +336,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 		this.#root.querySelector('.zw-overlay')?.remove();
 		const overlay=document.createElement('div');
 		overlay.className='zw-overlay';
-		overlay.innerHTML=`<div class="zw-dialog" role="dialog" aria-label="Detalle"><div class="zw-head"><h3>${title}</h3><button type="button" data-close>Cerrar ×</button></div><div class="zw-scroll">${content}</div></div>`;
+		overlay.innerHTML=`<div class="zw-dialog${compact?' zw-alerts':''}" role="dialog" aria-label="Detalle"><div class="zw-head"><h3 title="${title}">${title}</h3><button type="button" data-close>Cerrar ×</button></div><div class="zw-scroll"${compact?' tabindex="0" aria-label="Lista de alertas"':''}>${content}</div></div>`;
 		this.#root.appendChild(overlay);
 		if (focus || !this.#focus?.isConnected) overlay.querySelector('[data-close]').focus({preventScroll:true});
 	}
