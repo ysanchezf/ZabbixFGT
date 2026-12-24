@@ -90,7 +90,7 @@ if [[ ${1:-} != --teams ]]; then
 fi
 command -v php >/dev/null
 curl -fsSL --retry 2 --connect-timeout 15 --max-time 90 -o wan-teams.php "$base/scripts/wan-teams.php"
-echo '828655bc6738211d0e27b5c23dc605861a3b7f5ce7f8d9874b015aaa22ca71f3  wan-teams.php' | sha256sum -c -
+echo '014e964ff32762ba1487678545dedd0a55ac1d00e86ede15692b5be371911e25  wan-teams.php' | sha256sum -c -
 php -l wan-teams.php
 app=/usr/local/lib/zabbixfgt-wan
 install -d -m0755 "$app" "$app/includes"
@@ -105,6 +105,8 @@ import getpass,json,os,re,sys,tempfile
 from urllib.parse import urlsplit
 sys.stdin=open('/dev/tty')
 api=input('URL base de Zabbix [http://127.0.0.1/zabbix]: ').strip().rstrip('/') or 'http://127.0.0.1/zabbix'
+if api.endswith('/api_jsonrpc.php'):
+    api=api[:-len('/api_jsonrpc.php')]
 u=urlsplit(api)
 if not u.hostname or u.username or u.query or u.fragment or not (u.scheme=='https' or
         (u.scheme=='http' and u.hostname in ('127.0.0.1','::1'))):

@@ -16,7 +16,7 @@ Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/up
   set -e
   cd "$(mktemp -d /root/zfg-update.XXXXXXXX)"
   curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.4.0.sh
-  echo 'cc9785a37947a6b5cc382a43abc0ba2158dace3fdf5c7da6a0806d23e7e4affe  actualizar.sh' | sha256sum -c -
+  echo '6298843a3915c21bde3203d5c87ddd2ff43d323fd61ad770f03e326f77c3f0d0  actualizar.sh' | sha256sum -c -
   bash actualizar.sh
 )
 ```
@@ -34,6 +34,27 @@ Ejecuta el bloque de actualización anterior reemplazando la última orden por `
 La comprobación inicial consulta Zabbix sin publicar. Si hay enlaces evaluables activa zabbixfgt-wan.timer. Cada 30 segundos se evalúan las últimas lecturas de hasta 179 segundos. Sin evento nativo coincidente, la primera detección envía una tarjeta directamente al flujo. Si hay evento, se espera al menos un minuto y se omite el envío si hay una notificación pendiente o enviada en ese medio. Revisa que el usuario pueda ver esas alertas, que el medio corresponda al canal y que no existan otras acciones retrasadas. No se garantiza entrega única ante fallos de red, cambios de índice o acciones independientes. No se publica en mantenimiento ni con eventos asociados suprimidos. Las alertas de respaldo no crean eventos nativos ni figuran en el registro de acciones. El estado local evita repeticiones y exige un enlace operativo con recuperación de las lecturas que causaron la alerta antes de informar el restablecimiento. La ausencia de datos no confirma recuperación.
 
 Consulta `journalctl -u zabbixfgt-wan.service -n 30 --no-pager` y el historial del flujo. Una respuesta HTTP 2xx indica aceptación y no confirma entrega en el canal. Para detener el respaldo usa `systemctl disable --now zabbixfgt-wan.timer`. Actualizar únicamente el módulo deja intacto el servicio ya instalado.
+
+### Reparar una comprobación fallida de Teams
+
+La comprobación inicial del instalador 1.4.0 (línea 158 de la primera edición) consulta Zabbix sin llamar al flujo de Teams. Si falla, el módulo ya puede estar instalado y el temporizador pendiente de activación. En el mismo servidor ejecuta como root el siguiente bloque. Conserva el webhook, prueba las credenciales actuales y solo solicita correcciones si es necesario. El respaldo privado de /root contiene secretos.
+
+```bash
+(
+  set -e
+  cd "$(mktemp -d /root/wan-fix.XXXXXXXX)"
+  curl -fsSL --retry 2 -o reparar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/repair-wan-teams.sh
+  echo '6cdbf962cae994c10c7eaae872819dcfc417e894a7d884846f0d6e91bcab9425  reparar.sh' | sha256sum -c -
+  bash reparar.sh
+)
+```
+
+- HTTP 301 o 302 indica redirección. Introduce la URL final del frontend. Ante un 404 revisa si el sitio está en la raíz o bajo /zabbix.
+- Para TLS usa el nombre cubierto por el certificado y una CA de confianza. El servicio no reenvía el token a redirecciones.
+- Si host.get devuelve cero equipos revisa la selección de grupo y el acceso de lectura del usuario. Si la API rechaza el token comprueba su vigencia y la cabecera Authorization en el servidor web.
+- Si se indica un método denegado, revisa el acceso a ese método en el rol. La prueba también comprueba alert.get y trigger.get aunque no existan problemas abiertos.
+
+La reparación activa el temporizador al completar la validación. Comprueba el diario y el historial del flujo en la próxima caída. La prueba inicial no publica una tarjeta.
 
 ### Disparadores nativos
 

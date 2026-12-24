@@ -24,6 +24,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         request = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        if self.path.startswith('/bad/'):
+            status = int(self.path.split('/')[2])
+            self.send_response(status)
+            self.send_header('Location', '/teams')
+            self.end_headers()
+            self.wfile.write(b'private-response')
+            return
         if self.path == '/teams':
             sent.append(request['attachments'][0]['content']['body'][0]['text'])
             result = {}
@@ -40,6 +47,12 @@ class Handler(BaseHTTPRequestHandler):
                 'alert.get': alerts
             }
             result = {'result': data[request['method']]}
+            if self.path == '/expired':
+                result = {'error': {'code': -32602, 'data': 'Session terminated private-response'}}
+            if self.path == '/forbidden':
+                result = {'error': {'data': 'No permissions to call private-response'}}
+            if self.path == '/empty':
+                result = {'result': []}
         self.send_response(200)
         self.end_headers()
         self.wfile.write(json.dumps(result).encode())
@@ -59,6 +72,17 @@ with tempfile.TemporaryDirectory() as tmp, HTTPServer(('127.0.0.1', 0), Handler)
         assert subprocess.run(['php', str(app/'wan-teams.php'), *args],
                        env=dict(os.environ, STATE_DIRECTORY=tmp, CREDENTIALS_DIRECTORY=tmp)).returncode == expected
 
+    config = json.loads((root/'config').read_text())
+    for suffix, message in [('/bad/302', 'Redirección'), ('/bad/404', 'HTTP 404'),
+                            ('/bad/200', 'JSON-RPC'), ('/expired', 'Token rechazado'),
+                            ('/forbidden', 'API denegada'), ('/empty', 'grupo sin equipos')]:
+        (root/'config').write_text(json.dumps(dict(config, api=base+suffix)))
+        proc = subprocess.run(['php', str(app/'wan-teams.php'), '--check'], capture_output=True,
+                              text=True, env=dict(os.environ, STATE_DIRECTORY=tmp, CREDENTIALS_DIRECTORY=tmp))
+        assert proc.returncode == 1 and message in proc.stderr, proc.stderr
+        for secret in ['private-response', 'dummy', base]:
+            assert secret not in proc.stdout+proc.stderr
+    (root/'config').write_text(json.dumps(config))
     poll('--check')
     assert not sent
     poll()
