@@ -11,7 +11,16 @@ echo "Directorio de trabajo: $work"
 cd "$work"
 base=https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main
 mode=$1
-if [[ -n $mode && $mode != --teams && $mode != --threats ]]; then echo 'Opciones: --threats o --teams'; exit 1; fi
+repair=no
+if [[ $mode == --repair-threats ]]; then
+    repair=yes
+    mode=--threats
+    test -f /etc/systemd/system/zfg-threats.timer
+    test -f /etc/systemd/system/zfg-threats.service
+    test -f /usr/local/lib/zfg-threats/threats.py
+    grep -q 'ZabbixFGT UTM-select v2' /etc/rsyslog.d/40-fortianalyzer.conf
+fi
+if [[ -n $mode && $mode != --teams && $mode != --threats ]]; then echo 'Opciones: --repair-threats, --threats o --teams'; exit 1; fi
 if [[ $mode == --threats ]]; then
     for tool in semanage matchpathcon; do command -v "$tool" >/dev/null; done
     getent group apache >/dev/null
@@ -19,7 +28,7 @@ if [[ $mode == --threats ]]; then
     grep -Eq 'ZabbixFGT (IPS-only v1|UTM-select v2)' "$receiver" || { echo 'Falta el receptor compatible.'; exit 1; }
     test -f /var/log/fortianalyzer/fortigate.log
     curl -fsSL --retry 3 -o collector.py "$base/scripts/threats.py"
-    echo '76491aa9e81c4b74a2011fd97c5633fb2581d8527954e111ff2b97f3895f3505  collector.py' | sha256sum -c -
+    echo 'a2d8808a1f5b60598f252bf2c6409bbfe85cb384381cc7445300d04cb6e80953  collector.py' | sha256sum -c -
     python3 -I -c 'import sqlite3,sys; assert sys.version_info >= (3,9)'
     if grep -q 'ZabbixFGT IPS-only v1' "$receiver"; then
         curl -fsSL --retry 3 -o filter.py https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/a7241e3966f3053e7e38e9a0a116baeb6e4d9e32/scripts/fortianalyzer-ips.py
@@ -27,6 +36,7 @@ if [[ $mode == --threats ]]; then
     fi
 fi
 
+if [[ $repair == no ]]; then
 curl -fsSL --retry 2 --connect-timeout 15 --max-time 90 -o soc.zip "$base/dist/ZabbixFGT-SOC-NOC-1.5.0.zip"
 echo '25e70f421c807654ee40975881596a8250d6aeb4c22064c30596a6653a8cd9b1  soc.zip' | sha256sum -c -
 python3 -I - <<'PY'
@@ -100,6 +110,7 @@ print('Versión instalada:',version(),'· Archivos verificados:',len(files))
 PY
 systemctl reload php-fpm
 echo 'PHP-FPM recargado. Escanee los módulos en Zabbix y recargue con Ctrl+Shift+R.'
+fi
 
 if [[ $mode == --threats ]]; then
     # Upgrade only the known v1 receiver. Preserve older installations unless opted in.
@@ -114,8 +125,9 @@ if [[ $mode == --threats ]]; then
     for dir in "$app" "$private" "$public"; do
         [[ ! -L "$dir" ]] || exit 1
     done
+    install -d -m 0700 "$work/collector-backup"
     for target in "$app/threats.py" /etc/systemd/system/zfg-threats.{service,timer}; do
-        if [[ -e "$target" ]]; then cp -a "$target" "$work/"; fi
+        if [[ -e "$target" ]]; then cp -a "$target" "$work/collector-backup/"; fi
     done
     install -d -m 0755 "$app"
     install -d -m 0700 "$private"
@@ -123,7 +135,6 @@ if [[ $mode == --threats ]]; then
     if ! matchpathcon -n "$public/summary.json" | grep -q ':httpd_sys_content_t:'; then
         semanage fcontext -a -t httpd_sys_content_t '/var/lib/zfg-threats-public(/.*)?'
     fi
-    install -m 0644 collector.py "$app/threats.py"
     cat > zfg-threats.service <<'UNIT'
 [Unit]
 Description=Resumen FortiAnalyzer de las últimas 24 horas
@@ -133,7 +144,6 @@ After=rsyslog.service
 Type=oneshot
 UMask=0077
 ExecStart=/usr/bin/python3 -I /usr/local/lib/zfg-threats/threats.py
-ExecStartPost=/usr/sbin/restorecon /var/lib/zfg-threats-public/summary.json
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
@@ -153,10 +163,31 @@ AccuracySec=5s
 [Install]
 WantedBy=timers.target
 UNIT
+    if [[ $repair == yes ]]; then
+        sed '/^ExecStartPost=\/usr\/sbin\/restorecon \/var\/lib\/zfg-threats-public\/summary.json$/d' \
+            /etc/systemd/system/zfg-threats.service > installed.unit
+        cmp installed.unit zfg-threats.service
+        cmp /etc/systemd/system/zfg-threats.timer zfg-threats.timer
+        case $(sha256sum "$app/threats.py" | cut -d' ' -f1) in
+            76491aa9e81c4b74a2011fd97c5633fb2581d8527954e111ff2b97f3895f3505|a2d8808a1f5b60598f252bf2c6409bbfe85cb384381cc7445300d04cb6e80953) ;;
+            *) echo 'Recolector modificado localmente. Se conserva.'; exit 1 ;;
+        esac
+    fi
+    install -m 0644 collector.py "$app/.threats.new"
+    mv -f "$app/.threats.new" "$app/threats.py"
     install -m 0644 zfg-threats.{service,timer} /etc/systemd/system/
     restorecon -RF "$app" "$private" "$public" /etc/systemd/system/zfg-threats.{service,timer}
     systemctl daemon-reload
-    systemctl start zfg-threats.service
+    systemctl reset-failed zfg-threats.service || true
+    if ! systemctl start zfg-threats.service; then
+        journalctl -u zfg-threats.service -n 15 --no-pager
+        exit 1
+    fi
+    # The atomic replacement inherits the directory label. Check outside the restricted unit.
+    restorecon "$public/summary.json"
+    matchpathcon -V "$public/summary.json"
+    systemctl show zfg-threats.service -p Result -p ExecMainStatus
+    journalctl -u zfg-threats.service -n 4 --no-pager
     systemctl enable --now zfg-threats.timer
     systemctl is-active zfg-threats.timer
     ls -lZ "$public/summary.json"

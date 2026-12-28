@@ -1,4 +1,5 @@
 """FortiAnalyzer native KV -> local 24 h aggregate. Never publish raw records."""
+from collections import Counter
 import datetime as dt
 import json
 import os
@@ -18,24 +19,35 @@ DETECT = {'detected','detect','monitor','monitored'}
 RESET = {'reset','reset_client','reset_server','reset_both','reset-client','reset-server','reset-both'}
 
 
+WANTED = set('type subtype devid dev_id eventtime date time tz dtime action srccountry severity'.split())
+
+
 def parse(raw):
     fields = {}
     for key, value in PAIR.findall(re.sub(r'^<\d+>', '', raw.decode('utf-8', 'replace'))):
-        if key in fields:
-            raise ValueError('duplicate key')
-        fields[key] = value.strip('"')
+        if key not in WANTED:
+            continue
+        value = value.strip('"')
+        if key in fields and fields[key] != value:
+            raise ValueError('conflicto_' + key)
+        fields[key] = value
     kind = fields.get('subtype')
     if fields.get('type') != 'utm' or kind not in KINDS:
         return
-    serial = fields.get('devid','').upper()
+    serial = (fields.get('devid') or fields.get('dev_id','')).upper()
+    if fields.get('dev_id') and fields['dev_id'].upper() != serial:
+        raise ValueError('conflicto_serie')
     if not re.fullmatch('[A-Z0-9_-]{6,64}', serial):
-        raise ValueError('missing device')
-    ts = fields.get('eventtime','')
-    if ts.isdigit() and len(ts) in (10,13,16,19):
+        raise ValueError('serie_ausente_o_invalida')
+    ts = fields.get('eventtime') or fields.get('dtime','')
+    if ts.isascii() and ts.isdigit() and len(ts) in (10,13,16,19):
         clock = int(ts[:10])
     else:
-        stamp = fields['date']+' '+fields['time']+fields['tz']
-        clock = int(dt.datetime.strptime(stamp,'%Y-%m-%d %H:%M:%S%z').timestamp())
+        try:
+            stamp = fields['date']+' '+fields['time']+fields['tz']
+            clock = int(dt.datetime.strptime(stamp,'%Y-%m-%d %H:%M:%S%z').timestamp())
+        except (KeyError, ValueError, OverflowError, OSError):
+            raise ValueError('fecha_ausente_o_invalida') from None
     action = fields.get('action','').lower()
     outcome = ('blocked' if action in BLOCK else 'detected' if action in DETECT else
                'reset' if action in RESET else 'other')
@@ -62,10 +74,16 @@ def collect(log=LOG, db=DB, out=OUT, now=None):
             con.execute('INSERT INTO meta VALUES (?,0)', (now,))
         cutoff = now-86400
         con.execute('DELETE FROM events WHERE ts<=?', (cutoff,))
+        # v1 advanced cursors even when every row failed. Retry once, only if
+        # there are no retained events. Both cursors and version commit together.
+        if con.execute('PRAGMA user_version').fetchone()[0] == 0:
+            if not con.execute('SELECT 1 FROM events LIMIT 1').fetchone():
+                con.execute('DELETE FROM cursors')
+            con.execute('PRAGMA user_version=1')
         previous = dict((i,(pos,a)) for i,pos,a in con.execute('SELECT * FROM cursors'))
         seen = set()
         gap = False
-        rejected = 0
+        rejected = Counter()
         budget = 64*1024*1024
         pending = False
         # The rotation policy delays compression of .1. Resume by inode after rename.
@@ -98,7 +116,7 @@ def collect(log=LOG, db=DB, out=OUT, now=None):
                         while line and not line.endswith(b'\n'):
                             line=f.readline(65537)
                             budget-=len(line)
-                        rejected += 1
+                        rejected['linea_larga'] += 1
                         continue
                     budget -= len(line)
                     try:
@@ -106,9 +124,9 @@ def collect(log=LOG, db=DB, out=OUT, now=None):
                         if event is None or event[0]<=cutoff:
                             continue
                         if event[0]>now+60:
-                            raise ValueError('future')
-                    except (ValueError,KeyError,OverflowError):
-                        rejected += 1
+                            raise ValueError('fecha_futura')
+                    except ValueError as error:
+                        rejected[str(error)] += 1
                         continue
                     con.execute('INSERT INTO events VALUES (?,?,?,?,?,?,1) ON CONFLICT DO UPDATE SET n=n+1',event)
                 pos = f.tell()
@@ -147,7 +165,7 @@ def collect(log=LOG, db=DB, out=OUT, now=None):
             os.replace(tmp.name,out)
         finally:
             Path(tmp.name).unlink(missing_ok=True)
-    print(f'Equipos con eventos: {len(devices)}. Filas inválidas del ciclo: {rejected}. Pendiente: {pending}')
+    print(f'Equipos con eventos: {len(devices)}. Filas inválidas del ciclo: {sum(rejected.values())} {dict(rejected)}. Pendiente: {pending}')
     return report
 
 

@@ -29,3 +29,32 @@ with TemporaryDirectory() as d:
         f.write('\n')
     assert tick()['FGT001']['waf']==2
     assert tick(now+86400)=={}
+
+# Recreate the original failed cycle, with nine consumed records and no counts.
+import sqlite3
+with TemporaryDirectory() as d:
+    log,db,out=[Path(d)/k for k in ('fortigate.log','state','out')]
+    log.write_text(line('waf').replace('devid=', 'dev_id=').replace('date=', 'port=1 port=2 date=')*9)
+    collect=lambda: m['collect'](log,db,out,now)['devices']
+    assert collect()['FGT001']['waf']==9
+    con=sqlite3.connect(db)
+    with con:
+        con.execute('DELETE FROM events')
+        con.execute('PRAGMA user_version=0')
+    assert collect()['FGT001']['waf']==9
+    with con:
+        con.execute('PRAGMA user_version=0')
+    assert collect()['FGT001']['waf']==9
+    assert collect()['FGT001']['waf']==9
+    con.close()
+    with log.open('a') as f:
+        f.write(line().replace('devid=', 'devid="FGT002" devid='))
+        f.write(line().replace('devid=', 'unknown='))
+        f.write(line().replace('eventtime=', 'unknown='))
+    import io, contextlib
+    report=io.StringIO()
+    with contextlib.redirect_stdout(report):
+        assert not collect()['FGT001']['ips']
+    for reason in ['conflicto_devid','serie_ausente_o_invalida','fecha_ausente_o_invalida']:
+        assert reason in report.getvalue()
+    assert 'FGT002' not in report.getvalue()

@@ -34,12 +34,18 @@ Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/up
   set -e
   cd "$(mktemp -d /root/zfg-update.XXXXXXXX)"
   curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.5.0.sh
-  echo 'bee17e24f9c98b9ea78e39143f6913f1683a785b6c714c375cd334170ba7111e  actualizar.sh' | sha256sum -c -
+  echo 'e30dec78d78a9fa65a53d5ced9dce07ec20b42b210e0aa73cc21faa74a4a9127  actualizar.sh' | sha256sum -c -
   bash actualizar.sh --threats
 )
 ```
 
 Escanea el directorio de módulos, verifica la versión y recarga sin caché. Si necesitas volver al widget anterior, copia el contenido de `anterior/` sobre el directorio del módulo, ejecuta restorecon y vuelve a escanear. Si tu PHP-FPM no comprueba cambios en disco, recarga su servicio en la ventana de mantenimiento.
+
+### Reparar el recolector 1.5.0
+
+Si Python terminó correctamente y el antiguo ExecStartPost de restorecon falló con 203/EXEC, usa el bloque de actualización con `bash actualizar.sh --repair-threats` en lugar de `--threats`. Se conserva el módulo, la configuración de rsyslog y los servicios WAN. La reparación comprueba las unidades originales, guarda una copia del recolector en collector-backup y verifica el contexto de summary.json fuera de la unidad restringida. El temporizador queda activo tras una ejecución correcta. Es normal que la unidad oneshot aparezca inactiva entre ciclos.
+
+La primera migración con la tabla de eventos vacía vuelve a leer las líneas disponibles de fortigate.log.1 y fortigate.log. Si hay eventos vigentes conserva las posiciones. Las filas descartadas se agrupan por motivo en el journal sin imprimir el mensaje. Se admiten dev_id y dtime Unix como alternativas a devid y eventtime. Si la serie no coincide con el inventario o si la fecha es inválida, revisar el formato en FortiAnalyzer.
 
 ### Amenazas de seguridad
 
