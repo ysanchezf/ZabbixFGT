@@ -1,5 +1,7 @@
 # ZabbixFGT Enterprise – SNMP Edition
 
+[Retención 3.4.0 y seguimiento diario de capacidad](docs/capacity.md) · [Vista previa de Salud de Zabbix](docs/demo-platform.png)
+
 [Protección de disco para FortiAnalyzer · 5 GB y alertas de Teams](docs/faz-disk.md)
 
 ## SOC + NOC 1.7.0 · Panel integrado de amenazas

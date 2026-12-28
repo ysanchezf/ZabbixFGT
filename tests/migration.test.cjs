@@ -9,14 +9,14 @@ const rules = new Map(target.discovery_rules.map((rule) => [rule.key, rule]));
 const items = new Map(target.items.map((item) => [item.key, item]));
 const find = (owner, key) => rules.get(owner).item_prototypes.find((p) => p.key === key);
 
-test('migration preserves Advanced LLD ownership, data types and history', () => {
+test('migration preserves Advanced LLD ownership, masters and data types', () => {
 	for (const old of original.templates[0].discovery_rules) {
 		const rule = rules.get(old.key);
 		assert.deepEqual(rule.master_item, old.master_item);
 		for (const previous of old.item_prototypes) {
 			const p = find(old.key, previous.key);
 			assert.ok(p, previous.key + ' must remain under ' + old.key);
-			for (const key of ['type', 'value_type', 'history', 'master_item']) {
+			for (const key of ['type', 'value_type', 'master_item']) {
 				assert.deepEqual(p[key], previous[key], previous.key + ' ' + key);
 			}
 		}
@@ -45,7 +45,7 @@ test('existing sensor keys, HA IDs, VDOM spelling and official numeric types sur
 	assert.match(mem.preprocessing[0].parameters[0], /\.6\.\{#SNMPINDEX\}$/);
 	assert.equal(find('net.if.discovery','net.if.in[ifHCInOctets.{#SNMPINDEX}]').value_type,'UNSIGNED');
 	assert.equal(items.get('vm.memory.used[fgSysMemUsage.0]').value_type, 'FLOAT');
-	assert.equal(items.get('system.cpu.util[fgSysCpuUsage.0]').history, '31d');
+	assert.equal(items.get('system.cpu.util[fgSysCpuUsage.0]').history, '{$ZFG.HISTORY.SYSTEM}');
 	assert.ok(target.macros.some((m) => m.macro === '{$SNMP.TIMEOUT}'));
 });
 
@@ -90,3 +90,26 @@ test('legacy VPN monitor fallback is identical across Enterprise and the isolate
 		assert.equal(pilot[key], undefined);
 	}
 });
+
+for (const template of [standalone.templates[0], target]) {
+ test(template.name + ' selective retention', () => {
+  const values = Object.fromEntries(template.macros.map(m => [m.macro, m.value]));
+  const all = template.items.concat(template.discovery_rules.flatMap(r => r.item_prototypes));
+  for (const item of all) {
+   if (item.history !== '0') assert.ok(values[item.history], item.key);
+   if (['TEXT','CHAR'].includes(item.value_type)) assert.equal(item.trends, '0');
+   else assert.ok(values[item.trends], item.key);
+  }
+  const days = key => values[all.find(i => i.key.startsWith(key)).history];
+  assert.equal(days('vpn.tunnel.status'), '7d');
+  assert.equal(days('vpn.tunnel.in'), '7d');
+  assert.equal(days('ips.blocked'), '15d');
+  assert.equal(days('net.if.in'), '7d');
+  assert.equal(days('sdwan_health.loss'), '30d');
+  const rule = template.discovery_rules.find(r => r.key === 'net.if.discovery');
+  const run = new Function('value', rule.preprocessing.find(p=>p.type==='JAVASCRIPT').parameters[0]);
+  const input = ['wan1','port2','tunnel'].map((name,i)=>({'{#SNMPINDEX}':i+1,'{#IFNAME}':name,'{#IFOPERSTATUS}':1,'{#ZFG.IFTYPE}':[131,6,131][i]}));
+  assert.deepEqual(JSON.parse(run(JSON.stringify(input))).map(r=>r['{#ZFG.RETENTION}']), ['WAN','LAN','VIRTUAL']);
+  assert.deepEqual(rule.overrides.map(r=>[values[r.operations[0].history],values[r.operations[0].trends]]), [['30d','365d'],['7d','90d']]);
+ });
+}

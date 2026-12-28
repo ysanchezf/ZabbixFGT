@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import retention
 from copy import deepcopy
 from pathlib import Path
 from uuid import UUID
@@ -193,7 +194,9 @@ return JSON.stringify(rows);"""
 IF_NORMALIZE = """row['{#IFNAME}'] = clean(row['{#IFNAME}']) || clean(row['{#IFDESCR}']) || 'ifIndex-' + id;
     row['{#IFALIAS}'] = clean(row['{#IFALIAS}']);
     row['{#ZFG.ROLE}'] = /wan|internet|isp|outside|uplink|broadband/i.test(
-        row['{#IFNAME}'] + ' ' + row['{#IFALIAS}']) ? 'wan' : 'other';"""
+        row['{#IFNAME}'] + ' ' + row['{#IFALIAS}']) ? 'wan' : 'other';
+    row['{#ZFG.RETENTION}'] = row['{#ZFG.ROLE}'] === 'wan' ? 'WAN' :
+        (/^(24|53|131|135|136|161)$/.test(clean(row['{#ZFG.IFTYPE}'])) ? 'VIRTUAL' : 'LAN');"""
 
 
 def discovery(component, label, master, key, oids, columns, required=None, normalize="", source=None):
@@ -246,7 +249,7 @@ interfaces = discovery("interfaces", "Interfaces", "net.if.walk", "net.if.discov
                        [ifm + str(n) for n in (2, 3, 7, 8, 13, 14, 19, 20)] +
                        [ifx + str(n) for n in (1, 6, 10, 15, 18)],
                        {"{#IFNAME}": ifx + "1", "{#IFALIAS}": ifx + "18",
-                        "{#IFDESCR}": ifm + "2", "{#IFOPERSTATUS}": ifm + "8"},
+                        "{#IFDESCR}": ifm + "2", "{#ZFG.IFTYPE}": ifm + "3", "{#IFOPERSTATUS}": ifm + "8"},
                        ["{#IFOPERSTATUS}"], IF_NORMALIZE)
 traffic = []
 for key, field, label, oid, opts in [
@@ -493,13 +496,16 @@ def dashboard():
                 pages=[dict(name="Estado y descubrimiento", widgets=widgets)])
 
 
-def build():
+def build(policy=True):
     template = dict(uuid=uid("template", NAME), template=NAME, name=NAME, groups=[dict(name=GROUP)],
                     description="Plantilla autónoma para FortiGate con interfaz SNMP. Vincular por separado "
                                 "de FortiGate by SNMP y del complemento ZabbixFGT Advanced. "
                                 "Las entradas locales IKE, ruta y firmware HA son opcionales.",
-                    vendor=dict(name="ZabbixFGT", version="3.3.0"), items=ITEMS, discovery_rules=RULES,
+                    vendor=dict(name="ZabbixFGT", version="3.4.0"), items=ITEMS, discovery_rules=RULES,
                     valuemaps=MAPS, macros=MACROS, dashboards=[dashboard()])
+    if policy:
+        template = deepcopy(template)
+        retention.apply(template)
     group = dict(uuid="36bff6c29af64692839d077febfc7079", name=GROUP)
     export = dict(version="8.0", template_groups=[group], templates=[template], graphs=GRAPHS)
     return (json.dumps(dict(zabbix_export=export), ensure_ascii=False, indent=2) + "\n").encode()

@@ -20,7 +20,7 @@
         "description": "Migración desde FortiGate by SNMP 8.0 y ZabbixFGT Advanced. Sustituya ambas en el mismo guardado mediante Desvincular sin limpiar. No combinar con Standalone. Revise las macros y los disparadores locales antes de retirar el mantenimiento.",
         "vendor": {
           "name": "ZabbixFGT",
-          "version": "3.3.0"
+          "version": "3.4.0"
         },
         "items": [
           {
@@ -29,8 +29,8 @@
             "type": "INTERNAL",
             "key": "zabbix[host,snmp,available]",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -48,8 +48,8 @@
             "type": "SIMPLE",
             "key": "icmpping",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -67,8 +67,8 @@
             "type": "SIMPLE",
             "key": "icmppingloss",
             "value_type": "FLOAT",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -84,8 +84,8 @@
             "type": "SIMPLE",
             "key": "icmppingsec",
             "value_type": "FLOAT",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -101,7 +101,7 @@
             "type": "SNMP_AGENT",
             "key": "system.name",
             "value_type": "CHAR",
-            "history": "31d",
+            "history": "{$ZFG.HISTORY.INVENTORY}",
             "trends": "0",
             "tags": [
               {
@@ -126,7 +126,7 @@
             "type": "SNMP_AGENT",
             "key": "system.hw.model",
             "value_type": "CHAR",
-            "history": "31d",
+            "history": "{$ZFG.HISTORY.INVENTORY}",
             "trends": "0",
             "tags": [
               {
@@ -151,7 +151,7 @@
             "type": "SNMP_AGENT",
             "key": "system.hw.serialnumber",
             "value_type": "CHAR",
-            "history": "31d",
+            "history": "{$ZFG.HISTORY.INVENTORY}",
             "trends": "0",
             "tags": [
               {
@@ -176,7 +176,7 @@
             "type": "SNMP_AGENT",
             "key": "system.hw.firmware",
             "value_type": "CHAR",
-            "history": "31d",
+            "history": "{$ZFG.HISTORY.INVENTORY}",
             "trends": "0",
             "tags": [
               {
@@ -201,7 +201,7 @@
             "type": "SNMP_AGENT",
             "key": "ips.database.version[fgSysVersionIps.0]",
             "value_type": "CHAR",
-            "history": "31d",
+            "history": "{$ZFG.HISTORY.INVENTORY}",
             "trends": "0",
             "tags": [
               {
@@ -226,8 +226,8 @@
             "type": "SNMP_AGENT",
             "key": "system.uptime[fgSysUpTime.0]",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -252,8 +252,8 @@
             "type": "SNMP_AGENT",
             "key": "system.cpu.util[fgSysCpuUsage.0]",
             "value_type": "FLOAT",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -284,8 +284,8 @@
             "type": "SNMP_AGENT",
             "key": "vm.memory.util[memoryUsedPercentage.0]",
             "value_type": "FLOAT",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -302,8 +302,8 @@
             "type": "SNMP_AGENT",
             "key": "net.ipv4.sessions[fgSysSesCount.0]",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SESSIONS}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -319,8 +319,8 @@
             "type": "SNMP_AGENT",
             "key": "vm.memory.total[fgSysMemCapacity.0]",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -345,8 +345,8 @@
             "type": "CALCULATED",
             "key": "vm.memory.used[fgSysMemUsage.0]",
             "value_type": "FLOAT",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -363,8 +363,8 @@
             "type": "SNMP_AGENT",
             "key": "vfs.fs.total[fgSysDiskCapacity.0]",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -389,8 +389,8 @@
             "type": "SNMP_AGENT",
             "key": "vfs.fs.used[fgSysDiskUsage.0]",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -415,8 +415,8 @@
             "type": "CALCULATED",
             "key": "vfs.fs.free",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -433,8 +433,8 @@
             "type": "CALCULATED",
             "key": "vfs.fs.pfree",
             "value_type": "FLOAT",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -452,8 +452,8 @@
             "type": "SNMP_AGENT",
             "key": "vpn.tunnel.active[fgVpnTunnelUpCount.0]",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -470,8 +470,8 @@
             "type": "SNMP_AGENT",
             "key": "vpn.users.count[fgVpnSslStatsLoginUsers.0]",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -487,8 +487,8 @@
             "type": "SNMP_AGENT",
             "key": "ha.mode[fgHaSystemMode.0]",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -507,8 +507,8 @@
             "type": "SNMP_AGENT",
             "key": "ha.cluster.group_id[fgHaGroupId.0]",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -524,8 +524,8 @@
             "type": "SNMP_AGENT",
             "key": "ha.auto.sync[fgHaAutoSync.0]",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -541,7 +541,7 @@
             "type": "SNMP_AGENT",
             "key": "ha.cluster.group_name[fgHaGroupName.0]",
             "value_type": "CHAR",
-            "history": "31d",
+            "history": "{$ZFG.HISTORY.INVENTORY}",
             "trends": "0",
             "tags": [
               {
@@ -558,8 +558,8 @@
             "type": "SNMP_AGENT",
             "key": "ips.detected.total[fgIpsIntrusionsDetected.0]",
             "value_type": "FLOAT",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SECURITY}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -581,8 +581,8 @@
             "type": "SNMP_AGENT",
             "key": "ips.blocked[fgIpsIntrusionsBlocked.0]",
             "value_type": "FLOAT",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SECURITY}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -604,8 +604,8 @@
             "type": "SNMP_AGENT",
             "key": "ips.detected.crit[fgIpsCritSevDetections.0]",
             "value_type": "FLOAT",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SECURITY}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -627,8 +627,8 @@
             "type": "SNMP_AGENT",
             "key": "ips.detected.high[fgIpsHighSevDetections.0]",
             "value_type": "FLOAT",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SECURITY}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -650,8 +650,8 @@
             "type": "SNMP_AGENT",
             "key": "ips.detected.med[fgIpsMedSevDetections.0]",
             "value_type": "FLOAT",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SECURITY}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -673,8 +673,8 @@
             "type": "SNMP_AGENT",
             "key": "ips.detected.low[fgIpsLowSevDetections.0]",
             "value_type": "FLOAT",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SECURITY}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -696,8 +696,8 @@
             "type": "SNMP_AGENT",
             "key": "ips.detected.info[fgIpsInfoSevDetections.0]",
             "value_type": "FLOAT",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SECURITY}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -719,8 +719,8 @@
             "type": "SNMP_AGENT",
             "key": "ips.detected.sign[fgIpsSignatureDetections.0]",
             "value_type": "FLOAT",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SECURITY}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -742,8 +742,8 @@
             "type": "SNMP_AGENT",
             "key": "ips.detected.anomaly[fgIpsAnomalyDetections.0]",
             "value_type": "FLOAT",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SECURITY}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -782,8 +782,8 @@
             "type": "DEPENDENT",
             "key": "zfg.lld.count[interfaces]",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -806,6 +806,9 @@
                   "0",
                   "{#IFDESCR}",
                   "1.3.6.1.2.1.2.2.1.2",
+                  "0",
+                  "{#ZFG.IFTYPE}",
+                  "1.3.6.1.2.1.2.2.1.3",
                   "0",
                   "{#IFOPERSTATUS}",
                   "1.3.6.1.2.1.2.2.1.8",
@@ -870,8 +873,8 @@
             "type": "DEPENDENT",
             "key": "zfg.lld.count[sdwan]",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -940,8 +943,8 @@
             "type": "DEPENDENT",
             "key": "zfg.lld.count[vpn]",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -1014,8 +1017,8 @@
             "type": "DEPENDENT",
             "key": "zfg.lld.count[phase1]",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -1089,8 +1092,8 @@
             "type": "DEPENDENT",
             "key": "zfg.ipsec.groups",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.PHASE1}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -1147,8 +1150,8 @@
             "type": "DEPENDENT",
             "key": "zfg.lld.count[ha]",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -1214,8 +1217,8 @@
             "type": "DEPENDENT",
             "key": "zfg.lld.count[sensors]",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -1266,8 +1269,8 @@
             "type": "DEPENDENT",
             "key": "zfg.lld.count[vdom]",
             "value_type": "UNSIGNED",
-            "history": "31d",
-            "trends": "365d",
+            "history": "{$ZFG.HISTORY.SYSTEM}",
+            "trends": "{$ZFG.TRENDS.DEFAULT}",
             "tags": [
               {
                 "tag": "component",
@@ -1304,7 +1307,7 @@
             "status": "DISABLED",
             "trends": "0",
             "allowed_hosts": "127.0.0.1",
-            "history": "90d",
+            "history": "{$ZFG.HISTORY.SDWAN}",
             "tags": [
               {
                 "tag": "component",
@@ -1382,6 +1385,9 @@
                   "{#IFDESCR}",
                   "1.3.6.1.2.1.2.2.1.2",
                   "0",
+                  "{#ZFG.IFTYPE}",
+                  "1.3.6.1.2.1.2.2.1.3",
+                  "0",
                   "{#IFOPERSTATUS}",
                   "1.3.6.1.2.1.2.2.1.8",
                   "0"
@@ -1390,7 +1396,7 @@
               {
                 "type": "JAVASCRIPT",
                 "parameters": [
-                  "var rows = JSON.parse(value), seen = {};\nfunction clean(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''; }\nif (!Array.isArray(rows) || !rows.length) throw 'Inventario vacío. Revise el walk SNMP.';\nfor (var i = 0; i < rows.length; i++) {\n    var row = rows[i], id = row && clean(row['{#SNMPINDEX}']);\n    if (!id || !/^\\d+(\\.\\d+)*$/.test(id) || seen[id]) throw 'Índice SNMP inválido o duplicado';\n    seen[id] = true;\n    row['{#IFNAME}'] = clean(row['{#IFNAME}']) || clean(row['{#IFDESCR}']) || 'ifIndex-' + id;\n    row['{#IFALIAS}'] = clean(row['{#IFALIAS}']);\n    row['{#ZFG.ROLE}'] = /wan|internet|isp|outside|uplink|broadband/i.test(\n        row['{#IFNAME}'] + ' ' + row['{#IFALIAS}']) ? 'wan' : 'other';\n    var required = [\"{#IFOPERSTATUS}\"];\n    for (var j = 0; j < required.length; j++) {\n        if (!clean(row[required[j]])) throw 'Fila incompleta en ' + required[j];\n    }\n}\nreturn JSON.stringify(rows);"
+                  "var rows = JSON.parse(value), seen = {};\nfunction clean(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''; }\nif (!Array.isArray(rows) || !rows.length) throw 'Inventario vacío. Revise el walk SNMP.';\nfor (var i = 0; i < rows.length; i++) {\n    var row = rows[i], id = row && clean(row['{#SNMPINDEX}']);\n    if (!id || !/^\\d+(\\.\\d+)*$/.test(id) || seen[id]) throw 'Índice SNMP inválido o duplicado';\n    seen[id] = true;\n    row['{#IFNAME}'] = clean(row['{#IFNAME}']) || clean(row['{#IFDESCR}']) || 'ifIndex-' + id;\n    row['{#IFALIAS}'] = clean(row['{#IFALIAS}']);\n    row['{#ZFG.ROLE}'] = /wan|internet|isp|outside|uplink|broadband/i.test(\n        row['{#IFNAME}'] + ' ' + row['{#IFALIAS}']) ? 'wan' : 'other';\n    row['{#ZFG.RETENTION}'] = row['{#ZFG.ROLE}'] === 'wan' ? 'WAN' :\n        (/^(24|53|131|135|136|161)$/.test(clean(row['{#ZFG.IFTYPE}'])) ? 'VIRTUAL' : 'LAN');\n    var required = [\"{#IFOPERSTATUS}\"];\n    for (var j = 0; j < required.length; j++) {\n        if (!clean(row[required[j]])) throw 'Fila incompleta en ' + required[j];\n    }\n}\nreturn JSON.stringify(rows);"
                 ]
               },
               {
@@ -1407,8 +1413,8 @@
                 "type": "DEPENDENT",
                 "key": "net.if.status[ifOperStatus.{#SNMPINDEX}]",
                 "value_type": "UNSIGNED",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.LAN}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -1445,8 +1451,8 @@
                 "type": "DEPENDENT",
                 "key": "net.if.adminstatus[ifAdminStatus.{#SNMPINDEX}]",
                 "value_type": "UNSIGNED",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.LAN}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -1483,8 +1489,8 @@
                 "type": "DEPENDENT",
                 "key": "net.if.type[ifType.{#SNMPINDEX}]",
                 "value_type": "UNSIGNED",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.LAN}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -1518,8 +1524,8 @@
                 "type": "DEPENDENT",
                 "key": "net.if.speed[ifHighSpeed.{#SNMPINDEX}]",
                 "value_type": "UNSIGNED",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.LAN}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -1560,8 +1566,8 @@
                 "type": "DEPENDENT",
                 "key": "net.if.in[ifHCInOctets.{#SNMPINDEX}]",
                 "value_type": "UNSIGNED",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.LAN}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -1605,8 +1611,8 @@
                 "type": "DEPENDENT",
                 "key": "net.if.out[ifHCOutOctets.{#SNMPINDEX}]",
                 "value_type": "UNSIGNED",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.LAN}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -1650,8 +1656,8 @@
                 "type": "DEPENDENT",
                 "key": "net.if.in.errors[ifInErrors.{#SNMPINDEX}]",
                 "value_type": "UNSIGNED",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.LAN}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -1688,8 +1694,8 @@
                 "type": "DEPENDENT",
                 "key": "net.if.out.errors[ifOutErrors.{#SNMPINDEX}]",
                 "value_type": "UNSIGNED",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.LAN}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -1726,8 +1732,8 @@
                 "type": "DEPENDENT",
                 "key": "net.if.in.discards[ifInDiscards.{#SNMPINDEX}]",
                 "value_type": "UNSIGNED",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.LAN}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -1764,8 +1770,8 @@
                 "type": "DEPENDENT",
                 "key": "net.if.out.discards[ifOutDiscards.{#SNMPINDEX}]",
                 "value_type": "UNSIGNED",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.LAN}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -1845,6 +1851,50 @@
                   }
                 ]
               }
+            ],
+            "overrides": [
+              {
+                "name": "Retención WAN",
+                "step": "1",
+                "filter": {
+                  "conditions": [
+                    {
+                      "macro": "{#ZFG.RETENTION}",
+                      "value": "^WAN$"
+                    }
+                  ]
+                },
+                "operations": [
+                  {
+                    "operationobject": "ITEM_PROTOTYPE",
+                    "operator": "REGEXP",
+                    "value": ".*",
+                    "history": "{$ZFG.HISTORY.WAN}",
+                    "trends": "{$ZFG.TRENDS.DEFAULT}"
+                  }
+                ]
+              },
+              {
+                "name": "Retención VIRTUAL",
+                "step": "2",
+                "filter": {
+                  "conditions": [
+                    {
+                      "macro": "{#ZFG.RETENTION}",
+                      "value": "^VIRTUAL$"
+                    }
+                  ]
+                },
+                "operations": [
+                  {
+                    "operationobject": "ITEM_PROTOTYPE",
+                    "operator": "REGEXP",
+                    "value": ".*",
+                    "history": "{$ZFG.HISTORY.VIRTUAL}",
+                    "trends": "{$ZFG.TRENDS.SHORT}"
+                  }
+                ]
+              }
             ]
           },
           {
@@ -1890,8 +1940,8 @@
                 "type": "DEPENDENT",
                 "key": "sdwan_health.state[fgVWLHealthCheckLinkState.{#SNMPINDEX}]",
                 "value_type": "UNSIGNED",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SDWAN}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -1949,8 +1999,8 @@
                 "type": "DEPENDENT",
                 "key": "sdwan_health.latency[fgVWLHealthCheckLinkLatency.{#SNMPINDEX}]",
                 "value_type": "FLOAT",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SDWAN}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -1977,8 +2027,8 @@
                 "type": "DEPENDENT",
                 "key": "sdwan_health.jitter[fgVWLHealthCheckLinkJitter.{#SNMPINDEX}]",
                 "value_type": "FLOAT",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SDWAN}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -2005,8 +2055,8 @@
                 "type": "DEPENDENT",
                 "key": "sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}]",
                 "value_type": "FLOAT",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SDWAN}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -2063,8 +2113,8 @@
                 "type": "DEPENDENT",
                 "key": "sdwan_health.sent[fgVWLHealthCheckLinkPacketSend.{#SNMPINDEX}]",
                 "value_type": "FLOAT",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SDWAN}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -2093,8 +2143,8 @@
                 "type": "DEPENDENT",
                 "key": "sdwan_health.received[fgVWLHealthCheckLinkPacketRecv.{#SNMPINDEX}]",
                 "value_type": "FLOAT",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SDWAN}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -2189,8 +2239,8 @@
                 "type": "DEPENDENT",
                 "key": "vpn.tunnel.status[fgVpnTunEntStatus.{#SNMPINDEX}]",
                 "value_type": "UNSIGNED",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.VPN}",
+                "trends": "{$ZFG.TRENDS.SHORT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -2261,7 +2311,7 @@
                 "type": "DEPENDENT",
                 "key": "zfg.vpn.phase[{#SNMPINDEX}]",
                 "value_type": "CHAR",
-                "history": "90d",
+                "history": "{$ZFG.HISTORY.VPN}",
                 "trends": "0",
                 "tags": [
                   {
@@ -2294,7 +2344,7 @@
                 "type": "DEPENDENT",
                 "key": "zfg.vpn.peer[{#SNMPINDEX}]",
                 "value_type": "CHAR",
-                "history": "90d",
+                "history": "{$ZFG.HISTORY.VPN}",
                 "trends": "0",
                 "tags": [
                   {
@@ -2327,8 +2377,8 @@
                 "type": "DEPENDENT",
                 "key": "vpn.tunnel.in[fgVpnTunEntStatus.{#SNMPINDEX}]",
                 "value_type": "UNSIGNED",
-                "history": "90d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.VPN}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -2364,8 +2414,8 @@
                 "type": "DEPENDENT",
                 "key": "vpn.tunnel.out[fgVpnTunEntStatus.{#SNMPINDEX}]",
                 "value_type": "UNSIGNED",
-                "history": "90d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.VPN}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -2453,8 +2503,8 @@
                 "type": "DEPENDENT",
                 "key": "zfg.ipsec.active[{#GROUPID}]",
                 "value_type": "UNSIGNED",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.PHASE1}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -2536,7 +2586,7 @@
                 "type": "DEPENDENT",
                 "key": "ha.serialnumber[fgHaStatsSerial.{#SNMPINDEX}]",
                 "value_type": "CHAR",
-                "history": "31d",
+                "history": "{$ZFG.HISTORY.INVENTORY}",
                 "trends": "0",
                 "tags": [
                   {
@@ -2569,7 +2619,7 @@
                 "type": "DEPENDENT",
                 "key": "ha.hostname[fgHaStatsHostname.{#SNMPINDEX}]",
                 "value_type": "CHAR",
-                "history": "31d",
+                "history": "{$ZFG.HISTORY.INVENTORY}",
                 "trends": "0",
                 "tags": [
                   {
@@ -2602,7 +2652,7 @@
                 "type": "DEPENDENT",
                 "key": "ha.primary.serialnumber[fgHaStatsMasterSerial.{#SNMPINDEX}]",
                 "value_type": "CHAR",
-                "history": "31d",
+                "history": "{$ZFG.HISTORY.INVENTORY}",
                 "trends": "0",
                 "tags": [
                   {
@@ -2629,7 +2679,7 @@
                 "type": "DEPENDENT",
                 "key": "ha.checksum.global[fgHaStatsGlobalChecksum.{#SNMPINDEX}]",
                 "value_type": "CHAR",
-                "history": "31d",
+                "history": "{$ZFG.HISTORY.INVENTORY}",
                 "trends": "0",
                 "tags": [
                   {
@@ -2656,8 +2706,8 @@
                 "type": "DEPENDENT",
                 "key": "ha.sync.status[fgHaStatsSyncStatus.{#SNMPINDEX}]",
                 "value_type": "UNSIGNED",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SYSTEM}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -2700,8 +2750,8 @@
                 "type": "DEPENDENT",
                 "key": "ha.cpu.usage[fgHaStatsCpuUsage.{#SNMPINDEX}]",
                 "value_type": "FLOAT",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SYSTEM}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -2728,8 +2778,8 @@
                 "type": "DEPENDENT",
                 "key": "ha.mem.usage[fgHaStatsMemUsage.{#SNMPINDEX}]",
                 "value_type": "FLOAT",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SYSTEM}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -2756,8 +2806,8 @@
                 "type": "DEPENDENT",
                 "key": "ha.net.usage[fgHaStatsNetUsage.{#SNMPINDEX}]",
                 "value_type": "UNSIGNED",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SYSTEM}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -2790,8 +2840,8 @@
                 "type": "DEPENDENT",
                 "key": "ha.session.count[fgHaStatsSesCount.{#SNMPINDEX}]",
                 "value_type": "UNSIGNED",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SESSIONS}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -2817,8 +2867,8 @@
                 "type": "DEPENDENT",
                 "key": "ha.packets.rate[fgHaStatsPktCount.{#SNMPINDEX}]",
                 "value_type": "FLOAT",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SYSTEM}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -2847,8 +2897,8 @@
                 "type": "DEPENDENT",
                 "key": "ha.ips.events[fgHaStatsIdsCount.{#SNMPINDEX}]",
                 "value_type": "FLOAT",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SECURITY}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -2877,8 +2927,8 @@
                 "type": "DEPENDENT",
                 "key": "ha.av.events[fgHaStatsAvCount.{#SNMPINDEX}]",
                 "value_type": "FLOAT",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SYSTEM}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -2946,7 +2996,7 @@
                 "type": "DEPENDENT",
                 "key": "hw.sensor.value[fgHwSensorEntValue.{#SENSOR.ID}]",
                 "value_type": "CHAR",
-                "history": "31d",
+                "history": "{$ZFG.HISTORY.SENSORS}",
                 "trends": "0",
                 "tags": [
                   {
@@ -2973,8 +3023,8 @@
                 "type": "DEPENDENT",
                 "key": "hw.sensor.status[fgHwSensorEntAlarmStatus.{#SENSOR.ID}]",
                 "value_type": "UNSIGNED",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SENSORS}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -3053,8 +3103,8 @@
                 "type": "DEPENDENT",
                 "key": "vdom.op_mode[fgVdEntOpMode.{#SNMPINDEX}]",
                 "value_type": "UNSIGNED",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SYSTEM}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -3080,8 +3130,8 @@
                 "type": "DEPENDENT",
                 "key": "vdom.ha.state[fgVdEntHaState.{#SNMPINDEX}]",
                 "value_type": "UNSIGNED",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SYSTEM}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -3107,8 +3157,8 @@
                 "type": "DEPENDENT",
                 "key": "vdom.cpu.usage[fgVdEntCpuUsage.{#SNMPINDEX}]",
                 "value_type": "FLOAT",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SYSTEM}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -3135,8 +3185,8 @@
                 "type": "DEPENDENT",
                 "key": "vdom.mem.usage[fgVdEntCpuUsage.{#SNMPINDEX}]",
                 "value_type": "FLOAT",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SYSTEM}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -3163,8 +3213,8 @@
                 "type": "DEPENDENT",
                 "key": "vdom.sessions[fgVdEntSesCount.{#SNMPINDEX}]",
                 "value_type": "UNSIGNED",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SESSIONS}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -3190,8 +3240,8 @@
                 "type": "DEPENDENT",
                 "key": "vdom.sessions.rate[fgVdEntSesRate.{#SNMPINDEX}]",
                 "value_type": "FLOAT",
-                "history": "31d",
-                "trends": "365d",
+                "history": "{$ZFG.HISTORY.SESSIONS}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -3234,8 +3284,8 @@
                 "type": "DEPENDENT",
                 "key": "zfg.ike.status[\"{#PHASE}\"]",
                 "value_type": "UNSIGNED",
-                "history": "90d",
-                "trends": "0",
+                "history": "{$ZFG.HISTORY.PHASE1}",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "master_item": {
                   "key": "zfg.ike.raw"
                 },
@@ -3315,7 +3365,7 @@
                 "master_item": {
                   "key": "zfg.ha.walk"
                 },
-                "history": "90d",
+                "history": "{$ZFG.HISTORY.SYSTEM}",
                 "preprocessing": [
                   {
                     "type": "SNMP_WALK_VALUE",
@@ -3339,7 +3389,7 @@
                   }
                 ],
                 "units": "unixtime",
-                "trends": "0",
+                "trends": "{$ZFG.TRENDS.DEFAULT}",
                 "tags": [
                   {
                     "tag": "component",
@@ -3356,7 +3406,7 @@
                 "status": "DISABLED",
                 "trends": "0",
                 "allowed_hosts": "127.0.0.1",
-                "history": "90d",
+                "history": "{$ZFG.HISTORY.INVENTORY}",
                 "tags": [
                   {
                     "tag": "component",
@@ -3679,6 +3729,71 @@
             "macro": "{$WC.UPDATE.CONTROL}",
             "value": "1",
             "description": "Compatibilidad con objetos locales de FortiGate by SNMP 8.0."
+          },
+          {
+            "macro": "{$ZFG.HISTORY.SYSTEM}",
+            "value": "30d",
+            "description": "Retención HISTORY · SYSTEM"
+          },
+          {
+            "macro": "{$ZFG.HISTORY.SESSIONS}",
+            "value": "15d",
+            "description": "Retención HISTORY · SESSIONS"
+          },
+          {
+            "macro": "{$ZFG.HISTORY.WAN}",
+            "value": "30d",
+            "description": "Retención HISTORY · WAN"
+          },
+          {
+            "macro": "{$ZFG.HISTORY.LAN}",
+            "value": "7d",
+            "description": "Retención HISTORY · LAN"
+          },
+          {
+            "macro": "{$ZFG.HISTORY.VIRTUAL}",
+            "value": "7d",
+            "description": "Retención HISTORY · VIRTUAL"
+          },
+          {
+            "macro": "{$ZFG.HISTORY.SDWAN}",
+            "value": "30d",
+            "description": "Retención HISTORY · SDWAN"
+          },
+          {
+            "macro": "{$ZFG.HISTORY.PHASE1}",
+            "value": "30d",
+            "description": "Retención HISTORY · PHASE1"
+          },
+          {
+            "macro": "{$ZFG.HISTORY.VPN}",
+            "value": "7d",
+            "description": "Retención HISTORY · VPN"
+          },
+          {
+            "macro": "{$ZFG.HISTORY.SENSORS}",
+            "value": "15d",
+            "description": "Retención HISTORY · SENSORS"
+          },
+          {
+            "macro": "{$ZFG.HISTORY.SECURITY}",
+            "value": "15d",
+            "description": "Retención HISTORY · SECURITY"
+          },
+          {
+            "macro": "{$ZFG.HISTORY.INVENTORY}",
+            "value": "30d",
+            "description": "Retención HISTORY · INVENTORY"
+          },
+          {
+            "macro": "{$ZFG.TRENDS.DEFAULT}",
+            "value": "365d",
+            "description": "Retención TRENDS · DEFAULT"
+          },
+          {
+            "macro": "{$ZFG.TRENDS.SHORT}",
+            "value": "90d",
+            "description": "Retención TRENDS · SHORT"
           }
         ],
         "dashboards": [

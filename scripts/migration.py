@@ -45,14 +45,14 @@ LEGACY_DEFAULTS = {
 
 
 def build():
-    export = json.loads(base.build())["zabbix_export"]
+    export = json.loads(base.build(policy=False))["zabbix_export"]
     template = export["templates"][0]
     template["description"] = (
         "Migración desde FortiGate by SNMP 8.0 y ZabbixFGT Advanced. Sustituya ambas en el mismo "
         "guardado mediante Desvincular sin limpiar. No combinar con Standalone. Revise las macros "
         "y los disparadores locales antes de retirar el mantenimiento."
     )
-    template["vendor"]["version"] = "3.3.0"
+    template["vendor"]["version"] = "3.4.0"
     items = {i["key"]: i for i in template["items"]}
     rules = {r["key"]: r for r in template["discovery_rules"]}
 
@@ -103,11 +103,7 @@ def build():
                 p["value_type"] = "UNSIGNED"
             elif p["key"].startswith(("ha.cpu.", "ha.mem.", "vdom.cpu.", "vdom.mem.")):
                 p["value_type"] = "FLOAT"
-            if p["history"] == "30d":
-                p["history"] = "31d"
     for i in template["items"]:
-        if i["history"] == "30d":
-            i["history"] = "31d"
         if i["key"].startswith("icmpping"):
             i.pop("status", None)
 
@@ -126,6 +122,7 @@ def build():
     template["macros"].extend(dict(macro="{$" + k + "}", value=v,
                                    description="Compatibilidad con objetos locales de FortiGate by SNMP 8.0.")
                               for k, v in LEGACY_DEFAULTS.items())
+    base.retention.apply(template)
     export["templates"] = [identify(template)]
     export["graphs"] = identify(export["graphs"])
     return (json.dumps({"zabbix_export": export}, ensure_ascii=False, indent=2) + "\n").encode()

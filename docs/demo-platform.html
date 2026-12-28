@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ZabbixFGT · Vista previa</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#05121f;color:#f2f8ff;font:16px Arial,sans-serif;--g:#48edc2;--b:#60bcff;--y:#ffc64a;--r:#ff717b}
+main{max-width:1680px;margin:auto;padding:16px 22px}header,.row,footer{display:flex;align-items:center;gap:14px}header{font-size:22px;margin:0 0 15px}header strong{font-size:31px}small,footer{color:#a7bfd2;font-size:14px}em{font-style:normal;color:var(--g)}.push{margin-left:auto}.grid{display:grid;gap:12px;grid-template-columns:repeat(4,1fr)}article,section{background:linear-gradient(125deg,#10283b,#0a1c2b);border:1px solid #31546a;border-radius:13px;padding:15px 18px}h2,h3{margin:0;font-size:21px}h3{font-size:17px}strong{font-size:34px}article strong{display:block;margin:6px 0}i{font-style:normal;color:var(--y)}.mid{grid-template-columns:1.6fr 1fr;margin:12px 0}.line{height:143px;width:100%;display:block}p{margin:0;padding:13px 0;border-bottom:1px solid #29445a}.band{background:#092032;border-color:#367e83;padding:16px}.band>.row{margin-bottom:15px}.band article{background:#0d2537;padding:15px}.bar{height:8px;background:#263f53;border-radius:6px;margin:8px 0 13px;overflow:hidden}.bar div{height:100%;background:var(--g)}.band p{padding:10px 0;font-size:15px}.band h3{margin-bottom:9px}button,.badge{font:600 14px Arial;padding:8px 13px;border:1px solid #446780;border-radius:7px;background:#142e42;color:white}button{cursor:pointer}button:hover{border-color:white}.badge{color:var(--b)}footer{padding:13px 4px}.red{color:var(--r)}.alarm .disk{border-color:var(--r)}.alarm #root{color:var(--r)}.alarm #fill{background:var(--r)}.spark{width:100%;height:54px;display:block;margin:6px 0}#notice{display:none}.alarm #notice{display:flex}#links{display:grid;grid-template-columns:repeat(9,1fr);gap:5px;margin-top:9px}#links b{background:#096453;padding:6px;border-radius:5px;text-align:center}#links b:first-child{background:#aa3445}#links b:nth-child(2){background:var(--y);color:#071521}
+@media(max-width:1050px){.grid{grid-template-columns:repeat(2,1fr)}header,.row,footer{flex-wrap:wrap}}@media(max-width:700px){.grid{grid-template-columns:1fr}main{padding:10px}header{font-size:16px}#links{grid-template-columns:repeat(5,1fr)}}
+</style>
+<main>
+<header><svg width="40" height="44" fill="none" stroke="#48edc2" stroke-width="3" viewBox="0 0 40 44"><path d="M20 2L38 9V20Q37 34 20 42Q3 34 2 20V9Z M3 21H13L17 14L23 28L27 21H37"/></svg><strong>ZabbixFGT</strong> <b>Centro de operaciones</b> <span style="color:#a8d6fc">SOC + NOC</span><span class="push badge">DATOS SIMULADOS</span><b>9 FortiGate</b> 10:17:44</header>
+<div class="grid">
+<article>Problemas agrupados<strong class="red" id="count">3</strong><small id="split">1 crítico · 2 avisos</small></article>
+<article>Enlaces WAN<strong><i>17</i> / 18</strong><small>1 ISP caído · respaldo activo</small></article>
+<article>VPN operativas<strong><em>212</em> / 212</strong><small>Todos los túneles disponibles</small></article>
+<article>Bloqueos IPS<strong><em>38</em></strong><small>FortiAnalyzer · últimas 24 h</small></article></div>
+<div class="grid mid"><article><div class="row"><h2>Tráfico WAN · 1 h</h2><span class="push" style="color:var(--b)">● Entrada 119 Mb/s</span><em>● Salida 33 Mb/s</em></div>
+<svg class="line" viewBox="0 0 740 145" preserveAspectRatio="none"><defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#40aaff" stop-opacity=".35"/><stop offset="1" stop-color="#40aaff" stop-opacity="0"/></linearGradient></defs><path d="M40 18H730M40 53H730M40 88H730M40 123H730" stroke="#345064"/><g fill="#bcd4e5" font-size="13"><text x="4" y="22">150</text><text x="4" y="57">100</text><text x="10" y="92">50</text><text x="18" y="126">0</text><text x="40" y="142">09:17</text><text x="210" y="142">09:32</text><text x="370" y="142">09:47</text><text x="546" y="142">10:02</text><text x="694" y="142">10:17</text></g><g id="plot"></g></svg>
+<div class="row"><b>Estado de los equipos</b><small class="push">7 normales · 1 aviso · 1 crítico</small></div><div id="links"></div></article>
+<article><h2>Problemas activos</h2><p id="notice" class="row red"><b>Zabbix</b> Disco raíz al 91 % <small class="push">ahora</small></p><p class="row"><b class="red">▲ Sede 01</b> ISP caído · WAN 1<small class="push">6 min</small></p><p class="row"><i>▲ Sede 02</i> Latencia elevada<small class="push">10 min</small></p><p class="row"><i>▲ Sede 02</i> Memoria alta<small class="push">18 min</small></p></article></div>
+<section class="band"><div class="row"><h2>Salud de Zabbix</h2><em id="state" aria-live="polite">● Operativo</em><small class="push">Rocky Linux 10 · Zabbix 8.0 · MariaDB 10.11</small><button id="toggle">Simular disco crítico</button></div>
+<div class="grid">
+<article class="disk"><h3>Almacenamiento</h3><div class="row">Raíz / <strong id="root" class="push">21 %</strong></div><div class="bar"><div id="fill" style="width:21%"></div></div><small id="free">56 GiB libres de 70 GiB</small><p class="row">/home <b class="push">3 %</b></p><p class="row">Logs FortiAnalyzer <em class="push">&lt; 1 %</em></p><small>Volumen limitado a 5 GB</small></article>
+<article><h3>Base de datos · Zabbix</h3><div class="row"><strong>2,3 GiB</strong><em class="push">+80 MiB/día</em></div>
+<svg class="spark" viewBox="0 0 290 56" preserveAspectRatio="none"><path d="M0 48L22 46L45 42L67 43L89 36L112 33L134 32L156 27L179 26L201 22L223 18L246 18L268 12L290 5V56H0Z" fill="url(#shade)"/><path d="M0 48L22 46L45 42L67 43L89 36L112 33L134 32L156 27L179 26L201 22L223 18L246 18L268 12L290 5" fill="none" stroke="#60bcff" stroke-width="3"/></svg>
+<small>Tamaño en disco · últimos 14 días</small><p class="row">Raíz al 80 % <b class="push" id="eta">en ≈ 420 días</b></p><small>Según el crecimiento total de /</small></article>
+<article><h3>Rendimiento y sondeo</h3><p class="row">CPU · 4 núcleos <b class="push">14 %</b></p><p class="row">RAM · 16 GiB <b class="push">37 %</b></p><p class="row">Sondeo SNMP ocupado <em class="push">18 %</em></p><p class="row">Cola &gt; 1 min <em class="push">0</em></p><p class="row">Ítems no soportados <em class="push">0</em></p></article>
+<article><h3>Servicios y entrega</h3><p class="row">Servidor y MariaDB <em class="push">Activos</em></p><p class="row">Housekeeper <em class="push">hace 12 min</em></p><p class="row">Syslog · última recepción <em class="push">32 s</em></p><p class="row">Recolectores <em class="push">3 / 3</em></p><p class="row">Teams · último envío <em class="push">Aceptado</em></p></article>
+</div></section><footer>Vista previa interactiva · Sin conexión al servidor <span class="push">Métricas simuladas · Capacidad actualizada diariamente</span></footer>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+for(let i=1;i<=9;i++)el('links').innerHTML+='<b>0'+i+'</b>'
+for(let j=0;j<2;j++){
+let pts=Array.from({length:61},(_,i)=>[40+i*11.5,i===60?(j?100:40):Math.round((j?100:53)+(j?4:11)*Math.sin(i*.47)+(j?3:7)*Math.cos(i*1.75)-(i%13===0?15:0))]).join(' L')
+el('plot').innerHTML+='<path d="M'+pts+' V123 H40Z" fill="url(#shade)"/><path d="M'+pts+'" fill="none" stroke="'+(j?'#48edc2':'#60bcff')+'" stroke-width="2.5"/>'
+}
+el('toggle').onclick=()=>{let on=document.body.classList.toggle('alarm')
+for(let [id,a,b] of [['count','3','4'],['split','1 crítico · 2 avisos','2 críticos · 2 avisos'],['root','21 %','91 %'],['free','56 GiB libres de 70 GiB','6,3 GiB libres de 70 GiB'],['eta','en ≈ 420 días','Superado'],['state','● Operativo','● Disco crítico'],['toggle','Simular disco crítico','Restablecer vista']])el(id).textContent=on?b:a
+el('state').classList.toggle('red',on);el('fill').style.width=on?'91%':'21%'}
+</script></html>
