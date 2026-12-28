@@ -1,4 +1,4 @@
-# ZabbixFGT · Centro de operaciones SOC + NOC 1.6.1
+# ZabbixFGT · Centro de operaciones SOC + NOC 1.7.0
 
 Widget para una pantalla de operaciones en Zabbix 8.0. La captura corresponde al módulo en modo quiosco, con 50 equipos simulados en un laboratorio. El paquete consulta los equipos seleccionados con los permisos de la sesión.
 
@@ -6,11 +6,9 @@ Widget para una pantalla de operaciones en Zabbix 8.0. La captura corresponde al
 
 Para actualizar desde 1.0.0 y conocer los criterios de agrupación, consulta la [guía VPN](vpn-3.1.md).
 
-## Cambios en 1.6.1
+## Cambios en 1.7.0
 
-El estado de los FortiGate ocupa todo el ancho de la segunda fila. Se retiró el gráfico circular de severidad y se dejaron de solicitar las cinco series históricas de detecciones por gravedad. Para actualizar únicamente el widget desde 1.6.0 usa el instalador sin argumentos. Se conservan el recolector, el momento del reinicio IPS y el historial de Zabbix.
-
-Solo detección cuenta registros de FortiAnalyzer de tipo utm y subtipo ips con acción detected. Una firma repetida puede generar varios registros. Los contadores SNMP de severidad siguen en la plantilla y pueden incluir detecciones bloqueadas.
+La franja de amenazas abre un panel integrado con cinco pestañas, filtros, estadísticas y alertas opcionales de Teams. Actualiza tanto el widget como el recolector. Esta versión conserva la distribución de la vista principal y el momento del reinicio IPS.
 
 ## Listas de alertas
 
@@ -33,45 +31,87 @@ Pulsa una fila o una celda de la matriz para abrir el detalle. Los seis indicado
 El ejemplo instala el módulo y el recolector local. Para actualizar solo el módulo omite `--threats`. Los servicios de WAN y Teams se mantienen. El recolector requiere el receptor [FortiAnalyzer](../scripts/fortianalyzer-ips.py) del proyecto en el mismo servidor que PHP-FPM, grupo apache, Python 3 con SQLite, semanage y restorecon. Si encuentra un filtro anterior lo actualiza al perfil v3 ips,anomaly,waf con selección de acciones y reinicia rsyslog brevemente. En FortiAnalyzer mantén el reenvío UTM en formato clave=valor desde 192.168.1.125 hacia TCP 10514. El filtrado por IP presupone una red de confianza.
 
 
-Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/update-socnoc-1.6.1.sh) comprueba el paquete, respalda el módulo, renueva las fechas de los archivos, valida las 15 copias y recarga PHP-FPM. Si hay dos instalaciones o una versión desconocida se detiene antes de cambiar el módulo.
+Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/update-socnoc-1.7.0.sh) comprueba el paquete, respalda el módulo, renueva las fechas de los archivos, valida las 15 copias y recarga PHP-FPM. Si hay dos instalaciones o una versión desconocida se detiene antes de cambiar el módulo.
 
 ```bash
 (
   set -e
   cd "$(mktemp -d /root/zfg-update.XXXXXXXX)"
-  curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.6.1.sh
-  echo 'f3d0daaf4e4b48beae71726cacf27dd7b8a1895b6e07ff69f48b0f3249741d1a  actualizar.sh' | sha256sum -c -
+  curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.7.0.sh
+  echo 'a31825de7cc1be76712c229e8e1ccedb141c898c46902577ff81d8b886b0d93b  actualizar.sh' | sha256sum -c -
   bash actualizar.sh --threats
 )
 ```
 
 Escanea el directorio de módulos, verifica la versión y recarga sin caché. Si necesitas volver al widget anterior, copia el contenido de `anterior/` sobre el directorio del módulo, ejecuta restorecon y vuelve a escanear. Si tu PHP-FPM no comprueba cambios en disco, recarga su servicio en la ventana de mantenimiento.
 
-### Reparar el recolector 1.6.1
+### Reparar el recolector 1.7.0
 
 El instalador fija los archivos a revisiones verificadas de GitHub. Si se rechaza collector.py, conserva el archivo para diagnóstico y descarga de nuevo el instalador con la suma indicada arriba. Nunca omitas el control de integridad.
 
 Si Python terminó correctamente y el antiguo ExecStartPost de restorecon falló con 203/EXEC, usa el bloque de actualización con `bash actualizar.sh --repair-threats` en lugar de `--threats`. Se conservan el módulo y los servicios WAN. Se actualiza el filtro de rsyslog y se respalda la configuración anterior. La reparación comprueba las unidades originales, guarda una copia del recolector en collector-backup y verifica el contexto de summary.json fuera de la unidad restringida. El temporizador queda activo tras una ejecución correcta. Es normal que la unidad oneshot aparezca inactiva entre ciclos.
 
-La primera migración reconstruye el resumen desde fortigate.log.1 y fortigate.log, ya que el agregado anterior mezclaba monitor con detected. Se respalda la base SQLite previa. La cobertura puede ser parcial durante 24 horas. Las filas descartadas se agrupan por motivo en el journal sin imprimir el mensaje. Se admiten dev_id y dtime Unix como alternativas a devid y eventtime. Si la serie no coincide con el inventario o si la fecha es inválida, revisar el formato en FortiAnalyzer.
+Al migrar desde versiones anteriores al filtro de acciones, el recolector reconstruye el resumen desde fortigate.log.1 y fortigate.log, ya que el agregado anterior mezclaba monitor con detected. Se respalda la base SQLite previa. La cobertura puede ser parcial durante 24 horas. Las filas descartadas se agrupan por motivo en el journal sin imprimir el mensaje. Se admiten dev_id y dtime Unix como alternativas a devid y eventtime. Si la serie no coincide con el inventario o si la fecha es inválida, revisar el formato en FortiAnalyzer.
 
 ### Espacio local de FortiAnalyzer
 
 El temporizador zabbixfgt-ips-rotate.timer comprueba cada cinco minutos el umbral de 250 MiB. Al rotar, logrotate conserva ocho copias más el archivo activo, avisa a rsyslog para reabrir el destino y comprime a partir de la segunda copia. La más antigua sale al exceder ocho copias. Los 2250 MiB nominales sin compresión no son una cuota. Las ráfagas, los fallos de rotación y el espacio temporal durante la compresión pueden superar esa cifra. El respaldo en /home queda fuera de esta política. Comprueba el último resultado con `systemctl show zabbixfgt-ips-rotate.service -p Result -p ExecMainStatus`. Para aislar la base de datos usa un volumen dedicado o una cuota de proyecto XFS.
 
-### Amenazas de seguridad
+## Amenazas de seguridad
 
-![Detalle de ejemplo con datos simulados](blocks-1.6.png)
+![Panel integrado con eventos simulados](security-1.7.png)
 
-Al ampliar, IPS bloqueados muestra los eventos UTM de subtipo ips con acción blocked, dropped o deny. Detected se cuenta aparte. La vista Por equipo mantiene IPS, anomalías y WAF. Cada fila agrupa coincidencias de equipo, firma, IP de origen, país, destino y acción, e indica la última hora observada y el número de registros. Sin nombre de firma se usa attackid si existe. Los datos ausentes se indican sin inferir ubicaciones.
+Pulsa **Amenazas de seguridad** para abrir la tabla bajo los indicadores, WAN, problemas y flota. Cerrar o Escape vuelve al panel. Los filtros se conservan durante las actualizaciones del widget. Selecciona IPS bloqueados, IPS detectados, Anomalías, WAF o Por FortiGate. Cada tabla muestra hasta seis filas con desplazamiento. El buscador admite parte del nombre del ataque, FortiGate, sede, dominio o IP. Los filtros de equipo, país, severidad y acción se combinan. Limpiar restablece 24 horas.
 
-Se conservan hasta 20 000 bloqueos recientes del conjunto de dispositivos durante 24 h y se publican hasta 1000 grupos recientes en total. La cantidad con detalle puede ser inferior al contador. Al migrar desde el filtro v3 se recuperan hasta los últimos 32 MiB ya procesados de cada archivo sin comprimir, sin duplicar el total. El resumen local ahora incluye direcciones IP y firmas. Mantén el archivo fuera del directorio web y con permisos root:apache 0640. Los usuarios del panel con acceso a los equipos asociados podrán ver sus IP. Considera esto antes de mostrarlo en una pantalla pública.
+El panel cuenta registros de FortiAnalyzer y conserva las marcas de tiempo individuales para recalcular 1, 6, 12 y 24 horas. Los totales de cada pestaña reflejan los filtros actuales. La franja del panel principal resume las 24 horas completas disponibles. La tarjeta superior de bloqueos puede utilizar otras fuentes y un periodo diferente. No sumes esas cifras.
+
+Las acciones blocked, dropped y deny se agrupan como bloqueos, mientras que detected se presenta como detección sin bloqueo confirmado. Los registros de monitor, passthrough y reset quedan excluidos. Anomalías y WAF incluyen las cuatro acciones permitidas. Pulsa una fila para consultar la primera y la última hora, origen, destino, firma, severidad, perfil y política. Si el equipo los envía, se incluyen protocolo, puerto, umbral, tasa, método HTTP, dominio y ruta sin la cadena de consulta. El campo eventid puede aparecer en lugar de la firma. Los datos ausentes se indican con raya o se omiten.
+
+**Estadísticas** resume la pestaña seleccionada. Por FortiGate reúne las tres categorías. Se presentan las cinco firmas, IP de origen, países, localidades y destinos con más registros y un histograma de intervalos de una hora contados hacia atrás desde el refresco. Sin macro de localidad se usa el equipo para la clasificación visual.
+
+### Cobertura y privacidad
+
+Se mantienen 20 000 registros recientes de detalle en SQLite local, sin duplicar el log bruto en MariaDB. El informe incluye hasta 1000 grupos del conjunto de equipos, sujeto al límite de tamaño del resumen. El pie muestra el número de registros disponibles frente al total de 24 h. Los filtros, el detalle y las estadísticas se calculan sobre esa muestra y pueden quedar incompletos en picos. Durante la migración se releen hasta los últimos 32 MiB ya procesados de cada archivo sin comprimir, sin incrementar de nuevo los totales. El detalle antiguo que no esté en esos archivos puede faltar. El instalador respalda el estado previo en collector-backup. La política de rotación y el [volumen opcional de 5 GB](faz-disk.md) no cambian.
+
+Se requiere que devid coincida con la serie de un único equipo seleccionado y autorizado mediante system.hw.serialnumber. Un secundario HA con otra serie puede quedar fuera. Restringe la edición de esos ítems a administradores de confianza. El resumen local contiene direcciones IP, firmas y posibles rutas con datos sensibles. Conservar fuera del directorio web, root:apache 0640. Úsalo en pantallas de acceso restringido. El nombre del equipo procede de Zabbix y los datos del evento de FortiAnalyzer.
+
+### Alertas de amenazas por Teams
+
+Para activar el envío añade `--security-teams` a `bash actualizar.sh --threats`. El instalador toma la URL de /etc/zfg-threat-alerts/workflow, del servicio WAN o del supervisor de disco, en ese orden. Si no hay ninguna se solicita localmente con entrada oculta. Actualiza esa copia cuando cambie la URL. Para detener entregas usa `systemctl disable --now zfg-threat-alerts.timer`. Omitir el argumento en una actualización conserva el estado del temporizador anterior.
+
+El servicio zfg-threat-alerts consulta SQLite local cada minuto y envía por HTTPS tarjetas de Teams Workflow para **todos los equipos del receptor**, de forma independiente de los filtros de la pantalla y las acciones de Zabbix. No crea problemas en Zabbix. La primera ejecución establece la hora inicial para evitar avisos históricos. No envía una tarjeta de prueba. Revisa el canal de destino y sus permisos antes de activarlo. La tarjeta puede incluir equipo, firma e IP de origen.
+
+| Condición | Aviso |
+|---|---|
+| detected con severity critical | Disaster por equipo y categoría |
+| detected con severity high | High por equipo y categoría |
+| Una IP alcanza 100 eventos en 5 minutos | High |
+| Una IP alcanza 3 localidades distintas en 10 minutos | High |
+
+Se agrupa por regla durante 15 minutos y se resume el ciclo en una tarjeta con hasta 12 grupos detallados. Los fallos se reintentan mientras los eventos sean evaluables en la ventana. El servicio depende de las últimas 20 000 filas, la hora del evento y el funcionamiento del recolector. No sustituye la correlación del SIEM.
+
+La regla de localidades solo considera series asociadas explícitamente. Edita /etc/zfg-threat-alerts/settings.json como root. Sustituye las series de ejemplo por los valores reales de devid en mayúsculas. Varios equipos de una misma localidad deben compartir el nombre. Los cambios se leen en el siguiente ciclo.
+
+```json
+{
+  "volume": 100,
+  "sites": 3,
+  "cooldown_minutes": 15,
+  "locations": {
+    "FGT000001": "Centro",
+    "FGT000002": "Norte",
+    "FGT000003": "Sur"
+  }
+}
+```
+
+```bash
+systemctl is-active zfg-threats.timer zfg-threat-alerts.timer
+systemctl show zfg-threats.service zfg-threat-alerts.service -p Result -p ExecMainStatus
+journalctl -u zfg-threat-alerts.service -n 12 --no-pager
+```
 
 Para reiniciar solo la tarjeta Bloqueos IPS añade `--reset-ips` al comando `bash actualizar.sh --threats`. El marcador /var/lib/zfg-threats-public/ips-start afecta a todos los widgets SOC + NOC del frontend. El resumen inferior conserva sus 24 h. El periodo superior se amplía desde la marca hasta completar 24 h y luego vuelve automáticamente a la ventana móvil. Se omite el intervalo SNMP que cruza la marca. Al principio puede aparecer cero mientras se esperan dos muestras. Conservar o repetir la actualización sin la opción mantiene el origen temporal. Para deshacer el reinicio, mueve el marcador fuera del directorio. No se modifica el historial de Zabbix ni de FortiAnalyzer.
-
-La franja inferior resume mensajes de FortiAnalyzer por hora del evento (`eventtime` o fecha, hora y zona). Requiere `devid` igual a la serie de un único equipo seleccionado y autorizado en `system.hw.serialnumber`. Un secundario HA con otra serie puede quedar fuera. En entornos compartidos solo administradores de confianza deben poder cambiar el ítem de serie. La serie identifica el equipo y no autentica al remitente.
-
-El detalle ordena los equipos por eventos críticos y volumen. Los bloqueos y detecciones corresponden solo a IPS. El filtro v3 de rsyslog y el recolector aceptan únicamente detected, blocked, dropped y deny, sin distinguir mayúsculas. Las tres últimas se agrupan como bloqueo en IPS. Los campos heredados de reset y otras acciones quedan a cero. WAF y anomaly cuentan mensajes, no incidentes únicos. Críticos es un subconjunto con severity=critical. Países cuenta orígenes distintos conocidos. Sedes usa la macro `{$FGT.SITE}` o el equipo si falta. No sumes estas cifras a la tarjeta de bloqueos IPS, que conserva sus fuentes originales.
 
 Cada minuto el servicio lee hasta 64 MiB entre fortigate.log.1 y fortigate.log y guarda posiciones locales en /var/lib/zfg-threats. No importa el respaldo ni los comprimidos. Reenvíos duplicados pueden contar dos veces. Un atraso que supere la rotación puede causar pérdidas. El resumen en /var/lib/zfg-threats-public/summary.json contiene datos agregados por serie y caduca a los tres minutos. Las rayas indican falta de observaciones asociadas. El primer día, los retrasos detectados, los descartes por formato y las series sin asociar pueden producir cobertura parcial. La ejecución del temporizador no garantiza la entrega desde FortiAnalyzer.
 
@@ -137,12 +177,12 @@ En el servidor del frontend con `/usr/share/zabbix/ui/modules`, ejecuta como roo
   set -e
   base=/usr/share/zabbix/ui/modules
   nombre=zabbixfgt_socnoc
-  zip=ZabbixFGT-SOC-NOC-1.6.1.zip
+  zip=ZabbixFGT-SOC-NOC-1.7.0.zip
   test -d "$base"
   if [ -e "$base/$nombre" ]; then echo 'El módulo ya existe. Se conserva sin cambios.'; exit 1; fi
   cd "$(mktemp -d /root/socnoc.XXXXXXXX)"
   curl -fL --retry 3 -o "$zip" "https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/$zip"
-  echo "5b6d80db844b8a54e7650ab0033f20f211ed0639fdb44714acc398575f4b85ca  $zip" | sha256sum -c -
+  echo "8632e20f33e89e58037583ba52b4c98e8e585301b88ebb7583e96232ee1bf7e4  $zip" | sha256sum -c -
   unzip -q "$zip"
   chmod -R u=rwX,go=rX "$nombre"
   mv -Tn "$nombre" "$base/$nombre"
