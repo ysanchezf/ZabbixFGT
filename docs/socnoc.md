@@ -1,8 +1,8 @@
-# ZabbixFGT · Centro de operaciones SOC + NOC 1.4.2
+# ZabbixFGT · Centro de operaciones SOC + NOC 1.5.0
 
 Widget para una pantalla de operaciones en Zabbix 8.0. La captura corresponde al módulo en modo quiosco, con 50 equipos simulados en un laboratorio. El paquete consulta los equipos seleccionados con los permisos de la sesión.
 
-![Vista de laboratorio con 50 equipos y tres problemas](socnoc.png)
+![Vista de laboratorio con 50 equipos y tres problemas](threats-1.5.png)
 
 Para actualizar desde 1.0.0 y conocer los criterios de agrupación, consulta la [guía VPN](vpn-3.1.md).
 
@@ -24,20 +24,32 @@ Pulsa una fila o una celda de la matriz para abrir el detalle. Los seis indicado
 
 ## Actualización
 
+El ejemplo instala el módulo y el recolector local. Para actualizar solo el módulo omite `--threats`. Los servicios de WAN y Teams se mantienen. El recolector requiere el receptor [FortiAnalyzer](../scripts/fortianalyzer-ips.py) del proyecto en el mismo servidor que PHP-FPM, grupo apache, Python 3 con SQLite, semanage y restorecon. Si encuentra el filtro IPS v1 lo actualiza al perfil ips,anomaly,waf y reinicia rsyslog brevemente. En FortiAnalyzer mantén el reenvío UTM en formato clave=valor desde 192.168.1.125 hacia TCP 10514. El filtrado por IP presupone una red de confianza.
 
-Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/update-socnoc-1.4.2.sh) comprueba el paquete, respalda el módulo, renueva las fechas de los archivos, valida las 14 copias y recarga PHP-FPM. Si hay dos instalaciones o una versión desconocida se detiene antes de cambiar el módulo.
+
+Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/update-socnoc-1.5.0.sh) comprueba el paquete, respalda el módulo, renueva las fechas de los archivos, valida las 15 copias y recarga PHP-FPM. Si hay dos instalaciones o una versión desconocida se detiene antes de cambiar el módulo.
 
 ```bash
 (
   set -e
   cd "$(mktemp -d /root/zfg-update.XXXXXXXX)"
-  curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.4.2.sh
-  echo 'cd4e894ad901cef506855323a3a44764ae36ffea7c91606159b6630c478b8401  actualizar.sh' | sha256sum -c -
-  bash actualizar.sh
+  curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.5.0.sh
+  echo 'bee17e24f9c98b9ea78e39143f6913f1683a785b6c714c375cd334170ba7111e  actualizar.sh' | sha256sum -c -
+  bash actualizar.sh --threats
 )
 ```
 
 Escanea el directorio de módulos, verifica la versión y recarga sin caché. Si necesitas volver al widget anterior, copia el contenido de `anterior/` sobre el directorio del módulo, ejecuta restorecon y vuelve a escanear. Si tu PHP-FPM no comprueba cambios en disco, recarga su servicio en la ventana de mantenimiento.
+
+### Amenazas de seguridad
+
+La franja inferior resume mensajes de FortiAnalyzer por hora del evento (`eventtime` o fecha, hora y zona). Requiere `devid` igual a la serie de un único equipo seleccionado y autorizado en `system.hw.serialnumber`. Un secundario HA con otra serie puede quedar fuera. En entornos compartidos solo administradores de confianza deben poder cambiar el ítem de serie. La serie identifica el equipo y no autentica al remitente.
+
+El detalle ordena los equipos por eventos críticos y volumen. Los bloqueos y detecciones corresponden solo a IPS. Reset y otras acciones IPS aparecen en el detalle. WAF y anomaly cuentan mensajes, no incidentes únicos. Críticos es un subconjunto con severity=critical. Países cuenta orígenes distintos conocidos. Sedes usa la macro `{$FGT.SITE}` o el equipo si falta. No sumes estas cifras a la gráfica IPS, que conserva sus fuentes originales.
+
+Cada minuto el servicio lee hasta 64 MiB entre fortigate.log.1 y fortigate.log y guarda posiciones locales en /var/lib/zfg-threats. No importa el respaldo ni los comprimidos. Reenvíos duplicados pueden contar dos veces. Un atraso que supere la rotación puede causar pérdidas. El resumen en /var/lib/zfg-threats-public/summary.json contiene datos agregados por serie y caduca a los tres minutos. Las rayas indican falta de observaciones asociadas. El primer día, los retrasos detectados, los descartes por formato y las series sin asociar pueden producir cobertura parcial. La ejecución del temporizador no garantiza la entrega desde FortiAnalyzer.
+
+Verifica con `systemctl is-active zfg-threats.timer`, `journalctl -u zfg-threats.service -n 15` y `ls -lZ /var/lib/zfg-threats-public/summary.json`. Para suspender la recopilación ejecuta `systemctl disable --now zfg-threats.timer`. Se conserva el registro original con su política de rotación. Para volver a IPS usa el receptor con `--events ips --apply`.
 
 ### Alertas por enlace en Enterprise 3.3.0
 
@@ -99,12 +111,12 @@ En el servidor del frontend con `/usr/share/zabbix/ui/modules`, ejecuta como roo
   set -e
   base=/usr/share/zabbix/ui/modules
   nombre=zabbixfgt_socnoc
-  zip=ZabbixFGT-SOC-NOC-1.4.2.zip
+  zip=ZabbixFGT-SOC-NOC-1.5.0.zip
   test -d "$base"
   if [ -e "$base/$nombre" ]; then echo 'El módulo ya existe. Se conserva sin cambios.'; exit 1; fi
   cd "$(mktemp -d /root/socnoc.XXXXXXXX)"
   curl -fL --retry 3 -o "$zip" "https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/$zip"
-  echo "691bd6690c3a2622e9266f82215a443c2a002f68734a8486a12e45b94f21bad0  $zip" | sha256sum -c -
+  echo "25e70f421c807654ee40975881596a8250d6aeb4c22064c30596a6653a8cd9b1  $zip" | sha256sum -c -
   unzip -q "$zip"
   chmod -R u=rwX,go=rX "$nombre"
   mv -Tn "$nombre" "$base/$nombre"

@@ -60,7 +60,7 @@ final class Board {
 		}
 		foreach ($hosts as &$host) unset($host['vpn']['index'],$host['wan']['index'],$host['wan']['online']);
 		unset($host);
-		return ['hosts'=>array_values($hosts),'issues'=>$issues,'partial'=>$partial]+$series->result(count($hosts),$ports);
+		return ['threats'=>Threats::read($hosts,$config,$this->now),'hosts'=>array_values($hosts),'issues'=>$issues,'partial'=>$partial]+$series->result(count($hosts),$ports);
 	}
 
 	private function items(array $hosts, Series $series): array {

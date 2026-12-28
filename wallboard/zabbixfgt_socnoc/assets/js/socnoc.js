@@ -256,6 +256,20 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 		${values.length && (ips.partial||!ips.actions)?`<div class="zw-note">${ips.actions?'Registros parciales':'Estimación por tasas'+(ips.partial?' · cobertura parcial':'')}</div>`:''}</section>`;
 	}
 
+	#threats() {
+		const t=this.#board.threats;
+		const ready=t?.rows?.length;
+		const status=!t?'Colector sin datos recientes':!t.mapped?'Sin series asociadas':!ready?'Sin eventos asociados':
+			t.partial?'Cobertura parcial':'Eventos recibidos';
+		const metrics=[['blocked','IPS bloqueados'],['detected','Solo detección'],['anomaly','Anomalías'],
+			['waf','WAF'],['critical','Críticos'],['countries','Países'],['sites','Sedes']];
+		return `<button type="button" class="zw-threats" data-open="threats">
+			<span>Amenazas de seguridad · 24 h<small>FortiAnalyzer · ${status}</small></span>
+			${metrics.map(([key,name])=>`<span>${name}<strong class="zw-${!ready?'unknown':key==='critical'&&t[key]?'crit':key==='blocked'?'ok':'unknown'}">${ready?this.#num(t[key]):'—'}</strong></span>`).join('')}
+			<b>›</b></button>`;
+	}
+
+
 	#render() {
 		const d=this.#board;
 		const fresh=d.hosts.filter(h=>h.fresh).length;
@@ -264,6 +278,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			<span class="zw-count">${d.hosts.length} FortiGate</span><time class="zw-clock"></time></div>
 			<div class="zw-kpis">${this.#totals()}</div>
 			<div class="zw-panes">${this.#chart()}${this.#problems()}${this.#fleet()}${this.#donut()}</div>
+			${this.#threats()}
 			<div class="zw-bottom"><span class="zw-key zw-${fresh===d.hosts.length?'ok':'unknown'}"><i></i>SNMP · ${fresh}/${d.hosts.length} con datos</span>
 				<span>${d.partial?'Consulta incompleta': 'VPN agrupadas por fase 1'}</span><span class="zw-refresh"></span></div>
 		</div>`;
@@ -337,6 +352,26 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 				+(d.issues?.length?' · '+d.issues.length:'');
 			content=d.issues?.map(p=>this.#issue(p)).join('')||(d.issues?'Sin eventos abiertos en Zabbix':'Consulta no disponible');
 		}
+		else if (kind==='threats') {
+			compact=true;
+			listLabel='Amenazas por equipo';
+			title='Amenazas de seguridad · 24 h';
+			const t=d.threats;
+			if (!t) content='Sin resumen reciente. Compruebe el temporizador zfg-threats, los permisos de lectura y el reloj del servidor.';
+			else {
+				summary=`<p class="zw-origin">FortiAnalyzer · ${this.#time(t.time)} · ${t.mapped}/${d.hosts.length} equipos con serie única${t.partial?' · Cobertura parcial':''}<br>
+					Las sedes sin macro de localidad se cuentan por equipo. Críticos incluye las tres categorías.</p>`;
+				if (t.rows.length) {
+					summary+=`<div class="zw-fields"><div>IPS totales<strong>${this.#num(t.ips)}</strong></div><div>Reset IPS<strong>${this.#num(t.reset)}</strong></div><div>Otras acciones IPS<strong>${this.#num(t.other)}</strong></div></div>`;
+				}
+				content=t.rows.map(r=>{
+					const h=d.hosts.find(x=>x.id===r.id);
+					if (!h) return '';
+					return `<button type="button" class="zw-event" data-open="device-${esc(r.id)}"><span><b>${esc(h.name)}${r.site?' · '+esc(r.site):''}</b><br>IPS ${r.ips} · Anomalías ${r.anomaly} · WAF ${r.waf} · Críticos ${r.critical}</span><small>${this.#time(r.last)} ›</small></button>`;
+				}).join('') || 'Sin eventos asociados en las últimas 24 h. Compruebe el reenvío UTM y la coincidencia de devid con system.hw.serialnumber.';
+			}
+		}
+
 		else if (kind==='ips') {
 			title='IPS · Últimas 24 h';
 			content=d.ips.actions?`Registros Syslog o FortiAnalyzer. Equipos con fuente configurada · ${d.ips.sources}/${d.hosts.length}. Solo cuentan como bloqueos las acciones explícitas.${d.ips.limited?' Muestra limitada o registros inválidos.':''}`:

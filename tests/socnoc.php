@@ -5,7 +5,7 @@ require __DIR__.'/../includes/SiteConfig.php';
 require __DIR__.'/../security/zabbixfgt_security/includes/Events.php';
 class_alias(Modules\ObserniaFortiGateOverview\Includes\SiteConfig::class,Modules\ZabbixFgtSocNoc\Includes\SiteConfig::class);
 class_alias(Modules\ZabbixFgtSecurity\Includes\Events::class,Modules\ZabbixFgtSocNoc\Includes\Events::class);
-foreach (['Device','Series','Board'] as $class) require __DIR__."/../wallboard/zabbixfgt_socnoc/includes/$class.php";
+foreach (['Device','Series','Threats','Board'] as $class) require __DIR__."/../wallboard/zabbixfgt_socnoc/includes/$class.php";
 
 const EVENT_SOURCE_TRIGGERS=0, EVENT_OBJECT_TRIGGER=0, NOW=200000;
 function check(bool $test,string $reason): void {
@@ -146,3 +146,13 @@ check(count($result['issues'])===1 && count($result['issues'][0]['children'])===
 API::$events[0]['suppressed']=API::$events[1]['suppressed']=1;
 check(!$read()['issues'],'Do not recreate suppressed problems');
 echo "SOC + NOC backend OK\n";
+
+$threat=['countries'=>['Costa Rica'],'ips'=>2,'detected'=>1,'blocked'=>1,'reset'=>0,'other'=>0,
+	'critical'=>1,'anomaly'=>1,'waf'=>1,'last'=>NOW-1];
+$feed=['now'=>NOW,'partial'=>false,'devices'=>['FGT001'=>$threat,'FGT002'=>$threat]];
+$serial=['hostid'=>1,'lastvalue'=>'FGT001','lastclock'=>NOW,'state'=>0];
+$select=fn($feed,$items,$hosts)=>Modules\ZabbixFgtSocNoc\Includes\Threats::select($feed,$items,$hosts,[],NOW);
+$summary=$select($feed,[$serial,['hostid'=>2,'lastvalue'=>'FGT002']+$serial],[1=>true]);
+check($summary['ips']===2 && $summary['sites']===1 && $summary['rows'][0]['total']===4,'Only authorized serial');
+check(!$select($feed,[$serial,['hostid'=>2]+$serial],[1=>true,2=>true])['rows'],'Exclude ambiguous serial');
+check($select(['now'=>NOW-181]+$feed,[$serial],[1=>true])===null,'Expired local snapshot');

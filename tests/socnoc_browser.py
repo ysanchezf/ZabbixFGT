@@ -55,6 +55,31 @@ with sync_playwright() as p:
         overflow=page.evaluate("""() => [...document.querySelectorAll('.zwn,.zw-box,.zw-cell,.zw-board,.zw-kpi strong,.zw-bottom')]
             .filter(e=>e.scrollWidth>e.clientWidth+1 || e.scrollHeight>e.clientHeight+1).map(e=>e.className)""")
         assert not overflow,overflow
+    assert 'Colector sin datos' in page.locator('.zw-threats').inner_text()
+    page.evaluate("""() => {
+        data.threats={mapped:50,ips:84,blocked:62,detected:19,reset:3,other:0,anomaly:14,waf:7,
+          critical:4,sites:8,countries:5,partial:true,time:data.now,
+          rows:data.hosts.slice(0,8).map(h=>({id:h.id,site:'<img src=x>',last:data.now-123,ips:10,anomaly:1,waf:1,critical:0}))};
+        w.setContents({socnoc:data});
+    }""")
+    assert page.locator('.zw-threats strong').all_inner_texts()==['62','19','14','7','4','5','8']
+    assert page.locator('.zw-threats').evaluate('(e)=>e.scrollHeight<=e.clientHeight+1')
+    if '--preview' in __import__('sys').argv:
+        page.evaluate("""() => {
+            const demo=structuredClone(data);
+            demo.hosts[0].name="FGT-Centro";
+            demo.issues.forEach((p,i)=>p.name=["WAN1 caída","Actividad IPS elevada","VPN central caída"][i]);
+            demo.lines.in=demo.lines.in.map((v,i)=>v*(.77+.10*Math.sin(i/3)+.09*Math.cos(i*2.7)));
+            demo.lines.out=demo.lines.out.map((v,i)=>v*(.8+.12*Math.cos(i/3)+.12*Math.sin(i*1.2)));
+            Object.assign(demo.threats,{ips:728,blocked:568,detected:117,reset:43});
+            w.setContents({socnoc:demo});
+        }""")
+        page.screenshot(path='docs/threats-1.5.png')
+        page.evaluate("w.setContents({socnoc:data})")
+    page.locator('.zw-threats').click()
+    assert page.locator('.zw-alerts .zw-event').count()==8 and not page.locator('img').count()
+    assert 'Cobertura parcial' in page.locator('.zw-origin').inner_text()
+    page.keyboard.press('Escape')
     # Both entry points share a six-row list, including grouped originals.
     page.evaluate("""() => {
         window.baseIssues=data.issues;

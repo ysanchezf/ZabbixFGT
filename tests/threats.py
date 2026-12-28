@@ -1,0 +1,31 @@
+"""Run from repo root. Test the log reader against real file rotation."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import runpy
+
+m=runpy.run_path('scripts/threats.py')
+now=1800000000
+def line(kind='ips',action='dropped',age=30):
+    return (f'<189>date=2026-12-28 devid="FGT001" eventtime={now-age}000000000 '
+            f'type="utm" subtype="{kind}" action={action} severity=critical srccountry="Costa Rica" srcip=192.0.2.1\n')
+
+with TemporaryDirectory() as d:
+    log,db,out=[Path(d)/k for k in ('fortigate.log','state','out')]
+    def tick(t=now):
+        return m['collect'](log,db,out,t)['devices']
+    log.touch()
+    assert tick()=={}
+    log.write_text(line()+line('ips','detected')+line('waf')+line('anomaly')+line('dns')+line(age=86400))
+    row=tick()['FGT001']
+    assert row['ips']==2 and row['critical']==4 and row['blocked']==row['detected']==row['waf']==row['anomaly']==1
+    assert row['countries']==['Costa Rica'] and '192.0.2.1' not in out.read_text()
+    assert tick()['FGT001']==row
+    with log.open('a') as f:
+        f.write(line(action='reset'))
+    log.rename(str(log)+'.1')
+    log.write_text(line('waf').rstrip())
+    assert tick()['FGT001']['reset']==1
+    with log.open('a') as f:
+        f.write('\n')
+    assert tick()['FGT001']['waf']==2
+    assert tick(now+86400)=={}

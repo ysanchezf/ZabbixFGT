@@ -1,5 +1,9 @@
 # ZabbixFGT Enterprise – SNMP Edition
 
+## SOC + NOC 1.5.0 · Amenazas de seguridad
+
+[Actualización y requisitos](docs/socnoc.md#actualización) · [Vista con datos simulados](docs/threats-1.5.png). El recolector opcional para Rocky Linux resume IPS, anomalías y WAF de FortiAnalyzer en las últimas 24 horas. Abre la franja para consultar los equipos afectados.
+
 ## IPS de 24 h y alertas de ISP · Plantillas 3.3.0 y SOC + NOC 1.4.2
 
 [Actualizar el panel y la plantilla](docs/socnoc.md#actualización). Los disparadores High distinguen puerto WAN caído, sonda SD-WAN caída y pérdida. La pérdida SD-WAN superior al 30 % genera un problema High por equipo, interfaz y sonda. El panel incluye cada WAN caída en Problemas agrupados y permite activar un [respaldo de Teams](docs/socnoc.md#respaldo-de-teams-en-rocky-linux-10). Cuenta cada enlace una vez y mantiene una hora de tráfico WAN.
