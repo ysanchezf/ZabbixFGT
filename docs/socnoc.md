@@ -24,7 +24,7 @@ Pulsa una fila o una celda de la matriz para abrir el detalle. Los seis indicado
 
 ## Actualización
 
-El ejemplo instala el módulo y el recolector local. Para actualizar solo el módulo omite `--threats`. Los servicios de WAN y Teams se mantienen. El recolector requiere el receptor [FortiAnalyzer](../scripts/fortianalyzer-ips.py) del proyecto en el mismo servidor que PHP-FPM, grupo apache, Python 3 con SQLite, semanage y restorecon. Si encuentra el filtro IPS v1 lo actualiza al perfil ips,anomaly,waf y reinicia rsyslog brevemente. En FortiAnalyzer mantén el reenvío UTM en formato clave=valor desde 192.168.1.125 hacia TCP 10514. El filtrado por IP presupone una red de confianza.
+El ejemplo instala el módulo y el recolector local. Para actualizar solo el módulo omite `--threats`. Los servicios de WAN y Teams se mantienen. El recolector requiere el receptor [FortiAnalyzer](../scripts/fortianalyzer-ips.py) del proyecto en el mismo servidor que PHP-FPM, grupo apache, Python 3 con SQLite, semanage y restorecon. Si encuentra un filtro anterior lo actualiza al perfil v3 ips,anomaly,waf con selección de acciones y reinicia rsyslog brevemente. En FortiAnalyzer mantén el reenvío UTM en formato clave=valor desde 192.168.1.125 hacia TCP 10514. El filtrado por IP presupone una red de confianza.
 
 
 Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/update-socnoc-1.5.0.sh) comprueba el paquete, respalda el módulo, renueva las fechas de los archivos, valida las 15 copias y recarga PHP-FPM. Si hay dos instalaciones o una versión desconocida se detiene antes de cambiar el módulo.
@@ -34,7 +34,7 @@ Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/up
   set -e
   cd "$(mktemp -d /root/zfg-update.XXXXXXXX)"
   curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.5.0.sh
-  echo '312fb97430e8f37d54b9821dc78aeb946abe7bf6eed19f90a8a99463f2253b7a  actualizar.sh' | sha256sum -c -
+  echo '78a22e06c6b465699ae2a2adc2962fdf005ecab807ed0e4ef259fe3352e4f68a  actualizar.sh' | sha256sum -c -
   bash actualizar.sh --threats
 )
 ```
@@ -45,15 +45,19 @@ Escanea el directorio de módulos, verifica la versión y recarga sin caché. Si
 
 El instalador fija los archivos a revisiones verificadas de GitHub. Si se rechaza collector.py, conserva el archivo para diagnóstico y descarga de nuevo el instalador con la suma indicada arriba. Nunca omitas el control de integridad.
 
-Si Python terminó correctamente y el antiguo ExecStartPost de restorecon falló con 203/EXEC, usa el bloque de actualización con `bash actualizar.sh --repair-threats` en lugar de `--threats`. Se conserva el módulo, la configuración de rsyslog y los servicios WAN. La reparación comprueba las unidades originales, guarda una copia del recolector en collector-backup y verifica el contexto de summary.json fuera de la unidad restringida. El temporizador queda activo tras una ejecución correcta. Es normal que la unidad oneshot aparezca inactiva entre ciclos.
+Si Python terminó correctamente y el antiguo ExecStartPost de restorecon falló con 203/EXEC, usa el bloque de actualización con `bash actualizar.sh --repair-threats` en lugar de `--threats`. Se conservan el módulo y los servicios WAN. Se actualiza el filtro de rsyslog y se respalda la configuración anterior. La reparación comprueba las unidades originales, guarda una copia del recolector en collector-backup y verifica el contexto de summary.json fuera de la unidad restringida. El temporizador queda activo tras una ejecución correcta. Es normal que la unidad oneshot aparezca inactiva entre ciclos.
 
-La primera migración con la tabla de eventos vacía vuelve a leer las líneas disponibles de fortigate.log.1 y fortigate.log. Si hay eventos vigentes conserva las posiciones. Las filas descartadas se agrupan por motivo en el journal sin imprimir el mensaje. Se admiten dev_id y dtime Unix como alternativas a devid y eventtime. Si la serie no coincide con el inventario o si la fecha es inválida, revisar el formato en FortiAnalyzer.
+La primera migración reconstruye el resumen desde fortigate.log.1 y fortigate.log, ya que el agregado anterior mezclaba monitor con detected. Se respalda la base SQLite previa. La cobertura puede ser parcial durante 24 horas. Las filas descartadas se agrupan por motivo en el journal sin imprimir el mensaje. Se admiten dev_id y dtime Unix como alternativas a devid y eventtime. Si la serie no coincide con el inventario o si la fecha es inválida, revisar el formato en FortiAnalyzer.
+
+### Espacio local de FortiAnalyzer
+
+El temporizador zabbixfgt-ips-rotate.timer comprueba cada cinco minutos el umbral de 250 MiB. Al rotar, logrotate conserva ocho copias más el archivo activo, avisa a rsyslog para reabrir el destino y comprime a partir de la segunda copia. La más antigua sale al exceder ocho copias. Los 2250 MiB nominales sin compresión no son una cuota. Las ráfagas, los fallos de rotación y el espacio temporal durante la compresión pueden superar esa cifra. El respaldo en /home queda fuera de esta política. Comprueba el último resultado con `systemctl show zabbixfgt-ips-rotate.service -p Result -p ExecMainStatus`. Para aislar la base de datos usa un volumen dedicado o una cuota de proyecto XFS.
 
 ### Amenazas de seguridad
 
 La franja inferior resume mensajes de FortiAnalyzer por hora del evento (`eventtime` o fecha, hora y zona). Requiere `devid` igual a la serie de un único equipo seleccionado y autorizado en `system.hw.serialnumber`. Un secundario HA con otra serie puede quedar fuera. En entornos compartidos solo administradores de confianza deben poder cambiar el ítem de serie. La serie identifica el equipo y no autentica al remitente.
 
-El detalle ordena los equipos por eventos críticos y volumen. Los bloqueos y detecciones corresponden solo a IPS. Reset y otras acciones IPS aparecen en el detalle. WAF y anomaly cuentan mensajes, no incidentes únicos. Críticos es un subconjunto con severity=critical. Países cuenta orígenes distintos conocidos. Sedes usa la macro `{$FGT.SITE}` o el equipo si falta. No sumes estas cifras a la gráfica IPS, que conserva sus fuentes originales.
+El detalle ordena los equipos por eventos críticos y volumen. Los bloqueos y detecciones corresponden solo a IPS. El filtro v3 de rsyslog y el recolector aceptan únicamente detected, blocked, dropped y deny, sin distinguir mayúsculas. Las tres últimas se agrupan como bloqueo en IPS. Los campos heredados de reset y otras acciones quedan a cero. WAF y anomaly cuentan mensajes, no incidentes únicos. Críticos es un subconjunto con severity=critical. Países cuenta orígenes distintos conocidos. Sedes usa la macro `{$FGT.SITE}` o el equipo si falta. No sumes estas cifras a la gráfica IPS, que conserva sus fuentes originales.
 
 Cada minuto el servicio lee hasta 64 MiB entre fortigate.log.1 y fortigate.log y guarda posiciones locales en /var/lib/zfg-threats. No importa el respaldo ni los comprimidos. Reenvíos duplicados pueden contar dos veces. Un atraso que supere la rotación puede causar pérdidas. El resumen en /var/lib/zfg-threats-public/summary.json contiene datos agregados por serie y caduca a los tres minutos. Las rayas indican falta de observaciones asociadas. El primer día, los retrasos detectados, los descartes por formato y las series sin asociar pueden producir cobertura parcial. La ejecución del temporizador no garantiza la entrega desde FortiAnalyzer.
 

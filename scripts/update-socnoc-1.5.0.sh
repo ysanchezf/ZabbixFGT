@@ -9,7 +9,7 @@ done
 work=$(mktemp -d /root/socnoc.XXXXXXXX)
 echo "Directorio de trabajo: $work"
 cd "$work"
-base=https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/3d0770a91b30ba92a38053031733ead5f8e57537
+base=https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/a0f06df08021d32bd49fd56c56ad4cb94f3cabe1
 mode=$1
 repair=no
 if [[ $mode == --repair-threats ]]; then
@@ -18,16 +18,16 @@ if [[ $mode == --repair-threats ]]; then
     test -f /etc/systemd/system/zfg-threats.timer
     test -f /etc/systemd/system/zfg-threats.service
     test -f /usr/local/lib/zfg-threats/threats.py
-    grep -q 'ZabbixFGT UTM-select v2' /etc/rsyslog.d/40-fortianalyzer.conf
+    grep -Eq 'ZabbixFGT UTM-select v[23]' /etc/rsyslog.d/40-fortianalyzer.conf
 fi
 if [[ -n $mode && $mode != --teams && $mode != --threats ]]; then echo 'Opciones: --repair-threats, --threats o --teams'; exit 1; fi
 if [[ $mode == --threats ]]; then
     for tool in semanage matchpathcon; do command -v "$tool" >/dev/null; done
     getent group apache >/dev/null
     receiver=/etc/rsyslog.d/40-fortianalyzer.conf
-    grep -Eq 'ZabbixFGT (IPS-only v1|UTM-select v2)' "$receiver" || { echo 'Falta el receptor compatible.'; exit 1; }
+    grep -Eq 'ZabbixFGT (IPS-only v[13]|UTM-select v[23])' "$receiver" || { echo 'Falta el receptor compatible.'; exit 1; }
     test -f /var/log/fortianalyzer/fortigate.log
-    expected=a2d8808a1f5b60598f252bf2c6409bbfe85cb384381cc7445300d04cb6e80953
+    expected=c4f3210e90441d62e4be0be134ed2b238c31d8806d21a8a871a583258a4ce30e
     curl -fsSL --retry 3 --connect-timeout 15 --max-time 90 -H 'Cache-Control: no-cache' \
         -o collector.py "$base/scripts/threats.py"
     if ! echo "$expected  collector.py" | sha256sum -c -; then
@@ -37,10 +37,8 @@ if [[ $mode == --threats ]]; then
         exit 1
     fi
     python3 -I -c 'import sqlite3,sys; assert sys.version_info >= (3,9)'
-    if grep -q 'ZabbixFGT IPS-only v1' "$receiver"; then
-        curl -fsSL --retry 3 -o filter.py https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/a7241e3966f3053e7e38e9a0a116baeb6e4d9e32/scripts/fortianalyzer-ips.py
-        echo 'bdda600d8bf19556dd6e15ebfb3a94661904587d4d9c1ee8d1c446cc15f1d44c  filter.py' | sha256sum -c -
-    fi
+    curl -fsSL --retry 3 --connect-timeout 15 --max-time 90 -o filter.py "$base/scripts/fortianalyzer-ips.py"
+    echo 'dee8d03bc9501e0bcefdb49081d0a7813edf69680d47da2da8a787129349fe54  filter.py' | sha256sum -c -
 fi
 
 if [[ $repair == no ]]; then
@@ -120,12 +118,6 @@ echo 'PHP-FPM recargado. Escanee los módulos en Zabbix y recargue con Ctrl+Shif
 fi
 
 if [[ $mode == --threats ]]; then
-    # Upgrade only the known v1 receiver. Preserve older installations unless opted in.
-    if grep -q 'ZabbixFGT IPS-only v1' "$receiver"; then
-        python3 -I filter.py --events ips,anomaly,waf --apply
-    fi
-    grep -q 'ZabbixFGT UTM-select v2' "$receiver"
-    systemctl is-active rsyslog zabbixfgt-ips-rotate.timer
     app=/usr/local/lib/zfg-threats
     private=/var/lib/zfg-threats
     public=/var/lib/zfg-threats-public
@@ -176,10 +168,20 @@ UNIT
         cmp installed.unit zfg-threats.service
         cmp /etc/systemd/system/zfg-threats.timer zfg-threats.timer
         case $(sha256sum "$app/threats.py" | cut -d' ' -f1) in
-            76491aa9e81c4b74a2011fd97c5633fb2581d8527954e111ff2b97f3895f3505|a2d8808a1f5b60598f252bf2c6409bbfe85cb384381cc7445300d04cb6e80953) ;;
+            76491aa9e81c4b74a2011fd97c5633fb2581d8527954e111ff2b97f3895f3505|a2d8808a1f5b60598f252bf2c6409bbfe85cb384381cc7445300d04cb6e80953|"$expected") ;;
             *) echo 'Recolector modificado localmente. Se conserva.'; exit 1 ;;
         esac
     fi
+    if [[ -f "$private/state.sqlite" ]]; then
+        python3 -I - "$private/state.sqlite" "$work/collector-backup/state.sqlite" <<'PYBACKUP'
+import sqlite3,sys
+with sqlite3.connect('file:'+sys.argv[1]+'?mode=ro',uri=True) as src, sqlite3.connect(sys.argv[2]) as dest:
+    src.backup(dest)
+PYBACKUP
+    fi
+    python3 -I filter.py --events ips,anomaly,waf --apply
+    grep -q 'ZabbixFGT UTM-select v3' "$receiver"
+    systemctl is-active rsyslog zabbixfgt-ips-rotate.timer
     install -m 0644 collector.py "$app/.threats.new"
     mv -f "$app/.threats.new" "$app/threats.py"
     install -m 0644 zfg-threats.{service,timer} /etc/systemd/system/
