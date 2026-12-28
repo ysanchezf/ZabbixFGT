@@ -1,4 +1,5 @@
 """Rocky Linux 10. Inspección sin argumentos, instalación con --apply."""
+import argparse
 import os
 import re
 import shutil
@@ -21,6 +22,8 @@ guard = r'''
         stop
     }
 '''
+expanded = guard.replace('IPS-only v1', 'UTM-select v2').replace(
+    'subtype=("ips"|ips)', 'subtype=("(ips|anomaly|waf)"|ips|anomaly|waf)')
 files = {
     policy: """ /var/log/fortianalyzer/fortigate.log {
     size 250M
@@ -58,17 +61,18 @@ WantedBy=timers.target
 }
 
 
-def filtered(source):
+def filtered(source, events=None):
     pattern = r'(?m)^[ \t]*ruleset\s*\(\s*name="FortiAnalyzer"\s*\)\s*\{[ \t]*$'
     matches = list(re.finditer(pattern, source))
     if len(matches) != 1 or str(log) not in source or '10514' not in source:
         raise ValueError('Receptor diferente del esperado. Revisar 40-fortianalyzer.conf.')
     i = matches[0].end()
-    if source[i:].startswith(guard):
-        return source
-    if 'ZabbixFGT IPS-only' in source:
-        raise ValueError('Filtro previamente modificado. Revisar antes de continuar.')
-    return source[:i] + guard + source[i:]
+    current = next((g for g in (guard, expanded) if source[i:].startswith(g)), '')
+    rest = source[i + len(current):]
+    if any(token in source[:i] + rest for token in ('ZabbixFGT IPS-only', 'ZabbixFGT UTM-select', 'subtype=')):
+        raise ValueError('Filtro personalizado o duplicado. Revisar antes de continuar.')
+    target = expanded if events == 'ips,anomaly,waf' else guard if events == 'ips' else current or guard
+    return source[:i] + target + rest
 
 
 def sample():
@@ -81,9 +85,13 @@ def sample():
             lines = f.read(8*1024**2).splitlines()
         kv = [s for s in lines if re.search(rb'(?:^|\s|>)type=(?:"utm"|utm)(?:\s|$)', s)
               and re.search(rb'\ssubtype=', s)]
-        ips = sum(bool(re.search(rb'\ssubtype=(?:"ips"|ips)(?:\s|$)', s)) for s in kv)
-        print(f'Muestra {p.name}: {len(lines)} líneas, {len(kv)} UTM con subtipo, {ips} IPS')
         if kv:
+            counts = {}
+            for kind in ('ips', 'anomaly', 'waf'):
+                key = kind.encode()
+                pattern = re.compile(rb'\ssubtype=(?:"' + key + rb'"|' + key + rb')(?:\s|$)')
+                counts[kind] = sum(bool(pattern.search(line)) for line in kv)
+            print(f'Muestra {p.name}: {len(lines)} líneas, {len(kv)} UTM con subtipo, {counts}')
             return True
     return False
 
@@ -93,13 +101,19 @@ def run(*args):
 
 
 def main():
-    if os.geteuid() or sys.argv[1:] not in ([], ['--apply']):
-        sys.exit('Usar como root sin argumentos o con --apply.')
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--events', choices=['ips', 'ips,anomaly,waf'],
+                        help='Seleccionar subtipos UTM. Por defecto conserva el filtro instalado.')
+    parser.add_argument('--apply', action='store_true', help='Aplicar y comprobar la configuración')
+    args = parser.parse_args()
+    if os.geteuid():
+        sys.exit('Ejecutar como root.')
     os.umask(0o077)
     if receiver.is_symlink() or log.is_symlink() or not log.is_file():
         sys.exit('Revisar archivo del receptor y destino del registro.')
     original = receiver.read_text()
-    updated = filtered(original)
+    updated = filtered(original, args.events)
+    print('Filtro previsto:', 'IPS, anomaly y WAF' if expanded in updated else 'solo IPS')
     if not sample():
         sys.exit('Sin muestra UTM en formato nativo. Verificar formato antes de filtrar. Sin cambios.')
     for p, body in files.items():
@@ -109,7 +123,7 @@ def main():
         if p.is_file() and '/var/log/fortianalyzer' in p.read_text(errors='ignore'):
             sys.exit(f'Posible rotación duplicada en {p}. Sin cambios.')
     run('rsyslogd', '-N1')
-    if not sys.argv[1:]:
+    if not args.apply:
         print('Inspección sin cambios. Usar --apply para instalar.')
         return
     if not Path('/var/lib/logrotate').is_dir():
@@ -136,8 +150,9 @@ def main():
         run('systemctl', 'daemon-reload')
         run('systemctl', 'enable', '--now', timer.name)
         run('systemctl', 'is-active', timer.name)
-        restarted = True
-        run('systemctl', 'restart', 'rsyslog')
+        if changed or not was_active:
+            restarted = True
+            run('systemctl', 'restart', 'rsyslog')
         run('systemctl', 'is-active', 'rsyslog')
         for attempt in range(20):
             if ':10514 ' in subprocess.check_output(['ss', '-H', '-lnt'], text=True):
@@ -156,7 +171,7 @@ def main():
         if restarted:
             subprocess.call(['systemctl', 'restart' if was_active else 'stop', 'rsyslog'])
         raise
-    print('Receptor activo en TCP 10514. Comprobar la llegada de IPS y el primer ciclo del temporizador.')
+    print('Receptor activo en TCP 10514. Comprobar los subtipos recibidos y el primer ciclo del temporizador.')
 
 
 if __name__ == '__main__':
