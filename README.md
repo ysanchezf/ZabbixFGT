@@ -1,5 +1,7 @@
 # ZabbixFGT Enterprise – SNMP Edition
 
+[Salud de Zabbix 1.0.0 · Dashboard independiente](platform/README.md)
+
 [Retención 3.4.0 y seguimiento diario de capacidad](docs/capacity.md) · [Dashboard independiente de Salud de Zabbix · Demo](docs/demo-platform.png)
 
 [Protección de disco para FortiAnalyzer · 5 GB y alertas de Teams](docs/faz-disk.md)

@@ -1,0 +1,717 @@
+{
+  "zabbix_export": {
+    "version": "8.0",
+    "template_groups": [
+      {
+        "name": "Templates/Zabbix servers",
+        "uuid": "f0b0673a48264be0a92a990a3abd2e99"
+      }
+    ],
+    "templates": [
+      {
+        "uuid": "1f8cf799075945838e7dd4ec84308b51",
+        "template": "ZabbixFGT Platform Health",
+        "name": "ZabbixFGT Platform Health",
+        "groups": [
+          {
+            "name": "Templates/Zabbix servers"
+          }
+        ],
+        "vendor": {
+          "name": "ZabbixFGT",
+          "version": "1.0.0"
+        },
+        "items": [
+          {
+            "uuid": "0d5688e94d1a473ca9eaebd0fc9e42bc",
+            "key": "zfg.health.snapshot",
+            "name": "Resumen local",
+            "type": "TRAP",
+            "delay": "0",
+            "value_type": "TEXT",
+            "history": "1d",
+            "trends": "0",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "platform"
+              }
+            ],
+            "allowed_hosts": "127.0.0.1",
+            "triggers": [
+              {
+                "uuid": "80feb07763184f4dbde4fd9202a0274a",
+                "name": "Plataforma · Sin muestras locales durante 5 minutos",
+                "priority": "HIGH",
+                "expression": "nodata(/ZabbixFGT Platform Health/zfg.health.snapshot,5m)=1",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "platform"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "c8291efac2ab40259d272e610be551a4",
+            "key": "zfg.health.cpu",
+            "name": "CPU",
+            "type": "DEPENDENT",
+            "delay": "0",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "platform"
+              }
+            ],
+            "master_item": {
+              "key": "zfg.health.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.cpu"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ],
+            "units": "%",
+            "triggers": [
+              {
+                "uuid": "b29db78914cf4db8894057c3a81ec657",
+                "name": "Plataforma · CPU · uso desde 80 %",
+                "priority": "WARNING",
+                "expression": "avg(/ZabbixFGT Platform Health/zfg.health.cpu,5m)>=80 and avg(/ZabbixFGT Platform Health/zfg.health.cpu,5m)<90",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "platform"
+                  }
+                ]
+              },
+              {
+                "uuid": "b2174e7f974e48ddae112c481bb36d50",
+                "name": "Plataforma · CPU · uso desde 90 %",
+                "priority": "HIGH",
+                "expression": "avg(/ZabbixFGT Platform Health/zfg.health.cpu,5m)>=90",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "platform"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "6cf2d1cef18648f7bee324bd13223c46",
+            "key": "zfg.health.ram",
+            "name": "Memoria",
+            "type": "DEPENDENT",
+            "delay": "0",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "platform"
+              }
+            ],
+            "master_item": {
+              "key": "zfg.health.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.ram"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ],
+            "units": "%",
+            "triggers": [
+              {
+                "uuid": "47b28082812347ac9e85a3f14f078e34",
+                "name": "Plataforma · Memoria · uso desde 80 %",
+                "priority": "WARNING",
+                "expression": "avg(/ZabbixFGT Platform Health/zfg.health.ram,5m)>=80 and avg(/ZabbixFGT Platform Health/zfg.health.ram,5m)<90",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "platform"
+                  }
+                ]
+              },
+              {
+                "uuid": "45706ac724124c868e636f03022016b7",
+                "name": "Plataforma · Memoria · uso desde 90 %",
+                "priority": "HIGH",
+                "expression": "avg(/ZabbixFGT Platform Health/zfg.health.ram,5m)>=90",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "platform"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "e347786295a24afb8ead9dcb5060f7e6",
+            "key": "zfg.health.disk",
+            "name": "Disco raíz",
+            "type": "DEPENDENT",
+            "delay": "0",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "platform"
+              }
+            ],
+            "master_item": {
+              "key": "zfg.health.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.disk"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ],
+            "units": "%",
+            "triggers": [
+              {
+                "uuid": "fdad456c801943c3973fb4e16a945054",
+                "name": "Plataforma · Disco raíz · uso desde 80 %",
+                "priority": "WARNING",
+                "expression": "last(/ZabbixFGT Platform Health/zfg.health.disk)>=80 and last(/ZabbixFGT Platform Health/zfg.health.disk)<90",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "platform"
+                  }
+                ]
+              },
+              {
+                "uuid": "6645bba0ff524701b71aa1560db2addc",
+                "name": "Plataforma · Disco raíz · uso desde 90 %",
+                "priority": "HIGH",
+                "expression": "last(/ZabbixFGT Platform Health/zfg.health.disk)>=90",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "platform"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "0ce9a694330f439fbdaab5f62c07458a",
+            "key": "zfg.health.faz",
+            "name": "Volumen FortiAnalyzer",
+            "type": "DEPENDENT",
+            "delay": "0",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "platform"
+              }
+            ],
+            "master_item": {
+              "key": "zfg.health.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.faz"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ],
+            "units": "%",
+            "triggers": [
+              {
+                "uuid": "b932e13b0b3342339cc2795dd1f24f18",
+                "name": "Plataforma · Volumen FortiAnalyzer · uso desde 70 %",
+                "priority": "WARNING",
+                "expression": "last(/ZabbixFGT Platform Health/zfg.health.faz)>=70 and last(/ZabbixFGT Platform Health/zfg.health.faz)<90",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "platform"
+                  }
+                ]
+              },
+              {
+                "uuid": "3e5964365dbf4e78906d6c37dbc6dfcb",
+                "name": "Plataforma · Volumen FortiAnalyzer · uso desde 90 %",
+                "priority": "HIGH",
+                "expression": "last(/ZabbixFGT Platform Health/zfg.health.faz)>=90",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "platform"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "6e0f5b5bff234579a0351735e38cefcc",
+            "key": "zfg.health.eta",
+            "name": "Días hasta el 80 %",
+            "type": "DEPENDENT",
+            "delay": "0",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "platform"
+              }
+            ],
+            "master_item": {
+              "key": "zfg.health.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.eta"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ],
+            "triggers": [
+              {
+                "uuid": "42245daf0a764043bcf3b2c4c8d440ce",
+                "name": "Plataforma · Raíz al 80 % en 16 a 30 días",
+                "priority": "WARNING",
+                "expression": "last(/ZabbixFGT Platform Health/zfg.health.eta)>15 and last(/ZabbixFGT Platform Health/zfg.health.eta)<=30",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "platform"
+                  }
+                ]
+              },
+              {
+                "uuid": "a563d9d856d1437abbc91390a09376c9",
+                "name": "Plataforma · Raíz al 80 % en 15 días o menos",
+                "priority": "HIGH",
+                "expression": "last(/ZabbixFGT Platform Health/zfg.health.eta)>0 and last(/ZabbixFGT Platform Health/zfg.health.eta)<=15",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "platform"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "bf073c53b01a404498adddcb77746985",
+            "key": "zabbix[process,snmp poller,avg,busy]",
+            "name": "Sondeo SNMP",
+            "type": "INTERNAL",
+            "delay": "1m",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "platform"
+              }
+            ],
+            "units": "%",
+            "triggers": [
+              {
+                "uuid": "827bab5275254fa2a29e9f4b291a0426",
+                "name": "Plataforma · Sondeo SNMP · uso desde 75 %",
+                "priority": "WARNING",
+                "expression": "avg(/ZabbixFGT Platform Health/zabbix[process,snmp poller,avg,busy],5m)>=75 and avg(/ZabbixFGT Platform Health/zabbix[process,snmp poller,avg,busy],5m)<90",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "platform"
+                  }
+                ]
+              },
+              {
+                "uuid": "9e4a163928aa48d8b3a0a56acb820789",
+                "name": "Plataforma · Sondeo SNMP · uso desde 90 %",
+                "priority": "HIGH",
+                "expression": "avg(/ZabbixFGT Platform Health/zabbix[process,snmp poller,avg,busy],5m)>=90",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "platform"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "baf0711b5c244ffbac2777cf49ab7f1f",
+            "key": "zabbix[process,preprocessing manager,avg,busy]",
+            "name": "Gestor de preprocesamiento",
+            "type": "INTERNAL",
+            "delay": "1m",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "platform"
+              }
+            ],
+            "units": "%",
+            "triggers": [
+              {
+                "uuid": "81df2763a62141979095112b7fde16a2",
+                "name": "Plataforma · Gestor de preprocesamiento · uso desde 75 %",
+                "priority": "WARNING",
+                "expression": "avg(/ZabbixFGT Platform Health/zabbix[process,preprocessing manager,avg,busy],5m)>=75 and avg(/ZabbixFGT Platform Health/zabbix[process,preprocessing manager,avg,busy],5m)<90",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "platform"
+                  }
+                ]
+              },
+              {
+                "uuid": "316b0e51157a4fe99a2ea768f1c52baf",
+                "name": "Plataforma · Gestor de preprocesamiento · uso desde 90 %",
+                "priority": "HIGH",
+                "expression": "avg(/ZabbixFGT Platform Health/zabbix[process,preprocessing manager,avg,busy],5m)>=90",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "platform"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "9a01e75863d443c8ba68f525fd809f6e",
+            "key": "zabbix[vcache,buffer,pused]",
+            "name": "Caché de valores",
+            "type": "INTERNAL",
+            "delay": "1m",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "platform"
+              }
+            ],
+            "units": "%",
+            "triggers": [
+              {
+                "uuid": "e541998149714ef289c8209c7764aa4b",
+                "name": "Plataforma · Caché de valores · uso desde 80 %",
+                "priority": "WARNING",
+                "expression": "avg(/ZabbixFGT Platform Health/zabbix[vcache,buffer,pused],5m)>=80 and avg(/ZabbixFGT Platform Health/zabbix[vcache,buffer,pused],5m)<90",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "platform"
+                  }
+                ]
+              },
+              {
+                "uuid": "56fe106bee8c487a9898c3491ed66a7b",
+                "name": "Plataforma · Caché de valores · uso desde 90 %",
+                "priority": "HIGH",
+                "expression": "avg(/ZabbixFGT Platform Health/zabbix[vcache,buffer,pused],5m)>=90",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "platform"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "213516ca1c3f49209ab186c3f3335b9c",
+            "key": "zabbix[queue,1m]",
+            "name": "Cola de más de 1 min",
+            "type": "INTERNAL",
+            "delay": "1m",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "platform"
+              }
+            ]
+          },
+          {
+            "uuid": "13752243dbee463b8f2ca0d22f55b3b3",
+            "key": "zabbix[items_unsupported]",
+            "name": "Ítems no soportados",
+            "type": "INTERNAL",
+            "delay": "1m",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "platform"
+              }
+            ]
+          },
+          {
+            "uuid": "5d7f6fa9c7c24125baa0731e1413dc67",
+            "key": "zabbix[items]",
+            "name": "Ítems",
+            "type": "INTERNAL",
+            "delay": "1m",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "platform"
+              }
+            ]
+          },
+          {
+            "uuid": "db366aed288b4216b4db5c21782e8ab7",
+            "key": "zabbix[wcache,values]",
+            "name": "Valores por segundo",
+            "type": "INTERNAL",
+            "delay": "1m",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "platform"
+              }
+            ],
+            "preprocessing": [
+              {
+                "type": "CHANGE_PER_SECOND",
+                "parameters": [
+                  ""
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "9e74af1952d941dfa462035690f0d247",
+            "key": "zfg.health.db",
+            "name": "Espacio de la base de Zabbix",
+            "type": "DEPENDENT",
+            "delay": "0",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "platform"
+              }
+            ],
+            "master_item": {
+              "key": "zfg.health.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.db"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              },
+              {
+                "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                "parameters": [
+                  "12h"
+                ]
+              }
+            ],
+            "units": "B"
+          },
+          {
+            "uuid": "e86e6edd495e4b4ba6a53d1d34cbba39",
+            "key": "zfg.health.mount",
+            "name": "Montaje FortiAnalyzer",
+            "type": "DEPENDENT",
+            "delay": "0",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "platform"
+              }
+            ],
+            "master_item": {
+              "key": "zfg.health.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.mount"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ],
+            "triggers": [
+              {
+                "uuid": "99e5729911ee45fb9317d1108b6036f0",
+                "name": "Plataforma · Montaje FortiAnalyzer · fallo",
+                "priority": "HIGH",
+                "expression": "last(/ZabbixFGT Platform Health/zfg.health.mount)=0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "platform"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "bf982cc174bf4c3b8a8276f971c0b272",
+            "key": "zfg.health.services",
+            "name": "Servicios principales",
+            "type": "DEPENDENT",
+            "delay": "0",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "platform"
+              }
+            ],
+            "master_item": {
+              "key": "zfg.health.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.services"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ],
+            "triggers": [
+              {
+                "uuid": "3ac546e5da954c34afd931d34e358fa7",
+                "name": "Plataforma · Servicios principales · fallo",
+                "priority": "HIGH",
+                "expression": "max(/ZabbixFGT Platform Health/zfg.health.services,#2)=0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "platform"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "uuid": "658fee5ce1bd40018f1e31ad4c69669a",
+            "key": "zfg.health.timers",
+            "name": "Temporizadores",
+            "type": "DEPENDENT",
+            "delay": "0",
+            "value_type": "FLOAT",
+            "history": "30d",
+            "trends": "365d",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "platform"
+              }
+            ],
+            "master_item": {
+              "key": "zfg.health.snapshot"
+            },
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.timers"
+                ],
+                "error_handler": "DISCARD_VALUE"
+              }
+            ],
+            "triggers": [
+              {
+                "uuid": "3e82e2aa85524a04a37c812ea5ab9839",
+                "name": "Plataforma · Temporizadores · fallo",
+                "priority": "HIGH",
+                "expression": "max(/ZabbixFGT Platform Health/zfg.health.timers,#2)=0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "platform"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "dashboards": [
+          {
+            "uuid": "72a559e4f20b4ce1a1730272c2a748a9",
+            "name": "Salud de Zabbix",
+            "pages": [
+              {
+                "name": "Plataforma",
+                "widgets": [
+                  {
+                    "type": "zfg_health",
+                    "name": "Salud de Zabbix",
+                    "x": "0",
+                    "y": "0",
+                    "width": "72",
+                    "height": "15"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
