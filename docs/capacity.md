@@ -1,6 +1,6 @@
 # Retención 3.4.0 y capacidad diaria
 
-[Vista simulada](demo-platform.png) · [Descargar la demostración HTML](demo-platform.html) con el botón de descarga de GitHub y abrir en un navegador. La simulación funciona sin red. No envía mensajes a Teams. SOC + NOC 1.7.0 se mantiene intacto.
+[Vista independiente simulada](demo-platform.png) · [Descargar la demostración HTML](demo-platform.html) con el botón de descarga de GitHub y abrir en un navegador. La simulación funciona sin red. No envía mensajes a Teams. SOC + NOC 1.7.0 se mantiene intacto.
 
 ## Antes de importar
 

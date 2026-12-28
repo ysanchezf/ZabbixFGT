@@ -1,39 +1,88 @@
 <!doctype html>
-<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ZabbixFGT · Vista previa</title>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Salud de Zabbix · Demostración independiente</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#05121f;color:#f2f8ff;font:16px Arial,sans-serif;--g:#48edc2;--b:#60bcff;--y:#ffc64a;--r:#ff717b}
-main{max-width:1680px;margin:auto;padding:16px 22px}header,.row,footer{display:flex;align-items:center;gap:14px}header{font-size:22px;margin:0 0 15px}header strong{font-size:31px}small,footer{color:#a7bfd2;font-size:14px}em{font-style:normal;color:var(--g)}.push{margin-left:auto}.grid{display:grid;gap:12px;grid-template-columns:repeat(4,1fr)}article,section{background:linear-gradient(125deg,#10283b,#0a1c2b);border:1px solid #31546a;border-radius:13px;padding:15px 18px}h2,h3{margin:0;font-size:21px}h3{font-size:17px}strong{font-size:34px}article strong{display:block;margin:6px 0}i{font-style:normal;color:var(--y)}.mid{grid-template-columns:1.6fr 1fr;margin:12px 0}.line{height:143px;width:100%;display:block}p{margin:0;padding:13px 0;border-bottom:1px solid #29445a}.band{background:#092032;border-color:#367e83;padding:16px}.band>.row{margin-bottom:15px}.band article{background:#0d2537;padding:15px}.bar{height:8px;background:#263f53;border-radius:6px;margin:8px 0 13px;overflow:hidden}.bar div{height:100%;background:var(--g)}.band p{padding:10px 0;font-size:15px}.band h3{margin-bottom:9px}button,.badge{font:600 14px Arial;padding:8px 13px;border:1px solid #446780;border-radius:7px;background:#142e42;color:white}button{cursor:pointer}button:hover{border-color:white}.badge{color:var(--b)}footer{padding:13px 4px}.red{color:var(--r)}.alarm .disk{border-color:var(--r)}.alarm #root{color:var(--r)}.alarm #fill{background:var(--r)}.spark{width:100%;height:54px;display:block;margin:6px 0}#notice{display:none}.alarm #notice{display:flex}#links{display:grid;grid-template-columns:repeat(9,1fr);gap:5px;margin-top:9px}#links b{background:#096453;padding:6px;border-radius:5px;text-align:center}#links b:first-child{background:#aa3445}#links b:nth-child(2){background:var(--y);color:#071521}
-@media(max-width:1050px){.grid{grid-template-columns:repeat(2,1fr)}header,.row,footer{flex-wrap:wrap}}@media(max-width:700px){.grid{grid-template-columns:1fr}main{padding:10px}header{font-size:16px}#links{grid-template-columns:repeat(5,1fr)}}
+*{box-sizing:border-box}body{margin:0;font:1.1vw Arial,sans-serif;background:#06121f;color:#eef6ff;--green:#53eac2;--blue:#63bfff;--red:#ff737c;--muted:#a2b9ce;--accent:var(--green)}
+main{padding:.85vw 1.6vw;display:grid;gap:.76vw}
+header,footer,.row,p{display:flex;align-items:center;gap:.8em}header{height:3vw}header b{font-size:1.6em}h1{margin:0;font-size:1.65em;border-left:1px solid #42627b;padding-left:.7em}
+small,footer{font-size:.91em;color:var(--muted)}.push,p b{margin-left:auto}
+em{font-style:normal;color:var(--green)}.status{color:var(--accent)}.bad{--accent:var(--red)}
+button{font:inherit;cursor:pointer;color:white;border:1px solid #3c607b;border-radius:.42em;background:#102a40;padding:.5em .8em}button:hover,button[aria-pressed=true]{background:#154364;border-color:#60baff}
+.grid{display:grid;gap:.76vw;grid-template-columns:repeat(4,1fr)}
+article{border:1px solid #29485e;border-radius:.8em;background:linear-gradient(115deg,#102639,#0b1c2b);padding:.9em 1.2em;min-width:0}
+h2{font-size:1.24em;margin:0}strong{font-size:2.25em;display:block;margin:.13em 0}
+.kpi{position:relative}.kpi svg{position:absolute;right:1em;top:34%;width:35%;height:35%}
+.two{grid-template-columns:1.6fr 1fr}.three{grid-template-columns:1.08fr 1fr 1.1fr}
+p{margin:0;border-bottom:1px solid #253d51;padding:.51em 0}p:last-child{border:0;padding-bottom:0}p b{font-size:.97em}
+.graph{width:100%;height:11vw;display:block;margin-top:.8em}
+.track{height:.55em;background:#203d53;border-radius:1em;overflow:hidden;margin:.42em 0 1em}.track div{height:100%;background:var(--blue);border-radius:1em}
+#fill{background:var(--accent);width:21%}.bad #fill{width:91%}.bad .disk,.bad .incident{border-color:#bd5664}
+.incident{display:flex;gap:1em;align-items:center;padding:.8em 1.2em;border-left:4px solid var(--accent)}
+.blue{color:var(--blue)}.dot{font-size:1em;color:var(--accent)}.legend{font-size:.93em}.storage .row{margin-top:.9em}
+footer{gap:1em}.mini{height:3.25vw;width:100%;display:block;margin:.6em 0}#time{font-variant-numeric:tabular-nums}
+@media(max-width:1000px){body{font-size:16px}main{gap:12px;padding:12px}.grid{grid-template-columns:1fr 1fr;gap:12px}.two,.three{grid-template-columns:1fr}header,.row,footer,.incident{flex-wrap:wrap;height:auto}header{padding:10px 0}h1{font-size:1.3em}.graph{height:200px}.mini{height:65px}}
+@media(max-width:630px){.grid{grid-template-columns:1fr}h1{border:0;padding:0}header b{font-size:1.25em}.graph{height:155px}article{padding:1em}.push{margin-left:0}.storage .push{margin-left:auto}}
 </style>
 <main>
-<header><svg width="40" height="44" fill="none" stroke="#48edc2" stroke-width="3" viewBox="0 0 40 44"><path d="M20 2L38 9V20Q37 34 20 42Q3 34 2 20V9Z M3 21H13L17 14L23 28L27 21H37"/></svg><strong>ZabbixFGT</strong> <b>Centro de operaciones</b> <span style="color:#a8d6fc">SOC + NOC</span><span class="push badge">DATOS SIMULADOS</span><b>9 FortiGate</b> 10:17:44</header>
+<header><svg width="2.5em" height="2.7em" fill="none" stroke="#53eac2" stroke-width="3" viewBox="0 0 40 44"><path d="M20 2L38 9V20Q37 34 20 42Q3 34 2 20V9Z M3 21H13L17 14L23 28L27 21H37"/></svg><b>ZabbixFGT</b><h1>Salud de Zabbix</h1><span class="push blue">DATOS SIMULADOS</span><button id="toggle">Simular disco crítico</button><b id="time">10:00:00</b></header>
+<article class="incident" aria-live="polite"><b class="status" id="state">● Plataforma operativa</b><span id="message">Sin problemas activos</span><small class="push" id="info">Última comprobación hace 12 s</small></article>
 <div class="grid">
-<article>Problemas agrupados<strong class="red" id="count">3</strong><small id="split">1 crítico · 2 avisos</small></article>
-<article>Enlaces WAN<strong><i>17</i> / 18</strong><small>1 ISP caído · respaldo activo</small></article>
-<article>VPN operativas<strong><em>212</em> / 212</strong><small>Todos los túneles disponibles</small></article>
-<article>Bloqueos IPS<strong><em>38</em></strong><small>FortiAnalyzer · últimas 24 h</small></article></div>
-<div class="grid mid"><article><div class="row"><h2>Tráfico WAN · 1 h</h2><span class="push" style="color:var(--b)">● Entrada 119 Mb/s</span><em>● Salida 33 Mb/s</em></div>
-<svg class="line" viewBox="0 0 740 145" preserveAspectRatio="none"><defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#40aaff" stop-opacity=".35"/><stop offset="1" stop-color="#40aaff" stop-opacity="0"/></linearGradient></defs><path d="M40 18H730M40 53H730M40 88H730M40 123H730" stroke="#345064"/><g fill="#bcd4e5" font-size="13"><text x="4" y="22">150</text><text x="4" y="57">100</text><text x="10" y="92">50</text><text x="18" y="126">0</text><text x="40" y="142">09:17</text><text x="210" y="142">09:32</text><text x="370" y="142">09:47</text><text x="546" y="142">10:02</text><text x="694" y="142">10:17</text></g><g id="plot"></g></svg>
-<div class="row"><b>Estado de los equipos</b><small class="push">7 normales · 1 aviso · 1 crítico</small></div><div id="links"></div></article>
-<article><h2>Problemas activos</h2><p id="notice" class="row red"><b>Zabbix</b> Disco raíz al 91 % <small class="push">ahora</small></p><p class="row"><b class="red">▲ Sede 01</b> ISP caído · WAN 1<small class="push">6 min</small></p><p class="row"><i>▲ Sede 02</i> Latencia elevada<small class="push">10 min</small></p><p class="row"><i>▲ Sede 02</i> Memoria alta<small class="push">18 min</small></p></article></div>
-<section class="band"><div class="row"><h2>Salud de Zabbix</h2><em id="state" aria-live="polite">● Operativo</em><small class="push">Rocky Linux 10 · Zabbix 8.0 · MariaDB 10.11</small><button id="toggle">Simular disco crítico</button></div>
-<div class="grid">
-<article class="disk"><h3>Almacenamiento</h3><div class="row">Raíz / <strong id="root" class="push">21 %</strong></div><div class="bar"><div id="fill" style="width:21%"></div></div><small id="free">56 GiB libres de 70 GiB</small><p class="row">/home <b class="push">3 %</b></p><p class="row">Logs FortiAnalyzer <em class="push">&lt; 1 %</em></p><small>Volumen limitado a 5 GB</small></article>
-<article><h3>Base de datos · Zabbix</h3><div class="row"><strong>2,3 GiB</strong><em class="push">+80 MiB/día</em></div>
-<svg class="spark" viewBox="0 0 290 56" preserveAspectRatio="none"><path d="M0 48L22 46L45 42L67 43L89 36L112 33L134 32L156 27L179 26L201 22L223 18L246 18L268 12L290 5V56H0Z" fill="url(#shade)"/><path d="M0 48L22 46L45 42L67 43L89 36L112 33L134 32L156 27L179 26L201 22L223 18L246 18L268 12L290 5" fill="none" stroke="#60bcff" stroke-width="3"/></svg>
-<small>Tamaño en disco · últimos 14 días</small><p class="row">Raíz al 80 % <b class="push" id="eta">en ≈ 420 días</b></p><small>Según el crecimiento total de /</small></article>
-<article><h3>Rendimiento y sondeo</h3><p class="row">CPU · 4 núcleos <b class="push">14 %</b></p><p class="row">RAM · 16 GiB <b class="push">37 %</b></p><p class="row">Sondeo SNMP ocupado <em class="push">18 %</em></p><p class="row">Cola &gt; 1 min <em class="push">0</em></p><p class="row">Ítems no soportados <em class="push">0</em></p></article>
-<article><h3>Servicios y entrega</h3><p class="row">Servidor y MariaDB <em class="push">Activos</em></p><p class="row">Housekeeper <em class="push">hace 12 min</em></p><p class="row">Syslog · última recepción <em class="push">32 s</em></p><p class="row">Recolectores <em class="push">3 / 3</em></p><p class="row">Teams · último envío <em class="push">Aceptado</em></p></article>
-</div></section><footer>Vista previa interactiva · Sin conexión al servidor <span class="push">Métricas simuladas · Capacidad actualizada diariamente</span></footer>
+<article class="kpi">Uso de CPU<strong>14 %</strong><small>4 vCPU · carga media 0,56</small><svg id="cpu"></svg></article>
+<article class="kpi">Memoria en uso<strong>37 %</strong><small>5,9 de 16 GiB</small><svg id="ram"></svg></article>
+<article class="kpi disk">Disco raíz /<strong class="status" id="root">21 %</strong><small id="free">55,3 GiB libres de 70 GiB</small><svg id="disk"></svg></article>
+<article class="kpi">Métricas procesadas<strong>126 /s</strong><small>7.648 ítems monitorizados</small><svg id="items"></svg></article>
+</div>
+<div class="grid two">
+<article><div class="row"><h2>Rendimiento del servidor</h2><span class="push blue legend">● CPU</span><em class="legend">● RAM</em><button id="hour" aria-pressed="true">1 h</button><button id="day" aria-pressed="false">24 h</button></div><svg class="graph" id="chart" aria-label="Uso de CPU y RAM en porcentaje"></svg></article>
+<article class="storage"><h2>Capacidad de almacenamiento</h2>
+<div class="row">Raíz / <b class="push status" id="used">14,7 / 70 GiB</b></div><div class="track"><div id="fill"></div></div>
+<div class="row">Usuarios /home <b class="push">3,3 / 120 GiB</b></div><div class="track"><div style="width:2.75%"></div></div>
+<div class="row">Logs de FortiAnalyzer <b class="push">112 KiB / 5 GB</b></div><div class="track"><div style="width:.003%"></div></div>
+<small id="limit">Raíz · aviso al 80 % y crítico al 90 %</small></article>
+</div>
+<div class="grid three">
+<article><h2>MariaDB · Base de Zabbix</h2><div class="row"><strong>2,3 GiB</strong><span class="push blue">+80 MiB/día</span></div><svg id="db" class="mini"></svg><small>Tamaño en disco · últimos 14 días</small><p>Housekeeper <b><em>Hace 12 min</em></b></p><p>Raíz al 80 % <b class="status" id="eta">En ≈ 423 días</b></p></article>
+<article><h2>Procesamiento de Zabbix</h2><p>Sondeo SNMP ocupado<b>18 %</b></p><p>Preprocesamiento ocupado<b>12 %</b></p><p>Caché de valores usada<b>34 %</b></p><p>Cola superior a 1 min<b><em>0 ítems</em></b></p><p>Ítems no soportados<b><em>0</em></b></p></article>
+<article><h2>Servicios e integraciones</h2><p>Zabbix Server y Agent 2<b><em>Activos</em></b></p><p>MariaDB y Apache<b><em>Activos</em></b></p><p>Último syslog recibido<b>Hace 32 s</b></p><p>Recolectores activos<b><em>3 de 3</em></b></p><p>Teams · último envío<b><em id="teams">Aceptado</em></b></p></article>
+</div>
+<footer>Rocky Linux 10 · Zabbix 8.0 · MariaDB 10.11<span class="push">Proyección según el crecimiento total de / · 100 MiB/día</span></footer>
 </main>
 <script>
 const el=id=>document.getElementById(id)
-for(let i=1;i<=9;i++)el('links').innerHTML+='<b>0'+i+'</b>'
-for(let j=0;j<2;j++){
-let pts=Array.from({length:61},(_,i)=>[40+i*11.5,i===60?(j?100:40):Math.round((j?100:53)+(j?4:11)*Math.sin(i*.47)+(j?3:7)*Math.cos(i*1.75)-(i%13===0?15:0))]).join(' L')
-el('plot').innerHTML+='<path d="M'+pts+' V123 H40Z" fill="url(#shade)"/><path d="M'+pts+'" fill="none" stroke="'+(j?'#48edc2':'#60bcff')+'" stroke-width="2.5"/>'
+function plot(id,sets,axes=false){
+ const svg=el(id),w=svg.clientWidth,h=svg.clientHeight,left=axes?42:0,right=axes?22:0,base=h-(axes?26:0)
+ let s=''
+ if(axes){
+ for(let i=0;i<=4;i++){
+ const y=base-(base-10)*i/4
+ s+='<path d="M42 '+y+'H'+(w-right)+'" stroke="#2b475d"/><text x="35" y="'+(y+4)+'" text-anchor="end" fill="#abc3d6" font-size="12">'+i*25+'%</text>'
+ }
+ const labels=day?['Ayer 10 h','16 h','22 h','04 h','10 h']:['09:00','09:15','09:30','09:45','10:00']
+ labels.forEach((v,i)=>{if(w>400||i%2===0)s+='<text x="'+(left+(w-left-right)*i/4)+'" y="'+(h-4)+'" text-anchor="middle" fill="#abc3d6" font-size="12">'+v+'</text>'})
+ }
+ sets.forEach(([a,c],i)=>{
+ let key=id+i,d=a.map((v,j)=>(left+(w-left-right)*j/(a.length-1))+','+(base-v*(base-(axes?10:2))/100)).join(' L')
+ s+='<defs><linearGradient id="'+key+'" x2="0" y2="1"><stop stop-color="'+c+'" stop-opacity=".34"/><stop offset="1" stop-color="'+c+'" stop-opacity=".01"/></linearGradient></defs><path d="M'+d+' V'+base+' H'+left+' Z" fill="url(#'+key+')"/><path d="M'+d+'" stroke="'+c+'" fill="none" stroke-width="2.2" stroke-linejoin="round"/>'
+ })
+ svg.innerHTML=s
 }
-el('toggle').onclick=()=>{let on=document.body.classList.toggle('alarm')
-for(let [id,a,b] of [['count','3','4'],['split','1 crítico · 2 avisos','2 críticos · 2 avisos'],['root','21 %','91 %'],['free','56 GiB libres de 70 GiB','6,3 GiB libres de 70 GiB'],['eta','en ≈ 420 días','Superado'],['state','● Operativo','● Disco crítico'],['toggle','Simular disco crítico','Restablecer vista']])el(id).textContent=on?b:a
-el('state').classList.toggle('red',on);el('fill').style.width=on?'91%':'21%'}
+let day=false,bad=false
+function draw(){
+ const blue='#63bfff',mint='#53eac2',seq=f=>Array.from({length:81},(_,i)=>f(i))
+ const cpu=seq(i=>i===80?14:14+5*Math.sin(i*.73)+4*Math.sin(i*2.84)+(i%(day?13:19)===6?36:0)+(day?9*Math.abs(Math.sin(i*.18)):0))
+ const ram=seq(i=>i===80?37:36+Math.sin(i*.87)+Math.cos(i*.4)+(i>26&&i<59?(day?12:5):0))
+ plot('chart',[[ram,mint],[cpu,blue]],true)
+ plot('cpu',[[cpu.slice(-24).map(n=>n*1.5),blue]])
+ plot('ram',[[ram.slice(-24).map(n=>n*3-65),mint]])
+ plot('items',[[seq(i=>47+14*Math.cos(i*.8)+21*Math.sin(i*1.2)).slice(-21),blue]])
+ plot('disk',[[bad?[16,17,17,18,19,20,27,55,71,82,91]:[16,17,17,18,19,19,20,20,21,21],bad?'#ff737c':mint]])
+ plot('db',[[ [10,18,19,27,32,38,39,51,55,68,69,79,85,95],blue]])
+}
+for(const id of ['hour','day'])el(id).onclick=()=>{day=id==='day';el('hour').setAttribute('aria-pressed',!day);el('day').setAttribute('aria-pressed',day);draw()}
+el('toggle').onclick=()=>{
+ bad=document.body.classList.toggle('bad')
+ for(const [id,a,b] of [['toggle','Simular disco crítico','Restablecer vista'],['state','● Plataforma operativa','▲ 1 problema crítico'],['message','Sin problemas activos','Disco raíz al 91 % · Riesgo de interrupción de MariaDB'],['info','Última comprobación hace 12 s','Activo desde hace 4 min'],['root','21 %','91 %'],['free','55,3 GiB libres de 70 GiB','6,3 GiB libres de 70 GiB'],['used','14,7 / 70 GiB','63,7 / 70 GiB'],['eta','En ≈ 423 días','Umbral superado'],['teams','Aceptado','Alerta aceptada']])el(id).textContent=bad?b:a
+ draw()
+}
+window.onresize=draw;draw()
 </script></html>
