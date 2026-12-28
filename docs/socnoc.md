@@ -1,4 +1,4 @@
-# ZabbixFGT · Centro de operaciones SOC + NOC 1.5.0
+# ZabbixFGT · Centro de operaciones SOC + NOC 1.6.0
 
 Widget para una pantalla de operaciones en Zabbix 8.0. La captura corresponde al módulo en modo quiosco, con 50 equipos simulados en un laboratorio. El paquete consulta los equipos seleccionados con los permisos de la sesión.
 
@@ -27,21 +27,21 @@ Pulsa una fila o una celda de la matriz para abrir el detalle. Los seis indicado
 El ejemplo instala el módulo y el recolector local. Para actualizar solo el módulo omite `--threats`. Los servicios de WAN y Teams se mantienen. El recolector requiere el receptor [FortiAnalyzer](../scripts/fortianalyzer-ips.py) del proyecto en el mismo servidor que PHP-FPM, grupo apache, Python 3 con SQLite, semanage y restorecon. Si encuentra un filtro anterior lo actualiza al perfil v3 ips,anomaly,waf con selección de acciones y reinicia rsyslog brevemente. En FortiAnalyzer mantén el reenvío UTM en formato clave=valor desde 192.168.1.125 hacia TCP 10514. El filtrado por IP presupone una red de confianza.
 
 
-Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/update-socnoc-1.5.0.sh) comprueba el paquete, respalda el módulo, renueva las fechas de los archivos, valida las 15 copias y recarga PHP-FPM. Si hay dos instalaciones o una versión desconocida se detiene antes de cambiar el módulo.
+Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/update-socnoc-1.6.0.sh) comprueba el paquete, respalda el módulo, renueva las fechas de los archivos, valida las 15 copias y recarga PHP-FPM. Si hay dos instalaciones o una versión desconocida se detiene antes de cambiar el módulo.
 
 ```bash
 (
   set -e
   cd "$(mktemp -d /root/zfg-update.XXXXXXXX)"
-  curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.5.0.sh
-  echo '78a22e06c6b465699ae2a2adc2962fdf005ecab807ed0e4ef259fe3352e4f68a  actualizar.sh' | sha256sum -c -
+  curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.6.0.sh
+  echo 'e1850efaecbac42030beeabf5e0a0cd66bef723e733817e43ba5c0d8972180d2  actualizar.sh' | sha256sum -c -
   bash actualizar.sh --threats
 )
 ```
 
 Escanea el directorio de módulos, verifica la versión y recarga sin caché. Si necesitas volver al widget anterior, copia el contenido de `anterior/` sobre el directorio del módulo, ejecuta restorecon y vuelve a escanear. Si tu PHP-FPM no comprueba cambios en disco, recarga su servicio en la ventana de mantenimiento.
 
-### Reparar el recolector 1.5.0
+### Reparar el recolector 1.6.0
 
 El instalador fija los archivos a revisiones verificadas de GitHub. Si se rechaza collector.py, conserva el archivo para diagnóstico y descarga de nuevo el instalador con la suma indicada arriba. Nunca omitas el control de integridad.
 
@@ -54,6 +54,14 @@ La primera migración reconstruye el resumen desde fortigate.log.1 y fortigate.l
 El temporizador zabbixfgt-ips-rotate.timer comprueba cada cinco minutos el umbral de 250 MiB. Al rotar, logrotate conserva ocho copias más el archivo activo, avisa a rsyslog para reabrir el destino y comprime a partir de la segunda copia. La más antigua sale al exceder ocho copias. Los 2250 MiB nominales sin compresión no son una cuota. Las ráfagas, los fallos de rotación y el espacio temporal durante la compresión pueden superar esa cifra. El respaldo en /home queda fuera de esta política. Comprueba el último resultado con `systemctl show zabbixfgt-ips-rotate.service -p Result -p ExecMainStatus`. Para aislar la base de datos usa un volumen dedicado o una cuota de proyecto XFS.
 
 ### Amenazas de seguridad
+
+![Detalle de ejemplo con datos simulados](blocks-1.6.png)
+
+Al ampliar, IPS bloqueados muestra los eventos UTM de subtipo ips con acción blocked, dropped o deny. Detected se cuenta aparte. La vista Por equipo mantiene IPS, anomalías y WAF. Cada fila agrupa coincidencias de equipo, firma, IP de origen, país, destino y acción, e indica la última hora observada y el número de registros. Sin nombre de firma se usa attackid si existe. Los datos ausentes se indican sin inferir ubicaciones.
+
+Se conservan hasta 20 000 bloqueos recientes del conjunto de dispositivos durante 24 h y se publican hasta 1000 grupos recientes en total. La cantidad con detalle puede ser inferior al contador. Al migrar desde el filtro v3 se recuperan hasta los últimos 32 MiB ya procesados de cada archivo sin comprimir, sin duplicar el total. El resumen local ahora incluye direcciones IP y firmas. Mantén el archivo fuera del directorio web y con permisos root:apache 0640. Los usuarios del panel con acceso a los equipos asociados podrán ver sus IP. Considera esto antes de mostrarlo en una pantalla pública.
+
+Para reiniciar solo Bloqueos IPS y el gráfico superior de IPS añade `--reset-ips` al comando `bash actualizar.sh --threats`. El marcador /var/lib/zfg-threats-public/ips-start afecta a todos los widgets SOC + NOC del frontend. El resumen inferior conserva sus 24 h. El periodo superior se amplía desde la marca hasta completar 24 h y luego vuelve automáticamente a la ventana móvil. Se omite el intervalo SNMP que cruza la marca. Al principio puede aparecer cero mientras se esperan dos muestras. Conservar o repetir la actualización sin la opción mantiene el origen temporal. Para deshacer el reinicio, mueve el marcador fuera del directorio. No se modifica el historial de Zabbix ni de FortiAnalyzer.
 
 La franja inferior resume mensajes de FortiAnalyzer por hora del evento (`eventtime` o fecha, hora y zona). Requiere `devid` igual a la serie de un único equipo seleccionado y autorizado en `system.hw.serialnumber`. Un secundario HA con otra serie puede quedar fuera. En entornos compartidos solo administradores de confianza deben poder cambiar el ítem de serie. La serie identifica el equipo y no autentica al remitente.
 
@@ -123,12 +131,12 @@ En el servidor del frontend con `/usr/share/zabbix/ui/modules`, ejecuta como roo
   set -e
   base=/usr/share/zabbix/ui/modules
   nombre=zabbixfgt_socnoc
-  zip=ZabbixFGT-SOC-NOC-1.5.0.zip
+  zip=ZabbixFGT-SOC-NOC-1.6.0.zip
   test -d "$base"
   if [ -e "$base/$nombre" ]; then echo 'El módulo ya existe. Se conserva sin cambios.'; exit 1; fi
   cd "$(mktemp -d /root/socnoc.XXXXXXXX)"
   curl -fL --retry 3 -o "$zip" "https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/$zip"
-  echo "25e70f421c807654ee40975881596a8250d6aeb4c22064c30596a6653a8cd9b1  $zip" | sha256sum -c -
+  echo "9d983abb904b2d1f5374a7b7000f23ed38b76656919ccc544cb9633f930596f9  $zip" | sha256sum -c -
   unzip -q "$zip"
   chmod -R u=rwX,go=rX "$nombre"
   mv -Tn "$nombre" "$base/$nombre"
