@@ -1,10 +1,16 @@
-# ZabbixFGT · Centro de operaciones SOC + NOC 1.6.0
+# ZabbixFGT · Centro de operaciones SOC + NOC 1.6.1
 
 Widget para una pantalla de operaciones en Zabbix 8.0. La captura corresponde al módulo en modo quiosco, con 50 equipos simulados en un laboratorio. El paquete consulta los equipos seleccionados con los permisos de la sesión.
 
-![Vista de laboratorio con 50 equipos y tres problemas](threats-1.5.png)
+![Vista de laboratorio con 50 equipos y tres problemas](socnoc-1.6.1.png)
 
 Para actualizar desde 1.0.0 y conocer los criterios de agrupación, consulta la [guía VPN](vpn-3.1.md).
+
+## Cambios en 1.6.1
+
+El estado de los FortiGate ocupa todo el ancho de la segunda fila. Se retiró el gráfico circular de severidad y se dejaron de solicitar las cinco series históricas de detecciones por gravedad. Para actualizar únicamente el widget desde 1.6.0 usa el instalador sin argumentos. Se conservan el recolector, el momento del reinicio IPS y el historial de Zabbix.
+
+Solo detección cuenta registros de FortiAnalyzer de tipo utm y subtipo ips con acción detected. Una firma repetida puede generar varios registros. Los contadores SNMP de severidad siguen en la plantilla y pueden incluir detecciones bloqueadas.
 
 ## Listas de alertas
 
@@ -27,21 +33,21 @@ Pulsa una fila o una celda de la matriz para abrir el detalle. Los seis indicado
 El ejemplo instala el módulo y el recolector local. Para actualizar solo el módulo omite `--threats`. Los servicios de WAN y Teams se mantienen. El recolector requiere el receptor [FortiAnalyzer](../scripts/fortianalyzer-ips.py) del proyecto en el mismo servidor que PHP-FPM, grupo apache, Python 3 con SQLite, semanage y restorecon. Si encuentra un filtro anterior lo actualiza al perfil v3 ips,anomaly,waf con selección de acciones y reinicia rsyslog brevemente. En FortiAnalyzer mantén el reenvío UTM en formato clave=valor desde 192.168.1.125 hacia TCP 10514. El filtrado por IP presupone una red de confianza.
 
 
-Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/update-socnoc-1.6.0.sh) comprueba el paquete, respalda el módulo, renueva las fechas de los archivos, valida las 15 copias y recarga PHP-FPM. Si hay dos instalaciones o una versión desconocida se detiene antes de cambiar el módulo.
+Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/update-socnoc-1.6.1.sh) comprueba el paquete, respalda el módulo, renueva las fechas de los archivos, valida las 15 copias y recarga PHP-FPM. Si hay dos instalaciones o una versión desconocida se detiene antes de cambiar el módulo.
 
 ```bash
 (
   set -e
   cd "$(mktemp -d /root/zfg-update.XXXXXXXX)"
-  curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.6.0.sh
-  echo 'e1850efaecbac42030beeabf5e0a0cd66bef723e733817e43ba5c0d8972180d2  actualizar.sh' | sha256sum -c -
+  curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.6.1.sh
+  echo 'f3d0daaf4e4b48beae71726cacf27dd7b8a1895b6e07ff69f48b0f3249741d1a  actualizar.sh' | sha256sum -c -
   bash actualizar.sh --threats
 )
 ```
 
 Escanea el directorio de módulos, verifica la versión y recarga sin caché. Si necesitas volver al widget anterior, copia el contenido de `anterior/` sobre el directorio del módulo, ejecuta restorecon y vuelve a escanear. Si tu PHP-FPM no comprueba cambios en disco, recarga su servicio en la ventana de mantenimiento.
 
-### Reparar el recolector 1.6.0
+### Reparar el recolector 1.6.1
 
 El instalador fija los archivos a revisiones verificadas de GitHub. Si se rechaza collector.py, conserva el archivo para diagnóstico y descarga de nuevo el instalador con la suma indicada arriba. Nunca omitas el control de integridad.
 
@@ -61,11 +67,11 @@ Al ampliar, IPS bloqueados muestra los eventos UTM de subtipo ips con acción bl
 
 Se conservan hasta 20 000 bloqueos recientes del conjunto de dispositivos durante 24 h y se publican hasta 1000 grupos recientes en total. La cantidad con detalle puede ser inferior al contador. Al migrar desde el filtro v3 se recuperan hasta los últimos 32 MiB ya procesados de cada archivo sin comprimir, sin duplicar el total. El resumen local ahora incluye direcciones IP y firmas. Mantén el archivo fuera del directorio web y con permisos root:apache 0640. Los usuarios del panel con acceso a los equipos asociados podrán ver sus IP. Considera esto antes de mostrarlo en una pantalla pública.
 
-Para reiniciar solo Bloqueos IPS y el gráfico superior de IPS añade `--reset-ips` al comando `bash actualizar.sh --threats`. El marcador /var/lib/zfg-threats-public/ips-start afecta a todos los widgets SOC + NOC del frontend. El resumen inferior conserva sus 24 h. El periodo superior se amplía desde la marca hasta completar 24 h y luego vuelve automáticamente a la ventana móvil. Se omite el intervalo SNMP que cruza la marca. Al principio puede aparecer cero mientras se esperan dos muestras. Conservar o repetir la actualización sin la opción mantiene el origen temporal. Para deshacer el reinicio, mueve el marcador fuera del directorio. No se modifica el historial de Zabbix ni de FortiAnalyzer.
+Para reiniciar solo la tarjeta Bloqueos IPS añade `--reset-ips` al comando `bash actualizar.sh --threats`. El marcador /var/lib/zfg-threats-public/ips-start afecta a todos los widgets SOC + NOC del frontend. El resumen inferior conserva sus 24 h. El periodo superior se amplía desde la marca hasta completar 24 h y luego vuelve automáticamente a la ventana móvil. Se omite el intervalo SNMP que cruza la marca. Al principio puede aparecer cero mientras se esperan dos muestras. Conservar o repetir la actualización sin la opción mantiene el origen temporal. Para deshacer el reinicio, mueve el marcador fuera del directorio. No se modifica el historial de Zabbix ni de FortiAnalyzer.
 
 La franja inferior resume mensajes de FortiAnalyzer por hora del evento (`eventtime` o fecha, hora y zona). Requiere `devid` igual a la serie de un único equipo seleccionado y autorizado en `system.hw.serialnumber`. Un secundario HA con otra serie puede quedar fuera. En entornos compartidos solo administradores de confianza deben poder cambiar el ítem de serie. La serie identifica el equipo y no autentica al remitente.
 
-El detalle ordena los equipos por eventos críticos y volumen. Los bloqueos y detecciones corresponden solo a IPS. El filtro v3 de rsyslog y el recolector aceptan únicamente detected, blocked, dropped y deny, sin distinguir mayúsculas. Las tres últimas se agrupan como bloqueo en IPS. Los campos heredados de reset y otras acciones quedan a cero. WAF y anomaly cuentan mensajes, no incidentes únicos. Críticos es un subconjunto con severity=critical. Países cuenta orígenes distintos conocidos. Sedes usa la macro `{$FGT.SITE}` o el equipo si falta. No sumes estas cifras a la gráfica IPS, que conserva sus fuentes originales.
+El detalle ordena los equipos por eventos críticos y volumen. Los bloqueos y detecciones corresponden solo a IPS. El filtro v3 de rsyslog y el recolector aceptan únicamente detected, blocked, dropped y deny, sin distinguir mayúsculas. Las tres últimas se agrupan como bloqueo en IPS. Los campos heredados de reset y otras acciones quedan a cero. WAF y anomaly cuentan mensajes, no incidentes únicos. Críticos es un subconjunto con severity=critical. Países cuenta orígenes distintos conocidos. Sedes usa la macro `{$FGT.SITE}` o el equipo si falta. No sumes estas cifras a la tarjeta de bloqueos IPS, que conserva sus fuentes originales.
 
 Cada minuto el servicio lee hasta 64 MiB entre fortigate.log.1 y fortigate.log y guarda posiciones locales en /var/lib/zfg-threats. No importa el respaldo ni los comprimidos. Reenvíos duplicados pueden contar dos veces. Un atraso que supere la rotación puede causar pérdidas. El resumen en /var/lib/zfg-threats-public/summary.json contiene datos agregados por serie y caduca a los tres minutos. Las rayas indican falta de observaciones asociadas. El primer día, los retrasos detectados, los descartes por formato y las series sin asociar pueden producir cobertura parcial. La ejecución del temporizador no garantiza la entrega desde FortiAnalyzer.
 
@@ -131,12 +137,12 @@ En el servidor del frontend con `/usr/share/zabbix/ui/modules`, ejecuta como roo
   set -e
   base=/usr/share/zabbix/ui/modules
   nombre=zabbixfgt_socnoc
-  zip=ZabbixFGT-SOC-NOC-1.6.0.zip
+  zip=ZabbixFGT-SOC-NOC-1.6.1.zip
   test -d "$base"
   if [ -e "$base/$nombre" ]; then echo 'El módulo ya existe. Se conserva sin cambios.'; exit 1; fi
   cd "$(mktemp -d /root/socnoc.XXXXXXXX)"
   curl -fL --retry 3 -o "$zip" "https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/dist/$zip"
-  echo "9d983abb904b2d1f5374a7b7000f23ed38b76656919ccc544cb9633f930596f9  $zip" | sha256sum -c -
+  echo "5b6d80db844b8a54e7650ab0033f20f211ed0639fdb44714acc398575f4b85ca  $zip" | sha256sum -c -
   unzip -q "$zip"
   chmod -R u=rwX,go=rX "$nombre"
   mv -Tn "$nombre" "$base/$nombre"
@@ -160,7 +166,7 @@ Para retirar la vista, elimina el widget del dashboard y deshabilita solo este m
 - **HA** reconoce el modo individual (1), activo-activo (2) o activo-pasivo (3) mediante `ha.mode[fgHaSystemMode.0]`. Se admiten hasta 26 h para el modo por el intervalo de descarte de valores sin cambios de la plantilla oficial. Solo 2 y 3 activan la evaluación de sincronización. El modo individual muestra **Individual · HA no aplica**. Un modo ausente, inválido o vencido queda como **Sin información**. Ninguno de estos casos genera aviso por sí solo. Los eventos basados exclusivamente en claves HA reconocidas quedan fuera del panel para equipos sin clúster confirmado. El detalle informa cuántos se omitieron. Se mantienen los eventos mixtos y los demás fallos. El módulo no reconoce, cierra ni cambia los triggers de Zabbix.
 - **WAN** combina interfaces por nombre, miembros SD-WAN y las macros de host `{$FGT.WAN}`, `{$FGT.WAN.*}` y `{$FGT.EXCLUDE}`. Excluye puertos administrativamente apagados. Una alternativa disponible no confirma que haya recibido el tráfico. La gráfica promedia cada interfaz por minuto y suma las lecturas disponibles. Muestra huecos y señala cobertura parcial si faltan muestras.
 - **VPN** agrupa selectores por equipo, VDOM configurado y fase 1. Lee `zfg.vpn.phase[índice]` o la asociación del host `{$FGT.VPN.PHASE1:"selector"}` y, si corresponde, `{$FGT.VPN.VDOM:"índice"}`. Una fase 2 activa sin contradicción de IKE permite contar el grupo como operativo. Para confirmar caída se exige una lectura IKE reciente e inequívoca en 0 y todas las fases 2 observadas abajo. Sin IKE, un grupo sin selectores activos queda pendiente. Los selectores sin asociación se indican aparte. Los problemas de triggers de fase 2 se siguen mostrando como eventos de Zabbix.
-- **IPS** usa los eventos de `zfg.security.syslog` y `zfg.security.faz` de las últimas 24 horas cuando existen. Separa bloqueos, detecciones y reset con el lector de [Security](security.md). Se marcan muestras parciales si faltan fuentes configuradas, hay registros inválidos o se alcanza el límite de lectura de hasta 10.000 registros (50 páginas, menos si hay empates de tiempo o más de 200 registros en un segundo). Una fuente configurada no garantiza recepción continua. Sin eventos utilizables, estima los bloqueos y la distribución por gravedad usando tendencias horarias ponderadas por el número de muestras y la cadencia, con histórico en las horas parciales y la última hora completa. Si faltan tendencias, la cobertura disminuye. El símbolo ≈ identifica estimaciones. Una raya indica ausencia de datos. Los dos métodos se presentan por separado para evitar contar dos veces.
+- **IPS** usa los eventos de `zfg.security.syslog` y `zfg.security.faz` de las últimas 24 horas cuando existen. Identifica los bloqueos con el lector de [Security](security.md). Se marcan muestras parciales si faltan fuentes configuradas, hay registros inválidos o se alcanza el límite de lectura de hasta 10.000 registros (50 páginas, menos si hay empates de tiempo o más de 200 registros en un segundo). Una fuente configurada no garantiza recepción continua. Sin eventos utilizables, estima los bloqueos usando tendencias horarias ponderadas por el número de muestras y la cadencia, con histórico en las horas parciales y la última hora completa. Si faltan tendencias, la cobertura disminuye. El símbolo ≈ identifica estimaciones. Una raya indica ausencia de datos. Los dos métodos se presentan por separado para evitar contar dos veces.
 - **Diagnóstico**. Si faltan métricas, revisa Últimos datos, los maestros y las reglas de descubrimiento. La vista no reactiva ítems ni sustituye la recolección. Para instalaciones grandes, revisa el tiempo de carga y el consumo del frontend con tu selección y aumenta el intervalo si es necesario.
 
 ## Construcción

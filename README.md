@@ -2,9 +2,9 @@
 
 [Protección de disco para FortiAnalyzer · 5 GB y alertas de Teams](docs/faz-disk.md)
 
-## SOC + NOC 1.6.0 · Bloqueos IPS de FortiAnalyzer
+## SOC + NOC 1.6.1 · Estado de los FortiGate a todo el ancho
 
-[Actualización y requisitos](docs/socnoc.md#actualización) · [Vista con datos simulados](docs/blocks-1.6.png). El recolector opcional para Rocky Linux resume IPS, anomalías y WAF de FortiAnalyzer en las últimas 24 horas. Abre la franja para consultar los equipos afectados.
+[Actualización y requisitos](docs/socnoc.md#actualización) · [Vista con datos simulados](docs/socnoc-1.6.1.png). El recolector opcional para Rocky Linux resume IPS, anomalías y WAF de FortiAnalyzer en las últimas 24 horas. Abre la franja para consultar los equipos afectados.
 
 ## IPS de 24 h y alertas de ISP · Plantillas 3.3.0 y SOC + NOC 1.4.2
 
