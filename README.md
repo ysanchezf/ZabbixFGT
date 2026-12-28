@@ -1,5 +1,7 @@
 # ZabbixFGT Enterprise – SNMP Edition
 
+[Protección de disco para FortiAnalyzer · 5 GB y alertas de Teams](docs/faz-disk.md)
+
 ## SOC + NOC 1.5.0 · Amenazas de seguridad
 
 [Actualización y requisitos](docs/socnoc.md#actualización) · [Vista con datos simulados](docs/threats-1.5.png). El recolector opcional para Rocky Linux resume IPS, anomalías y WAF de FortiAnalyzer en las últimas 24 horas. Abre la franja para consultar los equipos afectados.
