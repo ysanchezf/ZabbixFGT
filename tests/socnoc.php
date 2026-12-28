@@ -163,8 +163,8 @@ $block=['ts'=>NOW-10,'attack'=>'Signature','src'=>'192.0.2.3','country'=>'Test',
 $feed['devices']['FGT001']['blocks']=[$block,['ts'=>NOW-86401]+$block,['action'=>'detected']+$block];
 $feed['devices']['FGT002']['blocks']=[['attack'=>'Private']+$block];
 $selected=$select($feed,[$serial,['hostid'=>2,'lastvalue'=>'FGT002']+$serial],[1=>true]);
-check($selected['blocks']===[['id'=>'1']+$block],'Filter block details by device, action and time');
-check(!$select($feed,[$serial,['hostid'=>2]+$serial],[1=>true,2=>true])['blocks'],'Exclude ambiguous IP details');
+check(count($selected['signals'])===1 && $selected['signals'][0]['attack']==='Signature','Filter block details by device, action and time');
+check(!$select($feed,[$serial,['hostid'=>2]+$serial],[1=>true,2=>true])['signals'],'Exclude ambiguous IP details');
 $counter=['itemid'=>5,'key_'=>Series::BLOCKED,'value_type'=>0,'delay'=>'1m'];
 foreach ([0=>0,60=>0,100=>120] as $age=>$count) {
     $s=new Series(NOW,NOW-$age);
@@ -175,3 +175,9 @@ foreach ([0=>0,60=>0,100=>120] as $age=>$count) {
     check($result['ips']['blocked']==$count && !isset($result['ips']['parts']) &&
         $result['lines']['in'][59]===12.0,'Reset only IPS and exclude crossing samples');
 }
+$signal=['times'=>[NOW-86401,NOW-3,NOW-1,NOW+5],'kind'=>'waf','action'=>'detected','severity'=>'high',
+    'extra'=>['httpmethod'=>'GET','secret'=>'never']] + $block;
+$feed['devices']['FGT001']['signals']=[$signal,['action'=>'monitor']+$signal,['kind'=>'dns']+$signal];
+$selected=$select($feed,[$serial],[1=>true]);
+check(count($selected['signals'])===1 && $selected['signals'][0]['times']===[NOW-3,NOW-1] &&
+    $selected['signals'][0]['extra']===['httpmethod'=>'GET'],'Only authorized and in-window WAF fields');

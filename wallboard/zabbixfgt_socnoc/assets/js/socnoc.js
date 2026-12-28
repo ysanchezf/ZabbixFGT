@@ -45,6 +45,11 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 	}
 
 	setContents(response) {
+		const oldList=this.#root?.querySelector('.zx-scroll');
+		const offset=oldList?.scrollTop||0;
+		const field=this.#root?.querySelector('[data-filter]:focus');
+		const control=this.#root?.querySelector('[data-sec]:focus')?.dataset.sec;
+		const selection=field?.selectionStart;
 		const position=this.#root?.querySelector('.zw-alerts .zw-scroll')?.scrollTop || 0;
 		super.setContents(response);
 		this.#root = this._body.querySelector('.zwn');
@@ -55,10 +60,40 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			this.#root.innerHTML = `<div class="zw-blank">${this.#esc(this.#board?.error || 'Sin datos disponibles')}</div>`;
 			return;
 		}
+		this.#root.oninput=e=>{
+			if (e.target.dataset.filter==='q') {
+				this.#filters.q=e.target.value;
+				this.#refreshExplorer(true);
+			}
+		};
+		this.#root.onchange=e=>{
+			const k=e.target.dataset.filter;
+			if (!k||k==='q') return;
+			this.#filters[k]=e.target.value;
+			this.#refreshExplorer();
+		};
 		this.#root.onclick = e=>{
 			if (e.target.closest('[data-close]') || e.target.matches('.zw-overlay')) return this.#close();
 			const b=e.target.closest('button');
 			if (!b) return;
+			if (b.dataset.open==='threats') {
+				this.#expanded=true;
+				if (!this.#board.threats?.signals?.some(r=>r.kind==='ips'&&r.action!=='detected') && this.#tab==='blocked') {
+					const first=this.#board.threats?.signals?.[0];
+					if (first) this.#tab=first.kind==='ips'?'detected':first.kind;
+				}
+				this.#render();
+				this.#root.querySelector('[data-sec="exit"]').focus({preventScroll:true});
+				this.#root.querySelector('.zw-explorer').scrollIntoView({block:'nearest'});
+				return;
+			}
+			if (b.dataset.sec) return this.#security(b.dataset.sec);
+			if (b.dataset.hit!==undefined) {
+				const r=this.#threatRows[Number(b.dataset.hit)];
+				this.#hit=JSON.stringify([r.id,r.kind,r.attack,r.src,r.country,r.dst,r.action,r.severity,r.extra]);
+				this.#refreshExplorer();
+				return;
+			}
 			if (b.dataset.page) {
 				this.#page+=Number(b.dataset.page);
 				this.#render();
@@ -71,6 +106,10 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			}
 		};
 		this.#root.onkeydown = e=>{
+			if (e.key==='Escape' && this.#expanded && !this.#selected) {
+				e.stopPropagation();
+				return this.#security(this.#hit?'back':'exit');
+			}
 			if (e.key==='Escape' && this.#selected) {
 				e.stopPropagation();
 				this.#close();
@@ -79,6 +118,14 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 		this.#render();
 		const list=this.#root.querySelector('.zw-alerts .zw-scroll');
 		if (list) list.scrollTop=position;
+		const updated=this.#root.querySelector('.zx-scroll');
+		if (updated) updated.scrollTop=offset;
+		if (control) this.#root.querySelector('[data-sec="'+control+'"]')?.focus({preventScroll:true});
+		if (field) {
+			const next=this.#root.querySelector('[data-filter="'+field.dataset.filter+'"]');
+			next?.focus({preventScroll:true});
+			if (selection!=null) next?.setSelectionRange(selection,selection);
+		}
 	}
 
 	#icon(name) {
@@ -244,15 +291,156 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 	}
 
 
+	#expanded=false;
+	#tab='blocked';
+	#filters={hours:'24'};
+	#stats=false;
+	#hit=null;
+	#threatRows=[];
+	#security(action) {
+		if (action==='exit') {
+			this.#expanded=false;
+			this.#hit=null;
+			this.#render();
+			this.#root.querySelector('.zw-threats')?.focus({preventScroll:true});
+			return;
+		}
+		if (action==='stats') this.#stats=!this.#stats;
+		else if (action==='clear') this.#filters={hours:'24'};
+		else if (action==='back') this.#hit=null;
+		else {
+			this.#tab=action;
+			this.#stats=false;
+		}
+		this.#hit=null;
+		this.#refreshExplorer();
+	}
+
+	#refreshExplorer(keepSearch=false) {
+		const panel=this.#root.querySelector('.zw-explorer');
+		if (!panel) return;
+		const cursor=panel.querySelector('input')?.selectionStart;
+		const active=panel.querySelector(':focus')?.dataset;
+		panel.innerHTML=this.#explorer();
+		if (!keepSearch) {
+			const target=active?.filter?'[data-filter="'+active.filter+'"]':active?.sec?'[data-sec="'+active.sec+'"]':'[data-sec="back"]';
+			(panel.querySelector(target)||panel.querySelector('[aria-pressed=true]')||panel.querySelector('[data-sec=exit]'))?.focus({preventScroll:true});
+		}
+		if (keepSearch) {
+			const field=panel.querySelector('input');
+			field?.focus({preventScroll:true});
+			if (field && cursor!=null) field.setSelectionRange(cursor,cursor);
+		}
+	}
+
+	#explorer() {
+		const t=this.#board.threats, f=this.#filters, esc=v=>this.#esc(v), num=v=>this.#num(v);
+		const head=`<div class="zx-heading"><h3>Amenazas de seguridad · ${f.hours} h</h3>
+			<small>FortiAnalyzer ${t?'· '+this.#time(t.time):''}</small>
+			<button type="button" data-sec="stats">${this.#stats?'Ver registros':'Estadísticas'}</button>
+			<button type="button" data-sec="exit">Cerrar ×</button></div>`;
+		if (!t) return head+'<div class="zw-empty">Sin resumen reciente. Revise el recolector zfg-threats.</div>';
+		const hosts=new Map(this.#board.hosts.map(h=>[h.id,h.name]));
+		const sev={critical:'Crítica',high:'Alta',medium:'Media',low:'Baja',info:'Información',informational:'Información',unknown:'Sin clasificar'};
+		const options=(key,label,items)=>`<select data-filter="${key}" aria-label="${label}">${[['',label],...items].map(([k,v])=>
+			`<option value="${esc(k)}"${f[key]===k?' selected':''}>${esc(v)}</option>`).join('')}</select>`;
+		const all=t.signals||[];
+		const unique=k=>[...new Set(all.map(b=>b[k]).filter(Boolean).concat(f[k]?[f[k]]:[]))].sort().map(v=>[v,sev[v]||v]);
+		const filters=`<div class="zx-filters"><input type="search" autocomplete="off" data-filter="q" aria-label="Buscar ataque o IP" placeholder="Buscar ataque, sede o IP" value="${esc(f.q)}">
+			${options('id','FortiGate',[...hosts])}${options('country','País',unique('country'))}
+			${options('severity','Severidad',unique('severity'))}${options('action','Acción',unique('action'))}
+			<select data-filter="hours" aria-label="Periodo">${['1','6','12','24'].map(h=>`<option value="${h}"${f.hours===h?' selected':''}>${h==='1'?'Última hora':'Últimas '+h+' h'}</option>`).join('')}</select>
+			<button type="button" data-sec="clear" title="Limpiar filtros">Limpiar</button></div>`;
+		const counts={blocked:0,detected:0,anomaly:0,waf:0}, rows=[], devices=new Map();
+		const q=(f.q||'').trim().toLowerCase(), cutoff=this.#board.now-Number(f.hours)*3600;
+		let available=0;
+		for (const b of all) {
+			if (!hosts.has(b.id)) continue;
+			available+=b.times.length;
+			if (['id','country','severity','action'].some(k=>f[k]&&b[k]!==f[k])) continue;
+			const host=hosts.get(b.id);
+			if (q && ![b.attack,b.src,b.dst,b.site,host,b.extra?.hostname].join(' ').toLowerCase().includes(q)) continue;
+			const times=b.times.filter(ts=>ts>cutoff&&ts<=this.#board.now), n=times.length;
+			if (!n) continue;
+			const tab=b.kind==='ips'?(b.action==='detected'?'detected':'blocked'):b.kind;
+			counts[tab]+=n;
+			const device=devices.get(b.id)||{id:b.id,host,site:b.site,blocked:0,detected:0,anomaly:0,waf:0,n:0};
+			device[tab]+=n;
+			device.n+=n;
+			devices.set(b.id,device);
+			if (this.#tab===tab||this.#tab==='devices') rows.push({...b,host,times,n,ts:times.at(-1)});
+		}
+		rows.sort((a,b)=>b.ts-a.ts);
+		this.#threatRows=rows;
+		counts.devices=devices.size;
+		const labels={blocked:'IPS bloqueados',detected:'IPS detectados',anomaly:'Anomalías',waf:'WAF',devices:'Por FortiGate'};
+		const tabs=`<div class="zx-tabs">${Object.entries(labels).map(([k,v])=>`<button type="button" data-sec="${k}" aria-pressed="${k===this.#tab}">${v} <b>${num(counts[k])}</b></button>`).join('')}</div>`;
+		const total=t.ips+t.waf+t.anomaly;
+		const partial=t.partial||available<total;
+		const stamp=ts=>new Date(ts*1000).toLocaleString('es-DO',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+		const foot=`<div class="zx-foot"><span>${this.#tab==='devices'?devices.size+' equipos':rows.length+' grupos'} · ${partial?'Cobertura parcial':'Detalle disponible'} · ${num(available)} de ${num(total)} eventos en 24 h</span><span>${t.mapped}/${hosts.size} equipos asociados</span></div>`;
+		const key=r=>JSON.stringify([r.id,r.kind,r.attack,r.src,r.country,r.dst,r.action,r.severity,r.extra]);
+		const hit=this.#hit && rows.find(r=>key(r)===this.#hit);
+		if (hit) {
+			const fields={'FortiGate':hit.host,'Localidad':hit.site,'Ataque':hit.attack,'Acción':hit.action,
+				'Severidad':sev[hit.severity]||hit.severity,'IP origen':hit.src,'País':hit.country,'IP destino':hit.dst,
+				'Primera detección':stamp(hit.times[0]),'Última detección':stamp(hit.ts),'Eventos':num(hit.n)};
+			for (const [k,label] of Object.entries({signature:'ID de firma',proto:'Protocolo',dstport:'Puerto destino',
+				policyid:'Política',profile:'Perfil',threshold:'Umbral',rate:'Tasa',httpmethod:'Método HTTP',hostname:'Dominio',path:'Ruta'})) {
+				if (hit.extra?.[k]) fields[label]=hit.extra[k];
+			}
+			return head+tabs+`<button class="zx-back" type="button" data-sec="back">‹ Volver a registros</button><div class="zx-details">${Object.entries(fields).map(([k,v])=>`<div>${k}<b>${esc(v||'—')}</b></div>`).join('')}</div>`+foot;
+		}
+		this.#hit=null;
+		const prefix=head+tabs+filters;
+		if (!rows.length) return prefix+`<div class="zw-empty">${!t.signals?'Actualice el recolector a 1.7.0.':!t.mapped?'Sin equipos asociados por serie.':'Sin registros disponibles para esta selección.'}</div>`+foot;
+		if (this.#stats) return prefix+this.#analytics(rows)+foot;
+		const fleet=this.#tab==='devices';
+		const headings=fleet?['FortiGate','Localidad','Bloqueos IPS','Solo detección','Anomalías','WAF','Eventos']:
+			['Hora','FortiGate',this.#tab==='waf'?'Firma WAF':this.#tab==='anomaly'?'Anomalía':'Ataque IPS','IP origen','País','IP destino','Severidad','Acción','Eventos'];
+		const cell=v=>`<span title="${esc(v)}">${esc(v||'—')}</span>`;
+		const body=fleet?[...devices.values()].sort((a,b)=>b.n-a.n).map(h=>
+			`<button type="button" class="zx-row" data-open="device-${esc(h.id)}">${cell(h.host)}${cell(h.site)}${[h.blocked,h.detected,h.anomaly,h.waf,h.n].map(v=>cell(num(v))).join('')}</button>`):
+			rows.map((r,i)=>`<button type="button" class="zx-row" data-hit="${i}">
+			<span title="${esc(stamp(r.ts))}">${this.#time(r.ts,true)}</span>${[r.host,r.attack,r.src,r.country,r.dst,sev[r.severity]||r.severity].map(cell).join('')}
+			<span><b class="${r.action==='detected'?'zx-detect':'zx-block'}">${esc(r.action)}</b></span><span>${num(r.n)}</span></button>`);
+		return prefix+`<div class="zx-table${fleet?' zx-devices':''}"><div class="zx-columns">${headings.map(cell).join('')}</div>
+			<div class="zx-scroll" tabindex="0" aria-label="${labels[this.#tab]}">${body.join('')}</div></div>`+foot;
+	}
+
+	#analytics(rows) {
+		const esc=v=>this.#esc(v), num=v=>this.#num(v);
+		const sum=fn=>rows.reduce((n,r)=>n+(fn(r)?r.n:0),0);
+		const distinct=k=>new Set(rows.map(r=>r[k]).filter(Boolean)).size;
+		const values={'Eventos':sum(()=>true),'Bloqueados':sum(r=>r.action!=='detected'),'Detectados':sum(r=>r.action==='detected'),
+			'Críticos':sum(r=>r.severity==='critical'),'IP origen':distinct('src'),'Países':distinct('country'),'FortiGate':distinct('id')};
+		const metrics=Object.entries(values).map(([k,v])=>`<span>${k} <b>${num(v)}</b></span>`).join('');
+		const rank=(k,label)=>{
+			const totals=new Map();
+			for (const r of rows) {
+				const name=r[k]||(k==='site'?r.host:'');
+				if (name) totals.set(name,(totals.get(name)||0)+r.n);
+			}
+			const groups=[...totals].sort((a,b)=>b[1]-a[1]).slice(0,5);
+			return `<div><b>${label}</b>${groups.map(([v,n])=>`<div class="zx-bar" style="--w:${100*n/groups[0][1]}%"><span title="${esc(v)}">${esc(v)}</span><b>${num(n)}</b></div>`).join('')||'<p>Sin datos</p>'}</div>`;
+		};
+		const bins=Array(Number(this.#filters.hours)).fill(0);
+		for (const r of rows) for (const ts of r.times) bins[bins.length-1-Math.floor((this.#board.now-ts)/3600)]++;
+		const chart=bins.map((n,i)=>`<i title="${this.#time(this.#board.now-3600*(bins.length-i))} · ${n}" style="height:${100*n/Math.max(1,...bins)}%"></i>`).join('');
+		return `<div class="zx-metrics">${metrics}</div><div class="zx-ranks">${rank('attack','Ataques')+rank('src','IP de origen')+rank('country','Países')+rank('site','Localidades')+rank('dst','Destinos')}
+			<div><b>Eventos por hora</b><div class="zx-bars">${chart}</div><small>${this.#time(this.#board.now-3600*bins.length)} – ${this.#time(this.#board.now)} · Máx. ${num(Math.max(...bins))}</small></div></div>`;
+	}
+
+
 	#render() {
 		const d=this.#board;
 		const fresh=d.hosts.filter(h=>h.fresh).length;
-		this.#root.innerHTML=`<div class="zw-board">
+		this.#root.innerHTML=`<div class="zw-board${this.#expanded?' zw-wide':''}">
 			<div class="zw-top"><span class="zw-brand">${this.#icon('brand')} ZabbixFGT</span><h2>Centro de operaciones</h2><span class="zw-tag">SOC + NOC</span>
 			<span class="zw-count">${d.hosts.length} FortiGate</span><time class="zw-clock"></time></div>
 			<div class="zw-kpis">${this.#totals()}</div>
 			<div class="zw-panes">${this.#chart()}${this.#problems()}${this.#fleet()}</div>
-			${this.#threats()}
+			${this.#expanded?`<section class="zw-explorer">${this.#explorer()}</section>`:this.#threats()}
 			<div class="zw-bottom"><span class="zw-key zw-${fresh===d.hosts.length?'ok':'unknown'}"><i></i>SNMP · ${fresh}/${d.hosts.length} con datos</span>
 				<span>${d.partial?'Consulta incompleta': 'VPN agrupadas por fase 1'}</span><span class="zw-refresh"></span></div>
 		</div>`;
@@ -326,38 +514,6 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 				+(d.issues?.length?' · '+d.issues.length:'');
 			content=d.issues?.map(p=>this.#issue(p)).join('')||(d.issues?'Sin eventos abiertos en Zabbix':'Consulta no disponible');
 		}
-		else if (kind==='threats') {
-			compact=true;
-			title='Amenazas de seguridad · 24 h';
-			const t=d.threats;
-			if (!t) content='Sin resumen reciente. Compruebe el temporizador zfg-threats, los permisos de lectura y el reloj del servidor.';
-			else {
-				const blocks=t.blocks||[], devices=id==='devices'||(!t.blocks && id!=='blocks');
-				const owners=new Map(d.hosts.map(h=>[h.id,h.name]));
-				const count=blocks.reduce((n,b)=>n+b.n,0);
-				listLabel=devices?'Amenazas por equipo':'Ataques IPS bloqueados';
-				summary=`<div class="zw-switch"><button type="button" data-open="threats-blocks" aria-pressed="${!devices}">IPS bloqueados · ${this.#num(t.blocked)}</button>
-					<button type="button" data-open="threats-devices" aria-pressed="${devices}">Por equipo · ${t.rows.length}</button></div>
-					<p class="zw-origin">FortiAnalyzer · ${this.#time(t.time)} · ${t.mapped}/${d.hosts.length} equipos asociados${t.partial?' · Cobertura parcial':''}
-					${devices?'':`<br>${this.#num(count)} de ${this.#num(t.blocked)} bloqueos con detalle · Agrupados por equipo, ataque, origen, destino y acción.${count<t.blocked?' Detalle parcial.':''}`}</p>`;
-				if (!devices) {
-					content=blocks.map(b=>{
-						const when=new Date(b.ts*1000).toLocaleString('es-DO',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
-						return `<div class="zw-hit"><div><b>${esc(owners.get(b.id))}</b><small>${esc(when)}</small></div>
-							<div><strong>${esc(b.attack||'Firma sin nombre')}</strong><small>${this.#num(b.n)} ${b.n===1?'evento':'eventos'}</small></div>
-							<div><small>Origen · ${esc(b.country||'País desconocido')}</small>${esc(b.src||'—')}</div>
-							<div><small>Destino</small>${esc(b.dst||'—')}</div>
-							<b class="zw-action">${esc(b.action)}</b></div>`;
-					}).join('') || (t.blocked?'Sin detalle disponible. Compruebe la versión del recolector y los registros conservados.':
-						'Sin bloqueos IPS asociados en las últimas 24 h. Revise la cobertura y el reenvío UTM.');
-				}
-				else content=t.rows.map(r=>{
-					const h=d.hosts.find(x=>x.id===r.id);
-					if (!h) return '';
-					return `<button type="button" class="zw-event" data-open="device-${esc(r.id)}"><span><b>${esc(h.name)}${r.site?' · '+esc(r.site):''}</b><br>IPS ${r.ips} · Anomalías ${r.anomaly} · WAF ${r.waf} · Críticos ${r.critical}</span><small>${this.#time(r.last)} ›</small></button>`;
-				}).join('') || 'Sin eventos asociados en las últimas 24 h. Compruebe el reenvío UTM y la coincidencia de devid con system.hw.serialnumber.';
-			}
-		}
 		else if (kind==='ips') {
 			title=d.ips.resetAt?'IPS · Desde '+new Date(d.ips.resetAt*1000).toLocaleString('es-DO'):'IPS · Últimas 24 h';
 			content=d.ips.actions?`Registros Syslog o FortiAnalyzer. Equipos con fuente configurada · ${d.ips.sources}/${d.hosts.length}. Solo cuentan como bloqueos las acciones explícitas.${d.ips.limited?' Muestra limitada o registros inválidos.':''}`:
@@ -374,7 +530,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 		}
 		this.#root.querySelector('.zw-overlay')?.remove();
 		const overlay=document.createElement('div');
-		overlay.className='zw-overlay'+(listLabel==='Ataques IPS bloqueados'?' zw-attacks':'');
+		overlay.className='zw-overlay';
 		overlay.innerHTML=`<div class="zw-dialog${compact?' zw-alerts':''}" role="dialog" aria-label="Detalle"><div class="zw-head"><h3 title="${title}">${title}</h3><button type="button" data-close>Cerrar ×</button></div>${summary}<div class="zw-scroll"${compact&&content?` tabindex="0" aria-label="${listLabel}"`:''}>${content}</div></div>`;
 		this.#root.appendChild(overlay);
 		if (focus || !this.#focus?.isConnected) overlay.querySelector('[data-close]').focus({preventScroll:true});

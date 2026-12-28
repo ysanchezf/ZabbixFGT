@@ -76,38 +76,63 @@ with sync_playwright() as p:
         }""")
         page.screenshot(path='docs/socnoc-1.6.1.png')
         page.evaluate("w.setContents({socnoc:data})")
-    page.locator('.zw-threats').click()
-    assert page.locator('.zw-alerts .zw-event').count()==8 and not page.locator('img').count()
-    assert 'Cobertura parcial' in page.locator('.zw-origin').inner_text()
-    page.keyboard.press('Escape')
     page.evaluate("""() => {
-        data.threats.blocks=Array.from({length:9},(_,i)=>({id:String(i+1),ts:data.now-60*i,
-            attack:i?'Test signature':'<img src=x>',src:'192.0.2.10',country:'Costa Rica',dst:'198.51.100.3',
-            action:['dropped','blocked','deny'][i%3],n:1}));
+        data.threats.signals=Array.from({length:12},(_,i)=>({id:String(i+2),
+            times:Array.from({length:12-i},(_,n)=>data.now-160*i-12+n),kind:'anomaly',severity:i%2?'high':'low',
+            attack:['TCP SYN Flood','UDP Flood','IP Sweep','ICMP Flood','TCP Port Scan','UDP Flood'][i%6],
+            src:'192.0.2.'+(15+i),country:['Brasil','México','España','Canadá','Chile','Perú'][i%6],dst:'10.0.'+i+'.20',
+            action:['dropped','blocked','detected'][i%3],extra:{threshold:'100',rate:'245'}}));
+        for(const [kind,action] of [['ips','dropped'],['ips','detected'],['waf','deny']])
+            data.threats.signals.push({...data.threats.signals[0],id:'1',kind,action,
+                attack:'<img src=x>',times:[data.now-4000,data.now-20],extra:{path:'/demo'}});
+        Object.assign(data.threats,{ips:4,blocked:2,detected:2,anomaly:78,waf:2});
         w.setContents({socnoc:data});
     }""")
     page.locator('.zw-threats').click()
-    assert page.locator('.zw-hit').count()==9 and not page.locator('img').count()
-    assert '192.0.2.10' in page.locator('.zw-hit').first.inner_text()
-    assert 'dropped' in page.locator('.zw-hit').first.inner_text()
-    assert page.locator('.zw-attacks .zw-scroll').evaluate('e=>e.scrollHeight>e.clientHeight && e.scrollWidth===e.clientWidth')
-    if '--blocks-preview' in __import__('sys').argv:
-        page.evaluate('''() => {
+    assert page.locator('.zx-tabs button').count()==5 and not page.locator('.zw-overlay,img').count()
+    assert 'dropped' in page.locator('.zx-row').first.inner_text()
+    page.locator('[data-sec=detected]').click()
+    assert 'detected' in page.locator('.zx-row').first.inner_text()
+    page.locator('[data-sec=waf]').click()
+    page.locator('.zx-row').first.click()
+    assert '/demo' in page.locator('.zx-details').inner_text() and not page.locator('img').count()
+    page.locator('[data-sec=back]').click()
+    page.locator('[data-filter=hours]').select_option('1')
+    assert page.locator('.zx-row span').last.inner_text()=='1'
+    page.locator('[data-sec=clear]').click()
+    page.locator('[data-sec=anomaly]').click()
+    for width,height in [(1920,1080),(1366,746),(1280,720)]:
+        page.set_viewport_size({'width':width,'height':height})
+        assert page.locator('.zx-scroll').evaluate("e=>Math.abs(e.clientHeight-6*e.firstElementChild.getBoundingClientRect().height)<2")
+        assert page.locator('.zw-explorer').evaluate("e=>e.clientHeight>=e.scrollHeight-1")
+    if '--security-preview' in __import__('sys').argv:
+        page.evaluate("""() => {
             const demo=structuredClone(data);
-            demo.threats.partial=false;
-            demo.threats.blocked=45; demo.threats.rows.push({...demo.threats.rows[0],id:'9'});
-            demo.threats.blocks.forEach((b,i)=>{
-                demo.hosts[i].name='FGT-'+['Centro','Norte','Este','Sur','Oeste','Sede 01','Sede 02','Sede 03','Sede 04'][i];
-                Object.assign(b,{n:9-i,attack:['HTTP.Invalid.Header','DNS.Malformed.Query','TLS.Invalid.Record','HTTP.Invalid.Method','TCP.Invalid.Flags','DNS.Invalid.Name'][i%6],
-                    country:['Costa Rica','Brasil','Francia','España','México','Canadá'][i%6],src:'192.0.2.'+(10+i),dst:'198.51.100.'+(3+i)});
-            });
+            demo.hosts[0].name='FGT-Centro';
+            demo.issues.forEach((p,i)=>p.name=['WAN1 caída','Actividad IPS elevada','VPN central caída'][i]);
+            demo.lines.in=demo.lines.in.map((v,i)=>v*(.77+.10*Math.sin(i/3)+.09*Math.cos(i*2.7)));
+            demo.lines.out=demo.lines.out.map((v,i)=>v*(.8+.12*Math.cos(i/3)+.12*Math.sin(i*1.2)));
+            demo.ips.blocked=2;
             w.setContents({socnoc:demo});
-        }''')
-        page.locator('.zw-attacks .zw-dialog').screenshot(path='docs/blocks-1.6.png')
-        page.evaluate('w.setContents({socnoc:data})')
-    page.locator('[data-open="threats-devices"]').click()
-    assert page.locator('.zw-alerts .zw-event').count()==8
+        }""")
+        page.screenshot(path='docs/security-1.7.png')
+        page.evaluate("w.setContents({socnoc:data})")
+    page.locator('[data-filter=q]').fill('192.0.2.15')
+    assert page.locator('.zx-row').count()==1
+    page.evaluate('w.setContents({socnoc:data})')
+    assert page.locator('.zx-row').count()==1
+    page.locator('[data-sec=clear]').click()
+    for k,v in [('action','blocked'),('severity','high'),('country','México'),('id','3')]:
+        page.locator('[data-filter='+k+']').select_option(v)
+    assert page.locator('.zx-row').count()==1
+    page.locator('[data-sec=clear]').click()
+    page.locator('[data-sec=stats]').click()
+    assert page.locator('.zx-bars i').count()==24 and page.locator('.zx-ranks>div').count()==6
+    page.locator('[data-sec=devices]').click()
+    assert page.locator('.zx-row').count()==13
     page.keyboard.press('Escape')
+    assert page.locator('.zw-threats').count()==1
+
     # Both entry points share a six-row list, including grouped originals.
     page.evaluate("""() => {
         window.baseIssues=data.issues;

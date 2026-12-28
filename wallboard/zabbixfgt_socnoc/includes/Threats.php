@@ -24,7 +24,7 @@ final class Threats {
 	public static function select(array $data,array $items,array $hosts,array $config,int $now): ?array {
 		if (!is_array($data['devices']??null) || !isset($data['now']) ||
 				$data['now']<$now-180 || $data['now']>$now+60) return null;
-		$blocks=$owners=$countries=$sites=$rows=[];
+		$signals=$owners=$countries=$sites=$rows=[];
 		$sum=array_fill_keys(self::KEYS,0);
 		foreach ($items as $item) {
 			$id=$item['hostid'];
@@ -43,18 +43,25 @@ final class Threats {
 			$sites[$site!==''?'site:'.$site:'host:'.$id]=true;
 			foreach (self::KEYS as $k) $sum[$k]+=(int)$r[$k];
 			foreach ($r['countries'] as $country) $countries[$country]=true;
-			foreach ($r['blocks']??[] as $b) {
-				if ($b['ts']<=$now-86400 || $b['ts']>$now || $b['n']<1 ||
-						!in_array($b['action'],['blocked','dropped','deny'],true)) continue;
-				$blocks[]=['id'=>(string)$id,'ts'=>(int)$b['ts'],'attack'=>$b['attack'],
-					'src'=>$b['src'],'country'=>$b['country'],'dst'=>$b['dst'],'action'=>$b['action'],'n'=>(int)$b['n']];
+			foreach ($r['signals']??$r['blocks']??[] as $b) {
+				$kind=$b['kind']??'ips';
+				if (!in_array($kind,['ips','anomaly','waf'],true) ||
+						!in_array($b['action'],['blocked','dropped','deny','detected'],true) ||
+						(!isset($b['kind']) && $b['action']==='detected')) continue;
+				$times=array_values(array_filter($b['times']??[$b['ts']],
+					fn($ts)=>is_int($ts) && $ts>$now-86400 && $ts<=$now));
+				if (!$times) continue;
+				$signals[]=['id'=>(string)$id,'site'=>$site,'times'=>$times,'kind'=>$kind,
+					'severity'=>$b['severity']??'unknown','attack'=>$b['attack'],'src'=>$b['src'],
+					'country'=>$b['country'],'dst'=>$b['dst'],'action'=>$b['action'],
+					'extra'=>array_intersect_key($b['extra']??[],array_flip(['signature','proto','dstport',
+						'policyid','profile','threshold','rate','hostname','httpmethod','path']))];
 			}
 			$rows[]=['id'=>(string)$id,'site'=>$site,'last'=>(int)$r['last'],
 				'total'=>$r['ips']+$r['waf']+$r['anomaly']]+array_intersect_key($r,$sum);
 		}
 		usort($rows,fn($a,$b)=>$b['critical']<=>$a['critical'] ?: $b['total']<=>$a['total']);
-		usort($blocks,fn($a,$b)=>$b['ts']<=>$a['ts']);
-		return $sum+['blocks'=>$blocks,'countries'=>count($countries),'sites'=>count($sites),'rows'=>$rows,
+		return $sum+['signals'=>$signals,'countries'=>count($countries),'sites'=>count($sites),'rows'=>$rows,
 			'mapped'=>$mapped,'partial'=>$data['partial'] || $mapped<count($hosts),'time'=>$data['now']];
 	}
 }

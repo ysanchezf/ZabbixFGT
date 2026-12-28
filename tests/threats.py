@@ -18,7 +18,7 @@ with TemporaryDirectory() as d:
     log.write_text(line()+line('ips','detected')+line('waf')+line('anomaly')+line('dns')+line(age=86400))
     row=tick()['FGT001']
     assert row['ips']==2 and row['critical']==4 and row['blocked']==row['detected']==row['waf']==row['anomaly']==1
-    assert row['countries']==['Costa Rica'] and row['blocks'][0]['src']=='192.0.2.1' and 'srcip=' not in out.read_text()
+    assert row['countries']==['Costa Rica'] and any(b['src']=='192.0.2.1' for b in row['signals']) and 'srcip=' not in out.read_text()
     assert tick()['FGT001']==row
     with log.open('a') as f:
         f.write(line(action='reset'))
@@ -96,12 +96,49 @@ with TemporaryDirectory() as d:
     collect=lambda: m['collect'](log,db,out,now)['devices']['FGT001']
     row=collect()
     assert row['blocked']==4 and row['detected']==1
-    assert {b['action']:b['n'] for b in row['blocks']}=={'dropped':2,'blocked':1,'deny':1}
-    assert all(b['attack']=='Test signature' and b['dst']=='2001:db8::10' for b in row['blocks'])
+    blocks=[b for b in row['signals'] if b['kind']=='ips' and b['action']!='detected']
+    assert {b['action']:b['n'] for b in blocks}=={'dropped':2,'blocked':1,'deny':1}
+    assert all(b['attack']=='Test signature' and b['dst']=='2001:db8::10' for b in blocks)
     with sqlite3.connect(db) as con:
-        con.execute('DELETE FROM blocks')
+        con.execute('DELETE FROM signals')
         con.execute('PRAGMA user_version=2')
     assert collect()==row==collect()
     assert m['collect'](log,db,out,now+86400)['devices']=={}
     with sqlite3.connect(db) as con:
-        assert con.execute('SELECT COUNT(*) FROM blocks').fetchone()[0]==0
+        assert con.execute('SELECT COUNT(*) FROM signals').fetchone()[0]==0
+
+alerts=runpy.run_path('scripts/threats-teams.py')
+with TemporaryDirectory() as d:
+    log,db,out,state=[Path(d)/k for k in ('fortigate.log','state','out','state.json')]
+    def waf(serial='FGT001'):
+        return line('waf','detected').replace('FGT001',serial).replace('srcip=',
+            'eventid=201 httpmethod=GET profile="web test" hostname=test.example url="/path?token=secret" srcip=')
+    log.write_text(waf()+line('anomaly','dropped').replace('srcip=','attack="UDP Flood" threshold=150 rate=222 srcip='))
+    row=m['collect'](log,db,out,now)['devices']['FGT001']
+    assert 'secret' not in out.read_text()
+    bykind={r['kind']:r for r in row['signals']}
+    assert bykind['waf']['extra']['path']=='/path' and bykind['anomaly']['extra']['rate']=='222'
+    with sqlite3.connect(db) as con:
+        con.execute('PRAGMA user_version=3')
+    assert m['collect'](log,db,out,now)['devices']['FGT001']==row
+    sent=[]
+    config=alerts['DEFAULTS']|{'locations':{'FGT001':'A','FGT002':'B','FGT003':'C'}}
+    cycle=lambda t,send=sent.extend: alerts['cycle'](db,state,config,t,send)
+    cycle(now-60)
+    assert not sent
+    log.write_text(log.read_text()+waf('FGT002')+waf('FGT003')+line('ips','blocked')*96+
+                   line('anomaly','detected').replace('severity=critical','severity=high'))
+    m['collect'](log,db,out,now)
+    try:
+        cycle(now,lambda batch: (_ for _ in ()).throw(RuntimeError()))
+        assert False
+    except RuntimeError:
+        pass
+    cycle(now)
+    assert len(sent)==6 and sum(level=='Disaster' for level,_ in sent)==3
+    assert any('localidades' in s for _,s in sent) and any('eventos en 5' in s for _,s in sent)
+    cycle(now+60)
+    assert len(sent)==6
+    assert not list(alerts['rules']([(now,'FGT001','test','192.0.2.2','blocked','ips','critical','')],now,config))
+    assert not list(alerts['rules']([(now-601,'FGT001','test','','detected','ips','critical','')],now,config))
+    assert not list(alerts['rules']([(now,'FGT001','test','','detected','ips','low','')],now,config))
