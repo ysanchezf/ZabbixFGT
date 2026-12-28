@@ -230,32 +230,6 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			${pages>1?`<div class="zw-pages"><button type="button" data-page="-1" ${this.#page?'':'disabled'}>‹ Anterior</button> ${this.#page+1}/${pages} <button type="button" data-page="1" ${this.#page+1<pages?'':'disabled'}>Siguiente ›</button></div>`:''}</section>`;
 	}
 
-	#donut() {
-		const ips=this.#board.ips;
-		const values=Object.entries(ips.parts);
-		const total=values.reduce((sum,[,v])=>sum+v,0);
-		const colors={'Bloqueos':'#3cf3bd','Solo detección':'#ffca46','Reset':'#b49cff','Permitidos':'#51b8ff',
-			'Sin confirmar':'#8ba8c3','Conflictos':'#ff7185','Críticas':'#ff6068','Altas':'#ff9942',
-			'Medias':'#ffd148','Bajas':'#59b7ff','Información':'#a3a3f2'};
-		let offset=0;
-		const arcs=[],labels=[],legend=[];
-		for (const [key,v] of values) {
-			const portion=total?100*v/total:0, color=colors[key];
-			if (portion) {
-				arcs.push(`<circle cx="100" cy="100" r="75" stroke="${color}" stroke-width="43" fill="none" pathLength="100" stroke-dasharray="${portion} 100" stroke-dashoffset="${-offset}" transform="rotate(-90 100 100)"/>`);
-				const a=(offset+portion/2)*Math.PI/50;
-				if (portion>=6) labels.push(`<text x="${100+75*Math.sin(a)}" y="${100-75*Math.cos(a)}" dy=".34em" text-anchor="middle">${Math.round(portion)}%</text>`);
-				offset+=portion;
-			}
-			legend.push(`<div><span class="zw-key"><i style="--c:${color}"></i>${this.#esc(key)}</span><b>${this.#num(v)}</b></div>`);
-		}
-		return `<section class="zw-box zw-ips"><div class="zw-head"><h3>${ips.actions?'Eventos IPS':'Severidad IPS · SNMP'} · ${ips.resetAt?'Desde '+this.#time(ips.resetAt):'24 h'}</h3></div>
-		${values.length?`<div class="zw-ringrow"><div class="zw-ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="75" stroke="#243c50" stroke-width="43" fill="none"/>${arcs.join('')}${labels.join('')}</svg>
-			<div><strong class="${total>=1000?'zw-long':''}">${ips.actions?(ips.limited?'≥':''):'≈'}${this.#num(total)}</strong><span>${ips.actions?'eventos':'detecciones'}</span></div></div>
-			<div class="zw-list">${legend.join('')}</div></div>`:'<div class="zw-empty">Sin datos IPS · revise ítems o registros</div>'}
-		${values.length && (ips.partial||!ips.actions)?`<div class="zw-note">${ips.actions?'Registros parciales':'Estimación por tasas'+(ips.partial?' · cobertura parcial':'')}</div>`:''}</section>`;
-	}
-
 	#threats() {
 		const t=this.#board.threats;
 		const ready=t?.rows?.length;
@@ -277,7 +251,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			<div class="zw-top"><span class="zw-brand">${this.#icon('brand')} ZabbixFGT</span><h2>Centro de operaciones</h2><span class="zw-tag">SOC + NOC</span>
 			<span class="zw-count">${d.hosts.length} FortiGate</span><time class="zw-clock"></time></div>
 			<div class="zw-kpis">${this.#totals()}</div>
-			<div class="zw-panes">${this.#chart()}${this.#problems()}${this.#fleet()}${this.#donut()}</div>
+			<div class="zw-panes">${this.#chart()}${this.#problems()}${this.#fleet()}</div>
 			${this.#threats()}
 			<div class="zw-bottom"><span class="zw-key zw-${fresh===d.hosts.length?'ok':'unknown'}"><i></i>SNMP · ${fresh}/${d.hosts.length} con datos</span>
 				<span>${d.partial?'Consulta incompleta': 'VPN agrupadas por fase 1'}</span><span class="zw-refresh"></span></div>
@@ -387,7 +361,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 		else if (kind==='ips') {
 			title=d.ips.resetAt?'IPS · Desde '+new Date(d.ips.resetAt*1000).toLocaleString('es-DO'):'IPS · Últimas 24 h';
 			content=d.ips.actions?`Registros Syslog o FortiAnalyzer. Equipos con fuente configurada · ${d.ips.sources}/${d.hosts.length}. Solo cuentan como bloqueos las acciones explícitas.${d.ips.limited?' Muestra limitada o registros inválidos.':''}`:
-				`Tasas SNMP integradas durante los intervalos observados. Cobertura de bloqueos · ${Math.round(100*d.ips.coverage)} %. La distribución por acción requiere eventos Syslog o FortiAnalyzer.`;
+				`Tasas SNMP integradas durante los intervalos observados. Cobertura de bloqueos · ${Math.round(100*d.ips.coverage)} %. El detalle de ataques se consulta en Amenazas de seguridad con registros de FortiAnalyzer.`;
 		}
 		else {
 			title=kind==='wan'?'Enlaces WAN':'VPN por fase 1';

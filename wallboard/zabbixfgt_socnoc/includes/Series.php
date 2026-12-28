@@ -5,14 +5,7 @@ namespace Modules\ZabbixFgtSocNoc\Includes;
 use API;
 
 final class Series {
-	public const IPS = [
-		'ips.blocked[fgIpsIntrusionsBlocked.0]'=>'Bloqueos',
-		'ips.detected.crit[fgIpsCritSevDetections.0]'=>'Críticas',
-		'ips.detected.high[fgIpsHighSevDetections.0]'=>'Altas',
-		'ips.detected.med[fgIpsMedSevDetections.0]'=>'Medias',
-		'ips.detected.low[fgIpsLowSevDetections.0]'=>'Bajas',
-		'ips.detected.info[fgIpsInfoSevDetections.0]'=>'Información'
-	];
+	public const BLOCKED = 'ips.blocked[fgIpsIntrusionsBlocked.0]';
 	private array $items = [], $logs = [], $bins = [], $rates = [], $seconds = [];
 	private bool $partial = false, $limited = false;
 	private int $calls = 0;
@@ -32,10 +25,10 @@ final class Series {
 		if (isset(Events::KEYS[$key]) && (int)$item['value_type']===4 && Events::KEYS[$key]!=='Trap') {
 			$this->logs[$item['itemid']] = [(string)$item['hostid'],Events::KEYS[$key]];
 		}
-		if (isset(self::IPS[$key]) && (int)$item['value_type']===0) {
+		if ($key===self::BLOCKED && (int)$item['value_type']===0) {
 			if (!preg_match('/^(\d+)(s|m|h)?$/D',$item['delay'],$m)) return;
 			$cadence = (int)$m[1]*(['s'=>1,'m'=>60,'h'=>3600][$m[2] ?? 's']);
-			if ($cadence>0 && $cadence<=3600) $this->counters[$item['itemid']] = [self::IPS[$key],$cadence];
+			if ($cadence>0 && $cadence<=3600) $this->counters[$item['itemid']] = ['Bloqueos',$cadence];
 		}
 	}
 
@@ -169,12 +162,7 @@ final class Series {
 		$events = $parser->rows();
 		if (!$events) return [];
 		$counts = array_count_values(array_column($events,'outcome'));
-		$values = [];
-		foreach (['blocked'=>'Bloqueos','detected'=>'Solo detección','reset'=>'Reset','allowed'=>'Permitidos',
-				'unknown'=>'Sin confirmar','conflict'=>'Conflictos'] as $key=>$label) {
-			if (isset($counts[$key])) $values[$label] = $counts[$key];
-		}
-		return $values;
+		return ['Bloqueos'=>$counts['blocked'] ?? 0];
 	}
 
 	public function result(int $hosts, int $ports): array {
@@ -206,24 +194,16 @@ final class Series {
 		}
 		if (!$actions) $this->dailyRates();
 		$blocks = $this->rates['Bloqueos'] ?? null;
-		unset($this->rates['Bloqueos']);
 		$reset = $this->ipsStart>$this->now-self::DAY;
 		if ($reset && !$actions && $this->now-$this->ipsStart<=180 && !$this->ipsPartial) {
-			foreach ($this->counters as [$label]) {
-				if ($label==='Bloqueos') $blocks ??= 0;
-				else $this->rates[$label] ??= 0;
-			}
+			if ($this->counters) $blocks ??= 0;
 		}
 		$coverage = min(1,($this->seconds['Bloqueos'] ?? 0)/max(1,$hosts*self::DAY));
 		$logHosts = count(array_unique(array_column($this->logs,0)));
-		$severityPartial = $this->ipsPartial || $coverage<0.95;
-		foreach (array_slice(self::IPS,1) as $key) {
-			if (($this->seconds[$key] ?? 0)<$hosts*self::DAY*0.95) $severityPartial = true;
-		}
 		return ['lines'=>$lines,'trafficPartial'=>$this->partial,
-			'ips'=>['resetAt'=>$reset?$this->ipsStart:null,'waiting'=>$reset && !$actions && !$this->seconds,'actions'=>(bool)$actions,'parts'=>$actions ?: array_map('round',$this->rates),
+			'ips'=>['resetAt'=>$reset?$this->ipsStart:null,'waiting'=>$reset && !$actions && !$this->seconds,'actions'=>(bool)$actions,
 				'blocked'=>$actions ? ($actions['Bloqueos'] ?? 0) : ($blocks===null ? null : round($blocks)),
 				'coverage'=>$coverage,'sources'=>$logHosts,'limited'=>$this->limited,
-				'partial'=>$actions ? ($this->limited || $logHosts<$hosts) : $severityPartial]];
+				'partial'=>$actions ? ($this->limited || $logHosts<$hosts) : ($this->ipsPartial || $coverage<0.95)]];
 	}
 }

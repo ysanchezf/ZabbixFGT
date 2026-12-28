@@ -75,7 +75,9 @@ class API {
 			case 'Trend':
 				check($opt['time_from']===115200 && $opt['time_till']===194399,'Interior trend hours');
 				return [['itemid'=>5,'clock'=>144000,'value_avg'=>2,'num'=>60]];
-			case 'History': return array_filter(self::$history,fn($r)=>in_array($r['itemid'],$opt['itemids'])
+			case 'History':
+				check(!in_array(7,$opt['itemids']),'No severity history on wallboard');
+				return array_filter(self::$history,fn($r)=>in_array($r['itemid'],$opt['itemids'])
 				&& $r['clock']>=$opt['time_from'] && $r['clock']<=$opt['time_till']);
 			default: throw new LogicException($this->name);
 		}
@@ -94,7 +96,7 @@ API::$triggers[2]['items'][]=['key_'=>$cpu['key_']];
 $result=$read();
 check($result['issues'][0]['hosts']===['1'] && $result['hosts'][0]['level']==='crit','Mixed trigger and host scope');
 $series=new Series(NOW);
-$series->remember(['itemid'=>5,'key_'=>array_key_first(Series::IPS),'value_type'=>0,'delay'=>'1m']);
+$series->remember(['itemid'=>5,'key_'=>Series::BLOCKED,'value_type'=>0,'delay'=>'1m']);
 $series->links([1=>[0,'in'],2=>[0,'in']]);
 foreach ([[1,20,6],[1,25,4],[2,30,7],[5,800,10],[5,80,1],[5,20,2]] as [$id,$age,$v]) {
 	API::$history[]=['itemid'=>$id,'clock'=>NOW-$age,'value'=>$v];
@@ -163,13 +165,13 @@ $feed['devices']['FGT002']['blocks']=[['attack'=>'Private']+$block];
 $selected=$select($feed,[$serial,['hostid'=>2,'lastvalue'=>'FGT002']+$serial],[1=>true]);
 check($selected['blocks']===[['id'=>'1']+$block],'Filter block details by device, action and time');
 check(!$select($feed,[$serial,['hostid'=>2]+$serial],[1=>true,2=>true])['blocks'],'Exclude ambiguous IP details');
-$counter=['itemid'=>5,'key_'=>array_key_first(Series::IPS),'value_type'=>0,'delay'=>'1m'];
+$counter=['itemid'=>5,'key_'=>Series::BLOCKED,'value_type'=>0,'delay'=>'1m'];
 foreach ([0=>0,60=>0,100=>120] as $age=>$count) {
     $s=new Series(NOW,NOW-$age);
     $s->remember($counter);
-    $s->remember(['itemid'=>7,'key_'=>array_keys(Series::IPS)[1]]+$counter);
+    $s->remember(['itemid'=>7,'key_'=>'ips.detected.crit[fgIpsCritSevDetections.0]']+$counter);
     $s->links([1=>[0,'in'],2=>[0,'in']]);
     $result=$s->result(1,2);
-    check($result['ips']['blocked']==$count && $result['ips']['parts']['Críticas']==0 &&
+    check($result['ips']['blocked']==$count && !isset($result['ips']['parts']) &&
         $result['lines']['in'][59]===12.0,'Reset only IPS and exclude crossing samples');
 }

@@ -27,7 +27,7 @@ div.dashboard-widget-zabbixfgt_socnoc { padding:0; overflow:hidden }
 .zwn button:focus-visible { outline:2px solid white; outline-offset:-2px }
 .zwn button:disabled { opacity:.45; cursor:default }
 .zwn h2, .zwn h3 { font:inherit; font-weight:700; line-height:1.18; color:inherit; margin:0; padding:0; border:0; letter-spacing:-.025em; text-transform:none }
-.zwn .zw-top,.zwn .zw-bottom,.zwn .zw-brand,.zwn .zw-head,.zwn .zw-keys,.zwn .zw-key,.zwn .zw-list>div,.zwn .zw-pages {
+.zwn .zw-top,.zwn .zw-bottom,.zwn .zw-brand,.zwn .zw-head,.zwn .zw-keys,.zwn .zw-key,.zwn .zw-pages {
 	display:flex; align-items:center; gap:var(--gap);
 }
 .zwn .zw-top,.zwn .zw-bottom { padding:0 1.15cqw; gap:1.2em; white-space:nowrap }
@@ -55,7 +55,7 @@ div.dashboard-widget-zabbixfgt_socnoc { padding:0; overflow:hidden }
 .zwn .zw-kpi em { font-style:normal; color:#fff; font-size:.88em }
 .zwn .zw-kpi small { display:block; font-size:.94em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .zwn .zw-panes { grid-template-columns:minmax(0,1.59fr) minmax(0,1fr); grid-template-rows:minmax(0,43fr) minmax(0,57fr) }
-.zwn .zw-head,.zwn .zw-list>div,.zwn .zw-bottom { justify-content:space-between }
+.zwn .zw-head,.zwn .zw-bottom { justify-content:space-between }
 .zwn .zw-head h3 { font-size:1.32em }
 .zwn .zw-keys { font-size:.85em; gap:1em }
 .zwn .zw-key { gap:.48em; white-space:nowrap }
@@ -74,7 +74,7 @@ div.dashboard-widget-zabbixfgt_socnoc { padding:0; overflow:hidden }
 	background:linear-gradient(to right,#95bcdf38 1px,transparent 1px) 0 0/25% 100%,
 		linear-gradient(to bottom,#95bcdf66 1px,transparent 1px) 0 0/100% 33.3333%;
 }
-.zwn .zw-area svg,.zwn .zw-ring svg { width:100%; height:100%; display:block; overflow:visible }
+.zwn .zw-area svg { width:100%; height:100%; display:block; overflow:visible }
 .zwn .zw-area svg { position:absolute; inset:0 }
 .zwn .zw-note { color:#b8d6e6; font-size:.75em; text-align:center }
 .zwn .zw-ack,.zwn [data-close],.zwn .zw-pages button { padding:.2em .66em; background:#23465f; border-radius:.4em; font-size:.85em }
@@ -87,6 +87,7 @@ div.dashboard-widget-zabbixfgt_socnoc { padding:0; overflow:hidden }
 .zwn .zw-event span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
 .zwn .zw-event small { margin-left:auto; flex:none; font-size:.94em }
 .zwn .zw-more { align-self:center; margin-top:.4em; font-size:.88em; color:#96d4fd }
+.zwn .zw-fleet { grid-column:1 / -1 }
 .zwn .zw-matrix {
 	display:grid; grid-template-columns:repeat(var(--cols),minmax(0,1fr));
 	grid-template-rows:repeat(var(--rows),minmax(0,1fr)); gap:calc(.62 * var(--gap));
@@ -101,14 +102,6 @@ div.dashboard-widget-zabbixfgt_socnoc { padding:0; overflow:hidden }
 .zwn .zw-cell.zw-warn { background:linear-gradient(120deg,#ffb920,#ffda58); color:#101315 }
 .zwn .zw-cell.zw-unknown { background:#abc6d9; color:#092035 }
 .zwn .zw-pages { justify-content:center; font-size:.87em }
-.zwn .zw-ringrow { display:grid; flex:1; min-height:0; grid-template-columns:51% 1fr; grid-template-rows:100%; gap:1em; padding:.25em 0 }
-.zwn .zw-ring { position:relative; min-height:0; container-type:size }
-.zwn .zw-ring>div { position:absolute; inset:0; display:grid; place-content:center; text-align:center; font-size:min(9cqh,9cqw) }
-.zwn .zw-ring strong { font-size:1.68em; letter-spacing:-.04em }
-.zwn .zw-ring strong.zw-long { font-size:1.08em }
-.zwn .zw-ring text { font-size:15px; fill:#081523; font-weight:bold }
-.zwn .zw-list { display:flex; flex-direction:column; justify-content:center; gap:min(1.24em,2.4cqh); font-size:1.12em }
-.zwn .zw-list:has(>div:nth-child(5)) { font-size:.92em; gap:.65em }
 .zwn .zw-bottom { font-size:1.05em; border-top:1px solid #6795b1 }
 .zwn .zw-bottom span:nth-child(2) { font-size:.9em; color:#b5d1e2; padding-inline:4cqw; border-inline:1px solid #81a1b7 }
 .zwn.zw-late .zw-refresh { color:var(--crit); font-weight:bold }
@@ -133,7 +126,7 @@ div.dashboard-widget-zabbixfgt_socnoc { padding:0; overflow:hidden }
 @container (width < 800px) {
 	.zwn .zw-board { height:auto; grid-template-rows:auto auto auto auto; --u:clamp(8px,1.65cqw,20px); padding:.6em }
 	.zwn .zw-kpis { grid-template-columns:repeat(2,minmax(0,1fr)) }
-	.zwn .zw-panes { grid-template-columns:100%; grid-template-rows:13em 12em 17em 17em }
+	.zwn .zw-panes { grid-template-columns:100%; grid-template-rows:13em 12em 17em }
 	.zwn .zw-kpi,.zwn .zw-box { padding:.7em }
 	.zwn .zw-kpi .zw-icon { margin-top:0 }
 	.zwn .zw-tag,.zwn .zw-bottom span:nth-child(2) { display:none }

@@ -37,7 +37,7 @@ with sync_playwright() as p:
         }));
         window.data={now,hosts, issues:[1,24,37].map((n,i)=>({
             id:String(n),trigger:'234',time:now-360,ack:i===2,severity:i?2:4,hosts:[String(n)],name:'Alarma <img src=x>'
-        })),ips:{parts:{'Bloqueos':568,'Solo detección':117,'Reset':43},actions:true,blocked:568,sources:50},
+        })),ips:{actions:true,blocked:568,sources:50},
         lines:{in:Array(60).fill(5.21e9),out:Array(60).fill(1.75e9)}};
         w.setContents({socnoc:data});
     }""")
@@ -48,8 +48,8 @@ with sync_playwright() as p:
         assert page.locator('.zw-cell.zw-warn').count()==2
         assert page.locator('.zw-ack').inner_text()=='2 sin reconocer'
         assert page.locator('.zw-kpi strong').all_inner_texts()==['3','99 / 100','649 / 650','568']
-        assert page.locator('.zw-ring strong').inner_text()=='728'
-        assert '24 h' in page.locator('.zw-ips h3').inner_text()
+        assert not page.locator('.zw-ips,.zw-ring').count()
+        assert page.locator('.zw-fleet').evaluate("el=>el.offsetWidth===el.parentElement.clientWidth")
         assert '1 h' in page.locator('.zw-chart h3').inner_text()
         assert page.locator('.zw-area path').count()==4
         overflow=page.evaluate("""() => [...document.querySelectorAll('.zwn,.zw-box,.zw-cell,.zw-board,.zw-kpi strong,.zw-bottom')]
@@ -71,10 +71,10 @@ with sync_playwright() as p:
             demo.issues.forEach((p,i)=>p.name=["WAN1 caída","Actividad IPS elevada","VPN central caída"][i]);
             demo.lines.in=demo.lines.in.map((v,i)=>v*(.77+.10*Math.sin(i/3)+.09*Math.cos(i*2.7)));
             demo.lines.out=demo.lines.out.map((v,i)=>v*(.8+.12*Math.cos(i/3)+.12*Math.sin(i*1.2)));
-            Object.assign(demo.threats,{ips:728,blocked:568,detected:117,reset:43});
+            Object.assign(demo.threats,{ips:685,blocked:568,detected:117,reset:0});
             w.setContents({socnoc:demo});
         }""")
-        page.screenshot(path='docs/threats-1.5.png')
+        page.screenshot(path='docs/socnoc-1.6.1.png')
         page.evaluate("w.setContents({socnoc:data})")
     page.locator('.zw-threats').click()
     assert page.locator('.zw-alerts .zw-event').count()==8 and not page.locator('img').count()
@@ -179,11 +179,11 @@ with sync_playwright() as p:
     page.evaluate("""() => {
         data.hosts.push({...data.hosts[1],id:'51'});
         data.issues=null;
-        data.ips={blocked:null,parts:{},actions:false,coverage:0};
+        data.ips={blocked:null,actions:false,coverage:0};
         data.lines={in:Array(60).fill(null),out:Array(60).fill(null)};
         w.setContents({socnoc:data})
     }""")
-    assert page.locator('.zw-empty').count()==3
+    assert page.locator('.zw-empty').count()==2
     page.locator('[data-page="1"]').click()
     assert page.locator('.zw-cell').inner_text()=='51'
     page.evaluate("w.setContents({socnoc:{error:'<img src=x> Sin permisos'}})")
