@@ -24,6 +24,16 @@ guard = r'''
 '''
 expanded = guard.replace('IPS-only v1', 'UTM-select v2').replace(
     'subtype=("ips"|ips)', 'subtype=("(ips|anomaly|waf)"|ips|anomaly|waf)')
+def restrict_actions(rule):
+    # Match a top-level field, skipping quoted values (including escaped quotes).
+    pattern = r'^([^"]|"([^"\\]|\\.)*")*[[:space:]]action=("(detected|blocked|dropped|deny)"|detected|blocked|dropped|deny)([[:space:]]|$)'
+    check = "not re_match(tolower($rawmsg), '" + pattern.replace('\\', '\\\\') + "')"
+    return rule.replace('IPS-only v1', 'IPS-only v3').replace('UTM-select v2', 'UTM-select v3').replace(
+        ')) then {', ') or\n        ' + check + ') then {')
+
+
+strict_ips = restrict_actions(guard)
+strict_all = restrict_actions(expanded)
 files = {
     policy: """ /var/log/fortianalyzer/fortigate.log {
     size 250M
@@ -67,11 +77,11 @@ def filtered(source, events=None):
     if len(matches) != 1 or str(log) not in source or '10514' not in source:
         raise ValueError('Receptor diferente del esperado. Revisar 40-fortianalyzer.conf.')
     i = matches[0].end()
-    current = next((g for g in (guard, expanded) if source[i:].startswith(g)), '')
+    current = next((g for g in (guard, expanded, strict_ips, strict_all) if source[i:].startswith(g)), '')
     rest = source[i + len(current):]
     if any(token in source[:i] + rest for token in ('ZabbixFGT IPS-only', 'ZabbixFGT UTM-select', 'subtype=')):
         raise ValueError('Filtro personalizado o duplicado. Revisar antes de continuar.')
-    target = expanded if events == 'ips,anomaly,waf' else guard if events == 'ips' else current or guard
+    target = strict_all if events == 'ips,anomaly,waf' else strict_ips if events == 'ips' else current or strict_ips
     return source[:i] + target + rest
 
 
@@ -113,8 +123,10 @@ def main():
         sys.exit('Revisar archivo del receptor y destino del registro.')
     original = receiver.read_text()
     updated = filtered(original, args.events)
-    print('Filtro previsto:', 'IPS, anomaly y WAF' if expanded in updated else 'solo IPS')
-    if not sample():
+    print('Filtro previsto:', 'IPS, anomaly y WAF' if expanded in updated or strict_all in updated else 'solo IPS')
+    if strict_all in updated or strict_ips in updated:
+        print("Acciones: detected, blocked, dropped, deny")
+    if not sample() and not any(g in original for g in (strict_all, strict_ips, expanded, guard)):
         sys.exit('Sin muestra UTM en formato nativo. Verificar formato antes de filtrar. Sin cambios.')
     for p, body in files.items():
         if p.is_symlink() or (p.exists() and p.read_text() != body):

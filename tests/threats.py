@@ -24,7 +24,7 @@ with TemporaryDirectory() as d:
         f.write(line(action='reset'))
     log.rename(str(log)+'.1')
     log.write_text(line('waf').rstrip())
-    assert tick()['FGT001']['reset']==1
+    assert tick()['FGT001']==row
     with log.open('a') as f:
         f.write('\n')
     assert tick()['FGT001']['waf']==2
@@ -58,3 +58,32 @@ with TemporaryDirectory() as d:
     for reason in ['conflicto_devid','serie_ausente_o_invalida','fecha_ausente_o_invalida']:
         assert reason in report.getvalue()
     assert 'FGT002' not in report.getvalue()
+
+receiver = runpy.run_path('scripts/fortianalyzer-ips.py')
+source = 'ruleset(name="FortiAnalyzer") {\n# /var/log/fortianalyzer/fortigate.log 10514\n}'
+for old in ('guard','expanded','strict_ips','strict_all'):
+    before = source.replace('{','{'+receiver[old])
+    after = receiver['filtered'](before,'ips,anomaly,waf')
+    assert receiver['strict_all'] in after and receiver['filtered'](after,'ips,anomaly,waf') == after
+    assert receiver['filtered'](after) == after
+import re
+regex = receiver['strict_all'].split("tolower($rawmsg), '")[1].split("'")[0].replace('\\\\','\\')
+regex = regex.replace('[[:space:]]',r'\s')
+with TemporaryDirectory() as d:
+    log,db,out=[Path(d)/k for k in ('fortigate.log','state','out')]
+    with log.open('w') as f:
+        for kind in ['waf','anomaly','ips']:
+            for act in ['Detected','blocked','DROPPED','deny','monitor','passthrough','reset','denied','drop','block','detect','reset_client','unknown']:
+                for val in [act, '"'+act+'"']:
+                    msg=line(kind,val).replace(' type=', ' msg="test action=blocked text" type=')
+                    ok=act.lower() in ('detected','blocked','dropped','deny')
+                    assert bool(re.search(regex,msg.lower()))==ok
+                    assert bool(m['parse'](msg.encode()))==ok
+                    f.write(msg)
+    collect=lambda: m['collect'](log,db,out,now)['devices']['FGT001']
+    row=collect()
+    assert row['ips']==row['anomaly']==row['waf']==8 and row['blocked']==6 and row['detected']==2
+    with sqlite3.connect(db) as con:
+        con.execute('UPDATE events SET n=99')
+        con.execute('PRAGMA user_version=1')
+    assert collect()==collect()==row

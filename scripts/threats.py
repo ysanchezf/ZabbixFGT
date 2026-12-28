@@ -14,9 +14,7 @@ DB = Path('/var/lib/zfg-threats/state.sqlite')
 OUT = Path('/var/lib/zfg-threats-public/summary.json')
 PAIR = re.compile(r'(?:^|\s)(\w+)=("(?:[^"\\]|\\.)*"|[^\s"]+)')
 KINDS = {'ips', 'anomaly', 'waf'}
-BLOCK = {'dropped','drop','blocked','block','deny','denied','drop_session','block_session'}
-DETECT = {'detected','detect','monitor','monitored'}
-RESET = {'reset','reset_client','reset_server','reset_both','reset-client','reset-server','reset-both'}
+ACTIONS = {'blocked', 'dropped', 'deny', 'detected'}
 
 
 WANTED = set('type subtype devid dev_id eventtime date time tz dtime action srccountry severity'.split())
@@ -34,6 +32,9 @@ def parse(raw):
     kind = fields.get('subtype')
     if fields.get('type') != 'utm' or kind not in KINDS:
         return
+    action = fields.get('action','').lower()
+    if action not in ACTIONS:
+        return
     serial = (fields.get('devid') or fields.get('dev_id','')).upper()
     if fields.get('dev_id') and fields['dev_id'].upper() != serial:
         raise ValueError('conflicto_serie')
@@ -48,9 +49,7 @@ def parse(raw):
             clock = int(dt.datetime.strptime(stamp,'%Y-%m-%d %H:%M:%S%z').timestamp())
         except (KeyError, ValueError, OverflowError, OSError):
             raise ValueError('fecha_ausente_o_invalida') from None
-    action = fields.get('action','').lower()
-    outcome = ('blocked' if action in BLOCK else 'detected' if action in DETECT else
-               'reset' if action in RESET else 'other')
+    outcome = 'detected' if action == 'detected' else 'blocked'
     country = fields.get('srccountry','').strip()[:64]
     if country.lower() in ('reserved','unknown','n/a','-', 'private'):
         country = ''
@@ -74,12 +73,13 @@ def collect(log=LOG, db=DB, out=OUT, now=None):
             con.execute('INSERT INTO meta VALUES (?,0)', (now,))
         cutoff = now-86400
         con.execute('DELETE FROM events WHERE ts<=?', (cutoff,))
-        # v1 advanced cursors even when every row failed. Retry once, only if
-        # there are no retained events. Both cursors and version commit together.
-        if con.execute('PRAGMA user_version').fetchone()[0] == 0:
-            if not con.execute('SELECT 1 FROM events LIMIT 1').fetchone():
-                con.execute('DELETE FROM cursors')
-            con.execute('PRAGMA user_version=1')
+        # Old aggregates merged monitor with detected. Rebuild once from
+        # retained plain logs so excluded actions cannot survive the upgrade.
+        if con.execute('PRAGMA user_version').fetchone()[0] < 2:
+            con.execute('DELETE FROM events')
+            con.execute('DELETE FROM cursors')
+            con.execute('UPDATE meta SET start=?, gap=0', (now,))
+            con.execute('PRAGMA user_version=2')
         previous = dict((i,(pos,a)) for i,pos,a in con.execute('SELECT * FROM cursors'))
         seen = set()
         gap = False
