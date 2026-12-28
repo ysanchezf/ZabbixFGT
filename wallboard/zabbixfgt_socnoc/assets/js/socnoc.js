@@ -124,8 +124,8 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 		this.#stat('vpn','VPN operativas',ratio(vpn),note(vpn,loose?'Sin asociación de fase 1':'Sin túneles evaluables','Fase 1 agrupada',
 			vpn.down+' caída'+(vpn.down===1?'':'s')+' confirmada'+(vpn.down===1?'':'s'),
 			[partial?partial+' parciales':'',loose?loose+' F2 sin grupo':''].filter(Boolean).join(' · ')),color(vpn),'vpn')+
-		this.#stat('ips','Bloqueos IPS',blocks,ips.actions?'Últimas 24 h'+(ips.partial?' · Muestra parcial':''):
-			ips.blocked===null?'Sin datos en 24 h':'24 h · SNMP · '+Math.round(100*ips.coverage)+' % de cobertura',ips.blocked===null?'unknown':'ok','ips');
+		this.#stat('ips','Bloqueos IPS',blocks,ips.resetAt?(ips.waiting?'Esperando muestras':'Desde '+this.#time(ips.resetAt)+' · '+(ips.actions?'Logs':'SNMP')):ips.actions?'Últimas 24 h'+(ips.partial?' · Muestra parcial':''):
+			ips.blocked===null?'Sin datos en 24 h':'24 h · SNMP · '+Math.round(100*ips.coverage)+' % de cobertura',ips.blocked===null||ips.waiting?'unknown':'ok','ips');
 	}
 
 	#num(v) {
@@ -249,7 +249,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			}
 			legend.push(`<div><span class="zw-key"><i style="--c:${color}"></i>${this.#esc(key)}</span><b>${this.#num(v)}</b></div>`);
 		}
-		return `<section class="zw-box zw-ips"><div class="zw-head"><h3>${ips.actions?'Eventos IPS':'Severidad IPS · SNMP'} · 24 h</h3></div>
+		return `<section class="zw-box zw-ips"><div class="zw-head"><h3>${ips.actions?'Eventos IPS':'Severidad IPS · SNMP'} · ${ips.resetAt?'Desde '+this.#time(ips.resetAt):'24 h'}</h3></div>
 		${values.length?`<div class="zw-ringrow"><div class="zw-ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="75" stroke="#243c50" stroke-width="43" fill="none"/>${arcs.join('')}${labels.join('')}</svg>
 			<div><strong class="${total>=1000?'zw-long':''}">${ips.actions?(ips.limited?'≥':''):'≈'}${this.#num(total)}</strong><span>${ips.actions?'eventos':'detecciones'}</span></div></div>
 			<div class="zw-list">${legend.join('')}</div></div>`:'<div class="zw-empty">Sin datos IPS · revise ítems o registros</div>'}
@@ -354,26 +354,38 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 		}
 		else if (kind==='threats') {
 			compact=true;
-			listLabel='Amenazas por equipo';
 			title='Amenazas de seguridad · 24 h';
 			const t=d.threats;
 			if (!t) content='Sin resumen reciente. Compruebe el temporizador zfg-threats, los permisos de lectura y el reloj del servidor.';
 			else {
-				summary=`<p class="zw-origin">FortiAnalyzer · ${this.#time(t.time)} · ${t.mapped}/${d.hosts.length} equipos con serie única${t.partial?' · Cobertura parcial':''}<br>
-					Las sedes sin macro de localidad se cuentan por equipo. Críticos incluye las tres categorías.</p>`;
-				if (t.rows.length) {
-					summary+=`<div class="zw-fields"><div>IPS totales<strong>${this.#num(t.ips)}</strong></div><div>Reset IPS<strong>${this.#num(t.reset)}</strong></div><div>Otras acciones IPS<strong>${this.#num(t.other)}</strong></div></div>`;
+				const blocks=t.blocks||[], devices=id==='devices'||(!t.blocks && id!=='blocks');
+				const owners=new Map(d.hosts.map(h=>[h.id,h.name]));
+				const count=blocks.reduce((n,b)=>n+b.n,0);
+				listLabel=devices?'Amenazas por equipo':'Ataques IPS bloqueados';
+				summary=`<div class="zw-switch"><button type="button" data-open="threats-blocks" aria-pressed="${!devices}">IPS bloqueados · ${this.#num(t.blocked)}</button>
+					<button type="button" data-open="threats-devices" aria-pressed="${devices}">Por equipo · ${t.rows.length}</button></div>
+					<p class="zw-origin">FortiAnalyzer · ${this.#time(t.time)} · ${t.mapped}/${d.hosts.length} equipos asociados${t.partial?' · Cobertura parcial':''}
+					${devices?'':`<br>${this.#num(count)} de ${this.#num(t.blocked)} bloqueos con detalle · Agrupados por equipo, ataque, origen, destino y acción.${count<t.blocked?' Detalle parcial.':''}`}</p>`;
+				if (!devices) {
+					content=blocks.map(b=>{
+						const when=new Date(b.ts*1000).toLocaleString('es-DO',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+						return `<div class="zw-hit"><div><b>${esc(owners.get(b.id))}</b><small>${esc(when)}</small></div>
+							<div><strong>${esc(b.attack||'Firma sin nombre')}</strong><small>${this.#num(b.n)} ${b.n===1?'evento':'eventos'}</small></div>
+							<div><small>Origen · ${esc(b.country||'País desconocido')}</small>${esc(b.src||'—')}</div>
+							<div><small>Destino</small>${esc(b.dst||'—')}</div>
+							<b class="zw-action">${esc(b.action)}</b></div>`;
+					}).join('') || (t.blocked?'Sin detalle disponible. Compruebe la versión del recolector y los registros conservados.':
+						'Sin bloqueos IPS asociados en las últimas 24 h. Revise la cobertura y el reenvío UTM.');
 				}
-				content=t.rows.map(r=>{
+				else content=t.rows.map(r=>{
 					const h=d.hosts.find(x=>x.id===r.id);
 					if (!h) return '';
 					return `<button type="button" class="zw-event" data-open="device-${esc(r.id)}"><span><b>${esc(h.name)}${r.site?' · '+esc(r.site):''}</b><br>IPS ${r.ips} · Anomalías ${r.anomaly} · WAF ${r.waf} · Críticos ${r.critical}</span><small>${this.#time(r.last)} ›</small></button>`;
 				}).join('') || 'Sin eventos asociados en las últimas 24 h. Compruebe el reenvío UTM y la coincidencia de devid con system.hw.serialnumber.';
 			}
 		}
-
 		else if (kind==='ips') {
-			title='IPS · Últimas 24 h';
+			title=d.ips.resetAt?'IPS · Desde '+new Date(d.ips.resetAt*1000).toLocaleString('es-DO'):'IPS · Últimas 24 h';
 			content=d.ips.actions?`Registros Syslog o FortiAnalyzer. Equipos con fuente configurada · ${d.ips.sources}/${d.hosts.length}. Solo cuentan como bloqueos las acciones explícitas.${d.ips.limited?' Muestra limitada o registros inválidos.':''}`:
 				`Tasas SNMP integradas durante los intervalos observados. Cobertura de bloqueos · ${Math.round(100*d.ips.coverage)} %. La distribución por acción requiere eventos Syslog o FortiAnalyzer.`;
 		}
@@ -388,7 +400,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 		}
 		this.#root.querySelector('.zw-overlay')?.remove();
 		const overlay=document.createElement('div');
-		overlay.className='zw-overlay';
+		overlay.className='zw-overlay'+(listLabel==='Ataques IPS bloqueados'?' zw-attacks':'');
 		overlay.innerHTML=`<div class="zw-dialog${compact?' zw-alerts':''}" role="dialog" aria-label="Detalle"><div class="zw-head"><h3 title="${title}">${title}</h3><button type="button" data-close>Cerrar ×</button></div>${summary}<div class="zw-scroll"${compact&&content?` tabindex="0" aria-label="${listLabel}"`:''}>${content}</div></div>`;
 		this.#root.appendChild(overlay);
 		if (focus || !this.#focus?.isConnected) overlay.querySelector('[data-close]').focus({preventScroll:true});

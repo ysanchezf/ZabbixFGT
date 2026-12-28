@@ -80,6 +80,34 @@ with sync_playwright() as p:
     assert page.locator('.zw-alerts .zw-event').count()==8 and not page.locator('img').count()
     assert 'Cobertura parcial' in page.locator('.zw-origin').inner_text()
     page.keyboard.press('Escape')
+    page.evaluate("""() => {
+        data.threats.blocks=Array.from({length:9},(_,i)=>({id:String(i+1),ts:data.now-60*i,
+            attack:i?'Test signature':'<img src=x>',src:'192.0.2.10',country:'Costa Rica',dst:'198.51.100.3',
+            action:['dropped','blocked','deny'][i%3],n:1}));
+        w.setContents({socnoc:data});
+    }""")
+    page.locator('.zw-threats').click()
+    assert page.locator('.zw-hit').count()==9 and not page.locator('img').count()
+    assert '192.0.2.10' in page.locator('.zw-hit').first.inner_text()
+    assert 'dropped' in page.locator('.zw-hit').first.inner_text()
+    assert page.locator('.zw-attacks .zw-scroll').evaluate('e=>e.scrollHeight>e.clientHeight && e.scrollWidth===e.clientWidth')
+    if '--blocks-preview' in __import__('sys').argv:
+        page.evaluate('''() => {
+            const demo=structuredClone(data);
+            demo.threats.partial=false;
+            demo.threats.blocked=45; demo.threats.rows.push({...demo.threats.rows[0],id:'9'});
+            demo.threats.blocks.forEach((b,i)=>{
+                demo.hosts[i].name='FGT-'+['Centro','Norte','Este','Sur','Oeste','Sede 01','Sede 02','Sede 03','Sede 04'][i];
+                Object.assign(b,{n:9-i,attack:['HTTP.Invalid.Header','DNS.Malformed.Query','TLS.Invalid.Record','HTTP.Invalid.Method','TCP.Invalid.Flags','DNS.Invalid.Name'][i%6],
+                    country:['Costa Rica','Brasil','Francia','España','México','Canadá'][i%6],src:'192.0.2.'+(10+i),dst:'198.51.100.'+(3+i)});
+            });
+            w.setContents({socnoc:demo});
+        }''')
+        page.locator('.zw-attacks .zw-dialog').screenshot(path='docs/blocks-1.6.png')
+        page.evaluate('w.setContents({socnoc:data})')
+    page.locator('[data-open="threats-devices"]').click()
+    assert page.locator('.zw-alerts .zw-event').count()==8
+    page.keyboard.press('Escape')
     # Both entry points share a six-row list, including grouped originals.
     page.evaluate("""() => {
         window.baseIssues=data.issues;

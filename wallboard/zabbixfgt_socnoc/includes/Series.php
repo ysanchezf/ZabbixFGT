@@ -22,9 +22,9 @@ final class Series {
 	private array $counters = [];
 	private bool $ipsPartial = false;
 
-	public function __construct(private int $now) {
+	public function __construct(private int $now,int $reset=0) {
 		$this->start = $now-3600;
-		$this->ipsStart = $now-self::DAY;
+		$this->ipsStart = max($now-self::DAY,min($reset,$now));
 	}
 
 	public function remember(array $item): void {
@@ -86,7 +86,8 @@ final class Series {
 			foreach ($samples as $time=>$v) {
 				if ($cadence) {
 					// CHANGE_PER_SECOND applies to the previous interval. Never extrapolate across a gap.
-					if ($time>=$from && $time<=$to && $prev!==null && $time-$prev<=1.5*$cadence) {
+					if ($prev!==null && $time>=$from && $time<=$to && $time-$prev<=1.5*$cadence
+							&& ($this->ipsStart===$this->now-self::DAY || $prev>=$this->ipsStart)) {
 						$dt = $time-max($prev,$this->ipsStart);
 						$this->rates[$key] = ($this->rates[$key] ?? 0)+$dt*$v;
 						$this->seconds[$key] = ($this->seconds[$key] ?? 0)+$dt;
@@ -110,7 +111,7 @@ final class Series {
 	private function dailyRates(): void {
 		$first = (int)ceil($this->ipsStart/3600)*3600;
 		$recent = intdiv($this->now,3600)*3600-3600;
-		foreach (array_chunk($this->counters,120,true) as $batch) {
+		foreach ($first<$recent ? array_chunk($this->counters,120,true) : [] as $batch) {
 			try {
 				$rows = API::Trend()->get(['itemids'=>array_keys($batch),'time_from'=>$first,
 					'time_till'=>$recent-1,'output'=>['itemid','clock','value_avg','num']]);
@@ -129,7 +130,8 @@ final class Series {
 			}
 		}
 		$this->calls = 0;
-		foreach ([[$this->ipsStart,$first-1],[$recent,$this->now]] as [$from,$to]) {
+		$windows = $first<$recent ? [[$this->ipsStart,$first-1],[$recent,$this->now]] : [[$this->ipsStart,$this->now]];
+		foreach ($windows as [$from,$to]) {
 			if ($from>$to) continue;
 			foreach (array_chunk($this->counters,50,true) as $batch) {
 				try {
@@ -205,6 +207,13 @@ final class Series {
 		if (!$actions) $this->dailyRates();
 		$blocks = $this->rates['Bloqueos'] ?? null;
 		unset($this->rates['Bloqueos']);
+		$reset = $this->ipsStart>$this->now-self::DAY;
+		if ($reset && !$actions && $this->now-$this->ipsStart<=180 && !$this->ipsPartial) {
+			foreach ($this->counters as [$label]) {
+				if ($label==='Bloqueos') $blocks ??= 0;
+				else $this->rates[$label] ??= 0;
+			}
+		}
 		$coverage = min(1,($this->seconds['Bloqueos'] ?? 0)/max(1,$hosts*self::DAY));
 		$logHosts = count(array_unique(array_column($this->logs,0)));
 		$severityPartial = $this->ipsPartial || $coverage<0.95;
@@ -212,7 +221,7 @@ final class Series {
 			if (($this->seconds[$key] ?? 0)<$hosts*self::DAY*0.95) $severityPartial = true;
 		}
 		return ['lines'=>$lines,'trafficPartial'=>$this->partial,
-			'ips'=>['actions'=>(bool)$actions,'parts'=>$actions ?: array_map('round',$this->rates),
+			'ips'=>['resetAt'=>$reset?$this->ipsStart:null,'waiting'=>$reset && !$actions && !$this->seconds,'actions'=>(bool)$actions,'parts'=>$actions ?: array_map('round',$this->rates),
 				'blocked'=>$actions ? ($actions['Bloqueos'] ?? 0) : ($blocks===null ? null : round($blocks)),
 				'coverage'=>$coverage,'sources'=>$logHosts,'limited'=>$this->limited,
 				'partial'=>$actions ? ($this->limited || $logHosts<$hosts) : $severityPartial]];

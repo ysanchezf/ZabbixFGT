@@ -156,3 +156,20 @@ $summary=$select($feed,[$serial,['hostid'=>2,'lastvalue'=>'FGT002']+$serial],[1=
 check($summary['ips']===2 && $summary['sites']===1 && $summary['rows'][0]['total']===4,'Only authorized serial');
 check(!$select($feed,[$serial,['hostid'=>2]+$serial],[1=>true,2=>true])['rows'],'Exclude ambiguous serial');
 check($select(['now'=>NOW-181]+$feed,[$serial],[1=>true])===null,'Expired local snapshot');
+
+$block=['ts'=>NOW-10,'attack'=>'Signature','src'=>'192.0.2.3','country'=>'Test','dst'=>'192.0.2.4','action'=>'dropped','n'=>1];
+$feed['devices']['FGT001']['blocks']=[$block,['ts'=>NOW-86401]+$block,['action'=>'detected']+$block];
+$feed['devices']['FGT002']['blocks']=[['attack'=>'Private']+$block];
+$selected=$select($feed,[$serial,['hostid'=>2,'lastvalue'=>'FGT002']+$serial],[1=>true]);
+check($selected['blocks']===[['id'=>'1']+$block],'Filter block details by device, action and time');
+check(!$select($feed,[$serial,['hostid'=>2]+$serial],[1=>true,2=>true])['blocks'],'Exclude ambiguous IP details');
+$counter=['itemid'=>5,'key_'=>array_key_first(Series::IPS),'value_type'=>0,'delay'=>'1m'];
+foreach ([0=>0,60=>0,100=>120] as $age=>$count) {
+    $s=new Series(NOW,NOW-$age);
+    $s->remember($counter);
+    $s->remember(['itemid'=>7,'key_'=>array_keys(Series::IPS)[1]]+$counter);
+    $s->links([1=>[0,'in'],2=>[0,'in']]);
+    $result=$s->result(1,2);
+    check($result['ips']['blocked']==$count && $result['ips']['parts']['Críticas']==0 &&
+        $result['lines']['in'][59]===12.0,'Reset only IPS and exclude crossing samples');
+}

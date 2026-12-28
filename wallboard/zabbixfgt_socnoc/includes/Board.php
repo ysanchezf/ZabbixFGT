@@ -27,7 +27,8 @@ final class Board {
 		uasort($hosts,fn($a,$b)=>strnatcasecmp($a['name'],$b['name']) ?: $a['id']<=>$b['id']);
 		$ids = array_keys($hosts);
 		$config = SiteConfig::read($ids);
-		$series = new Series($this->now);
+		$reset=(int)@file_get_contents('/var/lib/zfg-threats-public/ips-start',false,null,0,12);
+		$series = new Series($this->now,$reset);
 		$ttl = 60*max(2,min(60,(int)($fields['stale'] ?? 15)));
 		$ports = 0;
 		$partial = false;

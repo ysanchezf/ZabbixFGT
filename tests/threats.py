@@ -18,7 +18,7 @@ with TemporaryDirectory() as d:
     log.write_text(line()+line('ips','detected')+line('waf')+line('anomaly')+line('dns')+line(age=86400))
     row=tick()['FGT001']
     assert row['ips']==2 and row['critical']==4 and row['blocked']==row['detected']==row['waf']==row['anomaly']==1
-    assert row['countries']==['Costa Rica'] and '192.0.2.1' not in out.read_text()
+    assert row['countries']==['Costa Rica'] and row['blocks'][0]['src']=='192.0.2.1' and 'srcip=' not in out.read_text()
     assert tick()['FGT001']==row
     with log.open('a') as f:
         f.write(line(action='reset'))
@@ -87,3 +87,21 @@ with TemporaryDirectory() as d:
         con.execute('UPDATE events SET n=99')
         con.execute('PRAGMA user_version=1')
     assert collect()==collect()==row
+
+with TemporaryDirectory() as d:
+    log,db,out=[Path(d)/k for k in ('fortigate.log','state','out')]
+    def msg(action):
+        return line(action=action).replace('srcip=', 'attack="Test signature" dstip=2001:db8::10 srcip=')
+    log.write_text(msg('dropped')*2+msg('blocked')+msg('deny')+msg('detected')+line('waf','blocked')+line('anomaly','deny'))
+    collect=lambda: m['collect'](log,db,out,now)['devices']['FGT001']
+    row=collect()
+    assert row['blocked']==4 and row['detected']==1
+    assert {b['action']:b['n'] for b in row['blocks']}=={'dropped':2,'blocked':1,'deny':1}
+    assert all(b['attack']=='Test signature' and b['dst']=='2001:db8::10' for b in row['blocks'])
+    with sqlite3.connect(db) as con:
+        con.execute('DELETE FROM blocks')
+        con.execute('PRAGMA user_version=2')
+    assert collect()==row==collect()
+    assert m['collect'](log,db,out,now+86400)['devices']=={}
+    with sqlite3.connect(db) as con:
+        assert con.execute('SELECT COUNT(*) FROM blocks').fetchone()[0]==0
