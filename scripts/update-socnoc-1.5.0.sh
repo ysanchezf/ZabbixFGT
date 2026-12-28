@@ -9,7 +9,7 @@ done
 work=$(mktemp -d /root/socnoc.XXXXXXXX)
 echo "Directorio de trabajo: $work"
 cd "$work"
-base=https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main
+base=https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/3d0770a91b30ba92a38053031733ead5f8e57537
 mode=$1
 repair=no
 if [[ $mode == --repair-threats ]]; then
@@ -27,8 +27,15 @@ if [[ $mode == --threats ]]; then
     receiver=/etc/rsyslog.d/40-fortianalyzer.conf
     grep -Eq 'ZabbixFGT (IPS-only v1|UTM-select v2)' "$receiver" || { echo 'Falta el receptor compatible.'; exit 1; }
     test -f /var/log/fortianalyzer/fortigate.log
-    curl -fsSL --retry 3 -o collector.py "$base/scripts/threats.py"
-    echo 'a2d8808a1f5b60598f252bf2c6409bbfe85cb384381cc7445300d04cb6e80953  collector.py' | sha256sum -c -
+    expected=a2d8808a1f5b60598f252bf2c6409bbfe85cb384381cc7445300d04cb6e80953
+    curl -fsSL --retry 3 --connect-timeout 15 --max-time 90 -H 'Cache-Control: no-cache' \
+        -o collector.py "$base/scripts/threats.py"
+    if ! echo "$expected  collector.py" | sha256sum -c -; then
+        echo "Se detuvo antes de instalar. SHA-256 esperado: $expected" >&2
+        sha256sum collector.py >&2
+        wc -c collector.py >&2
+        exit 1
+    fi
     python3 -I -c 'import sqlite3,sys; assert sys.version_info >= (3,9)'
     if grep -q 'ZabbixFGT IPS-only v1' "$receiver"; then
         curl -fsSL --retry 3 -o filter.py https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/a7241e3966f3053e7e38e9a0a116baeb6e4d9e32/scripts/fortianalyzer-ips.py

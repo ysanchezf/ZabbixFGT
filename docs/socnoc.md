@@ -34,7 +34,7 @@ Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/up
   set -e
   cd "$(mktemp -d /root/zfg-update.XXXXXXXX)"
   curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.5.0.sh
-  echo 'e30dec78d78a9fa65a53d5ced9dce07ec20b42b210e0aa73cc21faa74a4a9127  actualizar.sh' | sha256sum -c -
+  echo '312fb97430e8f37d54b9821dc78aeb946abe7bf6eed19f90a8a99463f2253b7a  actualizar.sh' | sha256sum -c -
   bash actualizar.sh --threats
 )
 ```
@@ -42,6 +42,8 @@ Ejecuta como root en el frontend Rocky Linux 10. El [actualizador](../scripts/up
 Escanea el directorio de módulos, verifica la versión y recarga sin caché. Si necesitas volver al widget anterior, copia el contenido de `anterior/` sobre el directorio del módulo, ejecuta restorecon y vuelve a escanear. Si tu PHP-FPM no comprueba cambios en disco, recarga su servicio en la ventana de mantenimiento.
 
 ### Reparar el recolector 1.5.0
+
+El instalador fija los archivos a revisiones verificadas de GitHub. Si se rechaza collector.py, conserva el archivo para diagnóstico y descarga de nuevo el instalador con la suma indicada arriba. Nunca omitas el control de integridad.
 
 Si Python terminó correctamente y el antiguo ExecStartPost de restorecon falló con 203/EXEC, usa el bloque de actualización con `bash actualizar.sh --repair-threats` en lugar de `--threats`. Se conserva el módulo, la configuración de rsyslog y los servicios WAN. La reparación comprueba las unidades originales, guarda una copia del recolector en collector-backup y verifica el contexto de summary.json fuera de la unidad restringida. El temporizador queda activo tras una ejecución correcta. Es normal que la unidad oneshot aparezca inactiva entre ciclos.
 
