@@ -1,0 +1,110 @@
+{
+  "zabbix_export": {
+    "version": "8.0",
+    "media_types": [
+      {
+        "name": "ZabbixFGT Teams B - Hilos",
+        "type": "WEBHOOK",
+        "status": "DISABLED",
+        "max_sessions": "1",
+        "attempts": "1",
+        "timeout": "15s",
+        "script": "// Zabbix webhook (ES5). The workflow URL is configured locally in the media type.\nvar p=JSON.parse(value), mode=String(p.mode), id=String(p.event_id);\nfunction clean(v,n) {\n    var t=String(v||'').replace(/[\\x00-\\x1f]+/g,' ').trim();\n    if (/^\\{[A-Z$][^}]*\\}$|^\\*UNKNOWN\\*$/i.test(t)) return '';\n    return t.slice(0,n||150).replace(/[<>\\[\\]*_`~\\\\]/g,function(x){return '\\\\'+x;});\n}\nfunction line(text,color,size,bold,spacing) {\n    return {type:'TextBlock',text:text,wrap:true,color:color||'Default',size:size||'Default',\n        weight:bold?'Bolder':'Default',spacing:spacing||'Small'};\n}\nfunction card(body,actions) {\n    var c={type:'AdaptiveCard',version:'1.2',body:body};\n    if (actions.length) c.actions=actions;\n    return c;\n}\nvar modes={OPEN:['ABIERTA','Attention'],UPDATE:['ACTUALIZACIÓN','Accent'],\n    E15:['15 MIN','Warning'],E30:['30 MIN','Warning'],E60:['60 MIN','Attention'],\n    RECOVERY:['RESUELTA','Good']};\nif (!/^(OPEN|UPDATE|E15|E30|E60|RECOVERY)$/.test(mode)) throw 'Asunto incorrecto. Revise las operaciones B.';\nif (!/^[1-9][0-9]{0,19}$/.test(id)) throw 'Se requiere EVENT.ID original.';\nif (!/^https:\\/\\/[a-z0-9.-]+\\.(?:api\\.powerplatform\\.com|logic\\.azure\\.com)(?::443)?\\/[^\\s#]+$/i.test(p.workflow))\n    throw 'Revise la URL HTTPS del flujo B.';\nif (!/^[345]$/.test(p.severity) && mode!=='RECOVERY' && mode!=='UPDATE') return 'Fuera de alcance';\nvar title=clean(p.title,190)||'Incidente de Zabbix', host=clean(p.host,80)||'Equipo sin identificar',\n    ip=clean(p.ip,60), severity=['','Información','Aviso','Media','Alta','Desastre'][Number(p.severity)]||'',\n    state=modes[mode][0], tone=modes[mode][1], eventTime=clean(p.start_date)+' '+clean(p.start_time),\n    extra=clean(p.detail,250), actions=[], category='Infraestructura', hint='Revisa los datos y el impacto del evento.';\nif (/wan|isp|p[eé]rdida/i.test(title)) {\n    category='WAN'; hint='Comprueba la sonda y el tráfico del enlace alternativo.';\n} else if (/ipsec|vpn|ike/i.test(title)) {\n    category='VPN'; hint='Comprueba IKE y los selectores en ambos extremos.';\n} else if (/\\b(ips|waf)\\b|anomal/i.test(title)) {\n    category='Seguridad'; hint='Verifica la acción y el destino en FortiAnalyzer.';\n} else if (/disco|almacenamiento|ra[ií]z|volumen/i.test(title)) {\n    category='Capacidad'; hint='Revisa el espacio libre y el crecimiento de los registros.';\n}\nif (p.frontend && p.frontend!=='OFF') {\n    if (!/^https:\\/\\/[a-z0-9.-]+(?::[0-9]+)?(?:\\/[a-z0-9._-]+)*\\/?$/i.test(p.frontend))\n        throw 'Use una URL HTTPS de Zabbix sin parámetros o indique OFF.';\n    if (/^[1-9][0-9]*$/.test(p.trigger_id)) actions.push({type:'Action.OpenUrl',title:'Ver incidente en Zabbix',\n        url:p.frontend.replace(/\\/$/,'')+'/tr_events.php?triggerid='+p.trigger_id+'&eventid='+id});\n}\nif (mode==='OPEN' && severity==='Media') tone='Warning';\nvar prefix=state+' · '+category+' · #'+id;\nvar body=[line(prefix,tone,'Default',true),line(title,'Default','Medium',true),\n    line(host+(ip?' · '+ip:''),'Default','Default',true),line('Inicio · '+eventTime+' · '+severity)];\nvar note='';\nif (mode==='RECOVERY') {\n    note='Fin · '+clean(p.end_date)+' '+clean(p.end_time);\n    if (clean(p.duration)) note+=' · Duración '+clean(p.duration);\n    body.push(line(note,'Good','Default',true,'Medium'));\n} else {\n    if (mode==='UPDATE') note=clean(p.message,340)||'Incidente actualizado';\n    else if (mode!=='OPEN') note='Sigue abierto · '+(clean(p.age)||mode.slice(1)+' min');\n    if (note) body.push(line(note,tone,'Default',true,'Medium'));\n    if (extra) body.push(line(extra));\n    body.push(line(hint,'Default','Default',false,'Medium'));\n}\nvar token=mode;\nif (mode==='UPDATE') {\n    if (!/^[0-9]{9,12}$/.test(p.updated)) throw 'Falta EVENT.UPDATE.TIMESTAMP.';\n    token+='-'+p.updated;\n}\nvar root=card(body,actions);\nroot.zfg={key:'ZFG1-'+id,mode:mode,token:token,\n    reply:card([line(prefix,tone,'Default',true),line(host),line(note||title)],[])};\nvar request=new HttpRequest();\nrequest.addHeader('Content-Type: application/json');\ntry {\n    request.post(p.workflow, JSON.stringify({type:'message',attachments:[\n        {contentType:'application/vnd.microsoft.card.adaptive',contentUrl:null,content:root}\n    ]}));\n} catch(e) {throw 'Fallo de conexión al flujo B. Revise DNS, TLS y acceso HTTPS.';}\nvar status=request.getStatus();\nif (status<200 || status>=300) throw 'Flujo B rechazó la solicitud. HTTP '+status;\nreturn 'Solicitud aceptada por Power Automate. Compruebe el historial del flujo.';\n",
+        "parameters": [
+          {
+            "name": "workflow",
+            "value": "CONFIGURAR_EN_ZABBIX"
+          },
+          {
+            "name": "frontend",
+            "value": "OFF"
+          },
+          {
+            "name": "mode",
+            "value": "{ALERT.SUBJECT}"
+          },
+          {
+            "name": "message",
+            "value": "{ALERT.MESSAGE}"
+          },
+          {
+            "name": "event_id",
+            "value": "{EVENT.ID}"
+          },
+          {
+            "name": "trigger_id",
+            "value": "{TRIGGER.ID}"
+          },
+          {
+            "name": "host",
+            "value": "{HOST.NAME}"
+          },
+          {
+            "name": "ip",
+            "value": "{HOST.IP}"
+          },
+          {
+            "name": "title",
+            "value": "{EVENT.NAME}"
+          },
+          {
+            "name": "severity",
+            "value": "{EVENT.NSEVERITY}"
+          },
+          {
+            "name": "detail",
+            "value": "{EVENT.OPDATA}"
+          },
+          {
+            "name": "start_date",
+            "value": "{EVENT.DATE}"
+          },
+          {
+            "name": "start_time",
+            "value": "{EVENT.TIME}"
+          },
+          {
+            "name": "end_date",
+            "value": "{EVENT.RECOVERY.DATE}"
+          },
+          {
+            "name": "end_time",
+            "value": "{EVENT.RECOVERY.TIME}"
+          },
+          {
+            "name": "duration",
+            "value": "{EVENT.DURATION}"
+          },
+          {
+            "name": "updated",
+            "value": "{EVENT.UPDATE.TIMESTAMP}"
+          },
+          {
+            "name": "age",
+            "value": "{EVENT.AGE}"
+          }
+        ],
+        "message_templates": [
+          {
+            "event_source": "TRIGGERS",
+            "operation_mode": "PROBLEM",
+            "subject": "OPEN",
+            "message": "{EVENT.NAME}"
+          },
+          {
+            "event_source": "TRIGGERS",
+            "operation_mode": "RECOVERY",
+            "subject": "RECOVERY",
+            "message": "{EVENT.NAME}"
+          },
+          {
+            "event_source": "TRIGGERS",
+            "operation_mode": "UPDATE",
+            "subject": "UPDATE",
+            "message": "{EVENT.UPDATE.DATE} {EVENT.UPDATE.TIME} · {USER.FULLNAME} · {EVENT.UPDATE.ACTION}"
+          }
+        ]
+      }
+    ]
+  }
+}
