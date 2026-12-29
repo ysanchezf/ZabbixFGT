@@ -1,10 +1,26 @@
-# ZabbixFGT · Centro de operaciones SOC + NOC 1.7.0
+# ZabbixFGT · Centro de operaciones SOC + NOC 1.7.1
 
 Widget para una pantalla de operaciones en Zabbix 8.0. La captura corresponde al módulo en modo quiosco, con 50 equipos simulados en un laboratorio. El paquete consulta los equipos seleccionados con los permisos de la sesión.
 
 ![Vista de laboratorio con 50 equipos y tres problemas](socnoc-1.6.1.png)
 
 Para actualizar desde 1.0.0 y conocer los criterios de agrupación, consulta la [guía VPN](vpn-3.1.md).
+
+## 1.7.1 · Enlaces WAN
+
+Hasta cinco enlaces visibles, ordenados por estado. La lista conserva la posición al actualizar. Para actualizar solo el módulo como root, usa este bloque en lugar del instalador de 1.7.0.
+
+```bash
+(
+ set -e
+ cd "$(mktemp -d /root/zfg-update.XXXXXXXX)"
+ curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.7.1.sh
+ echo 'd4d5cf7eb9d2ba7e323c6760bc1ea065dd7c9365ce631b677d159ed8fc1608cc  actualizar.sh' | sha256sum -c -
+ bash actualizar.sh
+)
+```
+
+Escanea los módulos en Zabbix y recarga el navegador sin caché.
 
 ## Cambios en 1.7.0
 

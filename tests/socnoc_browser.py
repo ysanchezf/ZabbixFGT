@@ -32,7 +32,7 @@ with sync_playwright() as p:
             id:String(i+1), name:i?'FGT-'+i:'FGT <img src=x>', fresh:true, clock:now,
             cpu:4, ram:32, ha:'Individual · HA no aplica', notes:[],
             level:i===0?'crit':[23,36].includes(i)?'warn':'ok',
-            wan:{total:2,up:i?2:1,down:i?[]:['wan1'],pending:0},
+            wan:{total:2,up:i?2:1,down:i?[]:['wan1'],pending:0,links:[{label:'wan1',status:i?'up':'down'},{label:'wan2',status:'up'}]},
             vpn:{total:13,up:i===23?12:13,down:i===23?['Central']:[],pending:0,unmapped:0,partial:0}
         }));
         window.data={now,hosts, issues:[1,24,37].map((n,i)=>({
@@ -179,6 +179,19 @@ with sync_playwright() as p:
     assert 'Sin eventos abiertos en Zabbix' in page.locator('.zw-problems').inner_text()
     page.locator('.zw-outage').click()
     assert 'wan1' in page.locator('.zw-dialog .zw-link').first.inner_text()
+    page.evaluate("""() => {
+        window.savedHosts=data.hosts;
+        data.hosts=data.hosts.slice(0,21).map(h=>({...h,wan:{...h.wan,total:3,up:h.wan.up+1,
+            links:[...h.wan.links,{label:'ISP '.repeat(70),status:'up'}]}}));
+        w.setContents({socnoc:data});
+    }""")
+    box=page.locator('.zw-wan-list .zw-scroll')
+    assert box.locator('button').count()==63
+    assert box.evaluate('e=>Math.abs(e.clientHeight-5*e.firstElementChild.offsetHeight)<3 && e.scrollWidth===e.clientWidth')
+    box.evaluate('e=>e.scrollTop=e.scrollHeight')
+    page.evaluate('w.setContents({socnoc:data})')
+    assert box.evaluate('e=>e.scrollTop>0 && e.lastElementChild.getBoundingClientRect().bottom<=e.getBoundingClientRect().bottom+1')
+    page.evaluate('data.hosts=savedHosts;w.setContents({socnoc:data})')
     page.keyboard.press('Escape')
     page.evaluate('data.issues=window.original; w.setContents({socnoc:data})')
     page.locator('.zw-cell').first.click()

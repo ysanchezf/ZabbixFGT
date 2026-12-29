@@ -40,6 +40,7 @@ $wan=summary([$cpu,metric('net.if.status[ifOperStatus.1]',1,'Interface port1(Fib
 	metric('net.if.status[ifOperStatus.2]',2,'Interface wan3(): Link'),
 	metric('net.if.adminstatus[ifAdminStatus.2]',2,'Interface wan3(): Admin')]);
 check($wan['wan']['total']===2 && $wan['wan']['up']===2 && $wan['level']==='ok','SD-WAN, aliases and admin down');
+check(count($wan["wan"]["links"])===2 && $wan["wan"]["links"][0]["status"]==="up","WAN rows match counted links");
 $vpn=[$cpu,metric('zfg.vpn.phase[1]','HQ'),metric('zfg.vpn.phase[2]','HQ'),
 	metric('vpn.tunnel.status[fgVpnTunEntStatus.1]',1)];
 $both=[...$vpn,metric('vpn.tunnel.status[fgVpnTunEntStatus.2]',1)];

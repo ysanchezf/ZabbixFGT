@@ -119,7 +119,7 @@ final class Device {
 			}
 			$members[$name] = array_merge($members[$name] ?? [],$samples);
 		}
-		$wan = ['total'=>0,'up'=>0,'down'=>[],'pending'=>0,'traffic'=>[],'outages'=>[],'index'=>[],'online'=>[]];
+		$wan = ['total'=>0,'up'=>0,'down'=>[],'pending'=>0,'traffic'=>[],'outages'=>[],'index'=>[],'online'=>[],'links'=>[]];
 		foreach ($byName+$members as $name=>$_) {
 			$p = $byName[$name] ?? [];
 			$identity = $name.' '.($p['alias'] ?? '');
@@ -157,6 +157,10 @@ final class Device {
 				}
 			}
 			else $wan['pending']++;
+			$status = $state===1.0 ? 'up' : (in_array($state,[2.0,6.0,7.0],true) ? 'down' : 'pending');
+			$wan['links'][] = ['status'=>$status,'label'=>$status==='down'
+				? $wan['outages'][array_key_last($wan['outages'])]
+				: trim(($p['name'] ?? $name).' '.($p['alias'] ?? ''))];
 			foreach ($p['traffic'] ?? [] as $dir=>[$id,$type]) $wan['traffic'][$id] = [$type,$dir];
 		}
 		return $wan;

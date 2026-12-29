@@ -275,3 +275,18 @@ div.dashboard-widget-zabbixfgt_socnoc { padding:0; overflow:hidden }
 	.zwn .zx-columns,.zwn .zx-scroll {min-width:900px}
 	.zwn .zx-ranks,.zwn .zx-details {grid-template-columns:1fr 1fr}
 }
+
+/* WAN: keep the header visible and scroll only the five-link list. */
+.zwn .zw-wan-list .zw-scroll { max-height:calc(5 * var(--row)); scrollbar-gutter:stable }
+.zwn .zw-wan-note { color:#bad6ea; padding-bottom:.6em; font-size:.91em }
+.zwn .zw-wan-list .zw-scroll .zw-link {
+	display:flex; align-items:center; height:var(--row); gap:.6em; padding:.2em .5em;
+	scroll-snap-align:start; text-align:left;
+}
+.zwn .zw-wan-list .zw-link span { min-width:0; flex:1 }
+.zwn .zw-wan-list .zw-link b,.zwn .zw-wan-list .zw-link small {
+	display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.zwn .zw-wan-list .zw-link small { color:#bad6ea; font-size:.89em }
+.zwn .zw-wan-list .zw-link strong { flex:none; color:var(--c); font-size:.92em }
+.zwn .zw-wan-list .zw-link:is(:hover,:focus-visible) { background:#163c53 }
