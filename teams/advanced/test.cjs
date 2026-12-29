@@ -35,4 +35,10 @@ assert.match(send({...live,event_value:'0',start:'1798569120',end:'1798571520'})
 assert.throws(()=>send({...live,workflow:'https://example.net/'}),/HTTPS/);
 code=403;assert.throws(()=>send(live),/HTTP 403/);
 code=0;assert.throws(()=>send(live),e=>!String(e).includes('SECRET')&&String(e).includes('TLS'));
+code=202;
+for(const event_value of ['1','0']){
+ const t=send({...live,event_value,title:'ISP DOWN · FGT-LAB · wan1 · SD-WAN check · pérdida > 30 % · WAN IPv4 · 203.0.113.20 (28/12/2026 15:45 RD) · Nota · Fibra principal'});
+ assert.match(t,/203\.0\.113\.20/);assert.match(t,/Comentario · Fibra principal/);assert.match(t,/Gestión 192\.0\.2\.1/);
+}
+assert.doesNotMatch(send({...live,title:'WAN DOWN · wan1 · WAN IPv4 · *UNKNOWN* · Nota · -'}),/Comentario|UNKNOWN/);
 console.log('OK · pruebas locales sin conexión');

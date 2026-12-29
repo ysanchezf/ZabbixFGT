@@ -7,8 +7,8 @@ params=dict(workflow='CONFIGURAR_EN_ZABBIX',frontend='OFF',event_id='{EVENT.ID}'
     start='{EVENT.TIMESTAMP}',end='{EVENT.RECOVERY.TIMESTAMP}',duration='{EVENT.DURATION}',
     changed='{EVENT.UPDATE.TIMESTAMP}',actor='{USER.FULLNAME}',operation='{EVENT.UPDATE.ACTION}',
     trigger_id='{TRIGGER.ID}')
-media=dict(name='ZabbixFGT Teams Advanced',type='WEBHOOK',status='DISABLED',
-    description='1.0.0 · Tarjetas independientes. Probar con event_id TEST_OPEN o TEST_RECOVERY.',
+media=dict(name='ZabbixFGT Teams Advanced 1.1.0',type='WEBHOOK',status='DISABLED',
+    description='1.1.0 · Tarjetas independientes. Probar con event_id TEST_OPEN o TEST_RECOVERY.',
     attempts='1',max_sessions='1',timeout='15s',
     parameters=[dict(name=k,value=v) for k,v in params.items()],script=(root/'webhook.js').read_text(),
     message_templates=[dict(event_source='TRIGGERS',operation_mode=k,subject=s+' · {EVENT.ID}',message='{EVENT.NAME}')

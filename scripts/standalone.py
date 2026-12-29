@@ -329,6 +329,65 @@ for key, field, label, n, opts in [
         failure["tags"].extend([dict(tag="interface", value="{#IFNAME}"),
                                 dict(tag="health-check", value="{#HNAME}"), dict(tag="scope", value="availability")])
 graph("SD-WAN · {#HNAME} / {#IFNAME} [{#SNMPINDEX}]", quality, sdwan)
+# Independent walk: optional IPv4 data must never gate availability or interface discovery.
+wan_fields = [('name',ifx+'1'), ('alias',ifx+'18'), ('descr',ifm+'2'), ('owner',MIB+'4.20.1.2')]
+wan_js = r"""
+var rows=JSON.parse(value), ports={}, names={}, aliases={}, out={};
+function clean(x){return String(x||'').replace(/[\x00-\x1f]+/g,' ').trim();}
+function add(table,key,id){
+    if(key==='n:')return;
+    table[key]=table[key]===undefined?id:null;
+}
+for(var i=0;i<rows.length;i++){
+    var r=rows[i], id=r['{#SNMPINDEX}'], name=clean(r.name), alias=clean(r.alias), descr=clean(r.descr);
+    if(!/^[0-9]+$/.test(id)) continue;
+    name=name||descr||'ifIndex-'+id;
+    ports[id]={ips:[],note:descr && descr!==name && descr!==alias ? descr.slice(0,160) : '-'};
+    add(names,'n:'+name,id);
+    add(aliases,'n:'+alias,id);
+}
+for(var j=0;j<rows.length;j++){
+    var row=rows[j],ip=row['{#SNMPINDEX}'],p=ports[clean(row.owner)];
+    if(!p||!p.ips||!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)||ip==='0.0.0.0'||ip.split('.').some(function(v){return +v>255;}))continue;
+    if(p.ips.indexOf(ip)<0)p.ips.push(ip);
+}
+function pad(n){return ('0'+n).slice(-2);}
+var d=new Date(Date.now()-14400000);
+var stamp=pad(d.getUTCDate())+'/'+pad(d.getUTCMonth()+1)+'/'+d.getUTCFullYear()+' '+pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())+' RD';
+for(var index in ports){
+    var port=ports[index];
+    if(port.ips.length)port.ip=port.ips.sort().join(', ')+' ('+stamp+')';
+    delete port.ips;
+}
+for(var a in aliases)if(names[a]===undefined && aliases[a])out[a]=ports[aliases[a]];
+for(var n in names)if(names[n])out[n]=ports[names[n]];
+return JSON.stringify(out);
+"""
+item('zfg.wan.address.walk','WAN · inventario IPv4 por interfaz','raw',value_type='TEXT',history='0',
+     delay='5m',snmp_oid='walk['+','.join(o for _,o in wan_fields)+']',
+     steps=[step('SNMP_WALK_TO_JSON',*[x for field,oid in wan_fields for x in (field,oid,'0')]),
+            step('JAVASCRIPT',wan_js)])
+macro('WAN.COMMENT','-', 'Comentario adicional por interfaz. Ejemplo {$ZFG.WAN.COMMENT:"wan1"}. No incluir secretos.')
+for owner,scope in [(interfaces,'if'),(sdwan,'sd')]:
+    keys=[]
+    for attr,caption in [('ip','última IPv4 observada'),('note','comentario')]:
+        k='zfg.wan.'+attr+'['+scope+'.'+IDX+',"{#IFNAME}"]'
+        keys.append(k)
+        extract=step('JSONPATH','$["n:{#IFNAME}"].'+attr)
+        extract.update(error_handler='DISCARD_VALUE' if attr=='ip' else 'CUSTOM_VALUE')
+        extra=[]
+        if attr=='note':
+            extract.update(error_handler_params='-')
+            extra=[step('JAVASCRIPT',"return 'ZFG_LOCAL_NOTE' + ' | ' + value;"),
+                   step('STR_REPLACE','ZFG_LOCAL_NOTE','{$ZFG.WAN.COMMENT:"{#IFNAME}"}'),
+                   step('JAVASCRIPT',"""var a=value.split(' | '), local=a.shift().trim();
+return local && local!=='-' ? local : a.join(' | ');"""), STATIC]
+        owner['item_prototypes'].append(item(k,'WAN · {#IFNAME} · '+caption+' ('+scope+' '+IDX+')',
+            'inventory','DEPENDENT','TEXT',master_item=dict(key='zfg.wan.address.walk'),steps=[extract,*extra]))
+    # Snapshot in the event name. No new dependencies in the trigger or recovery expressions.
+    for tr in ([interfaces['trigger_prototypes'][0]] if scope=='if' else [dead,failure]):
+        tr['event_name']=tr['name']+' · WAN IPv4 · {?last(//'+keys[0]+')} · Nota · {?last(//'+keys[1]+')}'
+
 
 tun = FG + "12.2.2.1."
 vpn = discovery("vpn", "IPsec · selectores", "vpn.tunnel.walk", "vpn.tunnel.discovery",
@@ -501,7 +560,7 @@ def build(policy=True):
                     description="Plantilla autónoma para FortiGate con interfaz SNMP. Vincular por separado "
                                 "de FortiGate by SNMP y del complemento ZabbixFGT Advanced. "
                                 "Las entradas locales IKE, ruta y firmware HA son opcionales.",
-                    vendor=dict(name="ZabbixFGT", version="3.4.0"), items=ITEMS, discovery_rules=RULES,
+                    vendor=dict(name="ZabbixFGT", version="3.5.0"), items=ITEMS, discovery_rules=RULES,
                     valuemaps=MAPS, macros=MACROS, dashboards=[dashboard()])
     if policy:
         template = deepcopy(template)

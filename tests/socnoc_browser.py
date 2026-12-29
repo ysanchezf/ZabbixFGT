@@ -32,7 +32,7 @@ with sync_playwright() as p:
             id:String(i+1), name:i?'FGT-'+i:'FGT <img src=x>', fresh:true, clock:now,
             ip:'192.0.2.'+(i+1),site:i===40?'Elías_Piña':i===2?'San_José':'',city:i===4?'La Vega':'',cpu:4, ram:32, ha:'Individual · HA no aplica', notes:[],
             level:i===0?'crit':[23,36].includes(i)?'warn':'ok',
-            wan:{total:2,up:i?2:1,down:i?[]:['wan1'],pending:0,links:[{label:'wan1',status:i?'up':'down'},{label:'wan2',status:'up'}]},
+            wan:{total:2,up:i?2:1,down:i?[]:['wan1'],pending:0,links:[{label:'wan1',ip:i?'':'203.0.113.25 (29/12/2026 12:00 RD)',note:i?'':'Fibra <img src=x>',status:i?'up':'down'},{label:'wan2',status:'up'}]},
             vpn:{total:13,up:i===23?12:13,down:i===23?['Central']:[],pending:0,unmapped:0,partial:0}
         }));
         window.data={now,hosts, issues:[1,24,37].map((n,i)=>({
@@ -226,11 +226,17 @@ with sync_playwright() as p:
         field.fill('')
     box=page.locator('.zw-wan-list .zw-scroll')
     check_link_search(box)
+    for query in ['203.0.113.25','fibra']:
+        page.locator('[data-fleet-q]').fill(query)
+        assert box.locator('[data-group]:visible').count()==1
+    page.locator('[data-fleet-q]').fill('')
     assert box.locator('[data-group]').count()==21
     assert box.locator('.zw-children button').count()==63
     assert box.evaluate('e=>Math.abs(e.clientHeight-5*e.firstElementChild.offsetHeight)<3 && e.scrollWidth===e.clientWidth')
     box.locator('[data-group]').first.click()
     assert box.locator('.zw-children button:visible').count()==3
+    assert '203.0.113.25' in box.inner_text() and 'Fibra <img src=x>' in box.inner_text()
+    assert not box.locator('img').count() and 'Proveedor' not in box.inner_text()
     box.locator('[data-group]').nth(1).click()
     assert box.locator('[aria-expanded=true]').count()==1
     assert box.locator('[data-group]').first.get_attribute('aria-expanded')=='false'

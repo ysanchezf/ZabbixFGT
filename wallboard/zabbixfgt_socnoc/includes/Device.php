@@ -15,7 +15,7 @@ final class Device {
 
 	public static function needed(string $key): bool {
 		return isset(self::CORE[$key]) || preg_match(
-			'/^(?:net\.if\.(?:status|adminstatus|in|out)|sdwan_health\.(?:state|loss)|ha\.sync\.status|vpn\.tunnel\.status|zfg\.vpn\.phase|zfg\.ike\.status)\[/', $key);
+			'/^(?:zfg\.wan\.(?:ip|note)|net\.if\.(?:status|adminstatus|in|out)|sdwan_health\.(?:state|loss)|ha\.sync\.status|vpn\.tunnel\.status|zfg\.vpn\.phase|zfg\.ike\.status)\[/', $key);
 	}
 
 	private static function names(string $csv): array {
@@ -23,7 +23,7 @@ final class Device {
 	}
 
 	public static function summarize(array $items, array $config, int $now, int $ttl): array {
-		$probeKeys = $ports = $losses = $probes = $states = $phases = $ike = $sync = $core = [];
+		$metadata = $probeKeys = $ports = $losses = $probes = $states = $phases = $ike = $sync = $core = [];
 		$clock = 0;
 		foreach ($items as $i) {
 			$k = $i['key_'];
@@ -33,6 +33,17 @@ final class Device {
 			$age = $now-$time;
 			$limit = $k==='ha.mode[fgHaSystemMode.0]' ? 26*3600 : $ttl;
 			$n = $valid && $age<=$limit && is_numeric($i['lastvalue']) ? (float)$i['lastvalue'] : null;
+			if (preg_match('/^zfg\.wan\.(ip|note)\[(?:if|sd)\.[\d.]+,"[^"]+"\]$/D',$k,$field)) {
+				if ($valid && preg_match('/^WAN · (.+?) · (?:última IPv4 observada|comentario) \(/u',$i['name'],$port)) {
+					$name = strtolower(trim($port[1]));
+					$v = trim((string)$i['lastvalue']);
+					if ($field[1]==='ip' && !preg_match('/^[\d., ]+ \([\d\/: ]+ RD\)$/D',$v)) continue;
+					if ($time>($metadata[$name][$field[1]][0] ?? 0)) {
+						$metadata[$name][$field[1]] = [$time,$v==='-'?'':$v];
+					}
+				}
+				continue;
+			}
 			if (isset(self::CORE[$k])) {
 				$field = self::CORE[$k];
 				$core[$field] = $n;
@@ -83,7 +94,7 @@ final class Device {
 			1.0=>'Individual · HA no aplica', 2.0=>'Activo-activo', 3.0=>'Activo-pasivo', default=>'Sin información'
 		};
 		if ($cluster) $ha .= $haFault ? ' · Sin sincronizar' : (in_array(1.0,$sync,true) ? ' · Sincronización observada' : ' · Sin lectura de sincronización');
-		$wan = self::wan($ports,$probes,$losses,$probeKeys,$config);
+		$wan = self::wan($ports,$probes,$losses,$probeKeys,$config,$metadata);
 		$vpn = self::vpn($states,$phases,$ike,$config);
 		$snmp = $core['snmp'] ?? null;
 		$fresh = $clock>0 && $now-$clock<=$ttl && $snmp!==0.0;
@@ -98,7 +109,7 @@ final class Device {
 			'ha'=>$ha,'cluster'=>$cluster,'wan'=>$wan,'vpn'=>$vpn,'notes'=>$notes];
 	}
 
-	private static function wan(array $ports, array $probes, array $losses, array $probeKeys, array $config): array {
+	private static function wan(array $ports, array $probes, array $losses, array $probeKeys, array $config, array $metadata): array {
 		$manual = self::names($config['wan'] ?? '') + ($config['links'] ?? []);
 		$exclude = self::names($config['exclude'] ?? '');
 		$keys = $byName = $aliases = $worst = $members = [];
@@ -111,6 +122,7 @@ final class Device {
 		}
 		foreach ($probeKeys as $label=>$rawKeys) {
 			$name = !isset($byName[$label]) && count($aliases[$label] ?? [])===1 ? array_key_first($aliases[$label]) : $label;
+			if (isset($metadata[$label])) $metadata[$name] ??= $metadata[$label];
 			$keys[$name] = array_merge($keys[$name] ?? [],$rawKeys);
 			if (!isset($probes[$label])) continue;
 			$samples = $probes[$label];
@@ -158,7 +170,8 @@ final class Device {
 			}
 			else $wan['pending']++;
 			$status = $state===1.0 ? 'up' : (in_array($state,[2.0,6.0,7.0],true) ? 'down' : 'pending');
-			$wan['links'][] = ['status'=>$status,'label'=>$status==='down'
+			$wan['links'][] = ['ip'=>$metadata[$name]['ip'][1] ?? '',
+				'note'=>$metadata[$name]['note'][1] ?? '','status'=>$status,'label'=>$status==='down'
 				? $wan['outages'][array_key_last($wan['outages'])]
 				: trim(($p['name'] ?? $name).' '.($p['alias'] ?? ''))];
 			foreach ($p['traffic'] ?? [] as $dir=>[$id,$type]) $wan['traffic'][$id] = [$type,$dir];

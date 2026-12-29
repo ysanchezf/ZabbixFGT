@@ -339,3 +339,11 @@ div.dashboard-widget-zabbixfgt_socnoc { padding:0; overflow:hidden }
 	.zwn .zw-lookup input { font-size:13px }
 	.zwn .zw-levels button { padding:.28em .42em }
 }
+
+.zwn .zw-wan-list .zw-scroll .zw-children .zw-link {
+	height:auto; min-height:var(--row); padding-block:.55em; line-height:1.28
+}
+.zwn .zw-wan-list .zw-children .zw-link :is(span,b,small) {
+	white-space:normal; overflow-wrap:anywhere; overflow:visible
+}
+.zwn .zw-wan-list .zw-children .zw-link small:first-of-type { color:#82d6ff; font-variant-numeric:tabular-nums }

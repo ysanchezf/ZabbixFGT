@@ -20,7 +20,7 @@
         "description": "Plantilla autónoma para FortiGate con interfaz SNMP. Vincular por separado de FortiGate by SNMP y del complemento ZabbixFGT Advanced. Las entradas locales IKE, ruta y firmware HA son opcionales.",
         "vendor": {
           "name": "ZabbixFGT",
-          "version": "3.4.0"
+          "version": "3.5.0"
         },
         "items": [
           {
@@ -964,6 +964,48 @@
             ]
           },
           {
+            "uuid": "a80cfcd0ae1b4283ac22c96e2105dbca",
+            "name": "WAN · inventario IPv4 por interfaz",
+            "type": "SNMP_AGENT",
+            "key": "zfg.wan.address.walk",
+            "value_type": "TEXT",
+            "history": "0",
+            "trends": "0",
+            "tags": [
+              {
+                "tag": "component",
+                "value": "raw"
+              }
+            ],
+            "snmp_oid": "walk[1.3.6.1.2.1.31.1.1.1.1,1.3.6.1.2.1.31.1.1.1.18,1.3.6.1.2.1.2.2.1.2,1.3.6.1.2.1.4.20.1.2]",
+            "delay": "5m",
+            "preprocessing": [
+              {
+                "type": "SNMP_WALK_TO_JSON",
+                "parameters": [
+                  "name",
+                  "1.3.6.1.2.1.31.1.1.1.1",
+                  "0",
+                  "alias",
+                  "1.3.6.1.2.1.31.1.1.1.18",
+                  "0",
+                  "descr",
+                  "1.3.6.1.2.1.2.2.1.2",
+                  "0",
+                  "owner",
+                  "1.3.6.1.2.1.4.20.1.2",
+                  "0"
+                ]
+              },
+              {
+                "type": "JAVASCRIPT",
+                "parameters": [
+                  "\nvar rows=JSON.parse(value), ports={}, names={}, aliases={}, out={};\nfunction clean(x){return String(x||'').replace(/[\\x00-\\x1f]+/g,' ').trim();}\nfunction add(table,key,id){\n    if(key==='n:')return;\n    table[key]=table[key]===undefined?id:null;\n}\nfor(var i=0;i<rows.length;i++){\n    var r=rows[i], id=r['{#SNMPINDEX}'], name=clean(r.name), alias=clean(r.alias), descr=clean(r.descr);\n    if(!/^[0-9]+$/.test(id)) continue;\n    name=name||descr||'ifIndex-'+id;\n    ports[id]={ips:[],note:descr && descr!==name && descr!==alias ? descr.slice(0,160) : '-'};\n    add(names,'n:'+name,id);\n    add(aliases,'n:'+alias,id);\n}\nfor(var j=0;j<rows.length;j++){\n    var row=rows[j],ip=row['{#SNMPINDEX}'],p=ports[clean(row.owner)];\n    if(!p||!p.ips||!/^\\d{1,3}(\\.\\d{1,3}){3}$/.test(ip)||ip==='0.0.0.0'||ip.split('.').some(function(v){return +v>255;}))continue;\n    if(p.ips.indexOf(ip)<0)p.ips.push(ip);\n}\nfunction pad(n){return ('0'+n).slice(-2);}\nvar d=new Date(Date.now()-14400000);\nvar stamp=pad(d.getUTCDate())+'/'+pad(d.getUTCMonth()+1)+'/'+d.getUTCFullYear()+' '+pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())+' RD';\nfor(var index in ports){\n    var port=ports[index];\n    if(port.ips.length)port.ip=port.ips.sort().join(', ')+' ('+stamp+')';\n    delete port.ips;\n}\nfor(var a in aliases)if(names[a]===undefined && aliases[a])out[a]=ports[aliases[a]];\nfor(var n in names)if(names[n])out[n]=ports[names[n]];\nreturn JSON.stringify(out);\n"
+                ]
+              }
+            ]
+          },
+          {
             "uuid": "712624aa325a4c748dfe5daa0684ba1e",
             "name": "IPsec · selectores · tabla SNMP",
             "type": "SNMP_AGENT",
@@ -1826,6 +1868,86 @@
                     "type": "CHANGE_PER_SECOND"
                   }
                 ]
+              },
+              {
+                "uuid": "8ba7eb5dc76d460b86e2c23ed9e5ee49",
+                "name": "WAN · {#IFNAME} · última IPv4 observada (if {#SNMPINDEX})",
+                "type": "DEPENDENT",
+                "key": "zfg.wan.ip[if.{#SNMPINDEX},\"{#IFNAME}\"]",
+                "value_type": "TEXT",
+                "history": "{$ZFG.HISTORY.INVENTORY}",
+                "trends": "0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "inventory"
+                  }
+                ],
+                "master_item": {
+                  "key": "zfg.wan.address.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "JSONPATH",
+                    "parameters": [
+                      "$[\"n:{#IFNAME}\"].ip"
+                    ],
+                    "error_handler": "DISCARD_VALUE"
+                  }
+                ]
+              },
+              {
+                "uuid": "6d02985784f34d6ca73ea22c4c94c608",
+                "name": "WAN · {#IFNAME} · comentario (if {#SNMPINDEX})",
+                "type": "DEPENDENT",
+                "key": "zfg.wan.note[if.{#SNMPINDEX},\"{#IFNAME}\"]",
+                "value_type": "TEXT",
+                "history": "{$ZFG.HISTORY.INVENTORY}",
+                "trends": "0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "inventory"
+                  }
+                ],
+                "master_item": {
+                  "key": "zfg.wan.address.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "JSONPATH",
+                    "parameters": [
+                      "$[\"n:{#IFNAME}\"].note"
+                    ],
+                    "error_handler": "CUSTOM_VALUE",
+                    "error_handler_params": "-"
+                  },
+                  {
+                    "type": "JAVASCRIPT",
+                    "parameters": [
+                      "return 'ZFG_LOCAL_NOTE' + ' | ' + value;"
+                    ]
+                  },
+                  {
+                    "type": "STR_REPLACE",
+                    "parameters": [
+                      "ZFG_LOCAL_NOTE",
+                      "{$ZFG.WAN.COMMENT:\"{#IFNAME}\"}"
+                    ]
+                  },
+                  {
+                    "type": "JAVASCRIPT",
+                    "parameters": [
+                      "var a=value.split(' | '), local=a.shift().trim();\nreturn local && local!=='-' ? local : a.join(' | ');"
+                    ]
+                  },
+                  {
+                    "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                    "parameters": [
+                      "1h"
+                    ]
+                  }
+                ]
               }
             ],
             "trigger_prototypes": [
@@ -1850,7 +1972,8 @@
                     "tag": "scope",
                     "value": "availability"
                   }
-                ]
+                ],
+                "event_name": "WAN DOWN · {HOST.NAME} · {#IFNAME} ({#IFALIAS}) · WAN IPv4 · {?last(//zfg.wan.ip[if.{#SNMPINDEX},\"{#IFNAME}\"])} · Nota · {?last(//zfg.wan.note[if.{#SNMPINDEX},\"{#IFNAME}\"])}"
               }
             ],
             "graph_prototypes": [
@@ -2014,7 +2137,8 @@
                     ],
                     "recovery_mode": "RECOVERY_EXPRESSION",
                     "recovery_expression": "last(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.state[fgVWLHealthCheckLinkState.{#SNMPINDEX}])=0 and nodata(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.state[fgVWLHealthCheckLinkState.{#SNMPINDEX}],3m)=0",
-                    "description": "La sonda no alcanza su destino. Otras sondas del mismo enlace pueden responder."
+                    "description": "La sonda no alcanza su destino. Otras sondas del mismo enlace pueden responder.",
+                    "event_name": "Sonda SD-WAN DOWN · {HOST.NAME} · {#IFNAME} · {#HNAME} · WAN IPv4 · {?last(//zfg.wan.ip[sd.{#SNMPINDEX},\"{#IFNAME}\"])} · Nota · {?last(//zfg.wan.note[sd.{#SNMPINDEX},\"{#IFNAME}\"])}"
                   }
                 ]
               },
@@ -2140,7 +2264,8 @@
                     "description": "Caída operativa por pérdida SD-WAN. Requiere una lectura válida de 0 a 30 % para recuperar.",
                     "opdata": "Pérdida: {ITEM.LASTVALUE1}",
                     "recovery_mode": "RECOVERY_EXPRESSION",
-                    "recovery_expression": "last(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}])>=0 and last(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}])<=30 and nodata(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}],3m)=0"
+                    "recovery_expression": "last(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}])>=0 and last(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}])<=30 and nodata(/ZabbixFGT Enterprise SNMP Standalone/sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.{#SNMPINDEX}],3m)=0",
+                    "event_name": "ISP DOWN · {HOST.NAME} · {#IFNAME} · SD-WAN {#HNAME} · pérdida > 30 % · WAN IPv4 · {?last(//zfg.wan.ip[sd.{#SNMPINDEX},\"{#IFNAME}\"])} · Nota · {?last(//zfg.wan.note[sd.{#SNMPINDEX},\"{#IFNAME}\"])}"
                   }
                 ]
               },
@@ -2201,6 +2326,86 @@
                   },
                   {
                     "type": "CHANGE_PER_SECOND"
+                  }
+                ]
+              },
+              {
+                "uuid": "0726096b6ede46eda5bd742d97606f91",
+                "name": "WAN · {#IFNAME} · última IPv4 observada (sd {#SNMPINDEX})",
+                "type": "DEPENDENT",
+                "key": "zfg.wan.ip[sd.{#SNMPINDEX},\"{#IFNAME}\"]",
+                "value_type": "TEXT",
+                "history": "{$ZFG.HISTORY.INVENTORY}",
+                "trends": "0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "inventory"
+                  }
+                ],
+                "master_item": {
+                  "key": "zfg.wan.address.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "JSONPATH",
+                    "parameters": [
+                      "$[\"n:{#IFNAME}\"].ip"
+                    ],
+                    "error_handler": "DISCARD_VALUE"
+                  }
+                ]
+              },
+              {
+                "uuid": "4d57c88a38664d04a77b0d796089653c",
+                "name": "WAN · {#IFNAME} · comentario (sd {#SNMPINDEX})",
+                "type": "DEPENDENT",
+                "key": "zfg.wan.note[sd.{#SNMPINDEX},\"{#IFNAME}\"]",
+                "value_type": "TEXT",
+                "history": "{$ZFG.HISTORY.INVENTORY}",
+                "trends": "0",
+                "tags": [
+                  {
+                    "tag": "component",
+                    "value": "inventory"
+                  }
+                ],
+                "master_item": {
+                  "key": "zfg.wan.address.walk"
+                },
+                "preprocessing": [
+                  {
+                    "type": "JSONPATH",
+                    "parameters": [
+                      "$[\"n:{#IFNAME}\"].note"
+                    ],
+                    "error_handler": "CUSTOM_VALUE",
+                    "error_handler_params": "-"
+                  },
+                  {
+                    "type": "JAVASCRIPT",
+                    "parameters": [
+                      "return 'ZFG_LOCAL_NOTE' + ' | ' + value;"
+                    ]
+                  },
+                  {
+                    "type": "STR_REPLACE",
+                    "parameters": [
+                      "ZFG_LOCAL_NOTE",
+                      "{$ZFG.WAN.COMMENT:\"{#IFNAME}\"}"
+                    ]
+                  },
+                  {
+                    "type": "JAVASCRIPT",
+                    "parameters": [
+                      "var a=value.split(' | '), local=a.shift().trim();\nreturn local && local!=='-' ? local : a.join(' | ');"
+                    ]
+                  },
+                  {
+                    "type": "DISCARD_UNCHANGED_HEARTBEAT",
+                    "parameters": [
+                      "1h"
+                    ]
                   }
                 ]
               }
@@ -3618,6 +3823,11 @@
             "macro": "{$ZFG.WAN.MONITOR}",
             "value": "2",
             "description": "Por interfaz: 2 automático por nombre o alias WAN, 1 incluir, 0 excluir."
+          },
+          {
+            "macro": "{$ZFG.WAN.COMMENT}",
+            "value": "-",
+            "description": "Comentario adicional por interfaz. Ejemplo {$ZFG.WAN.COMMENT:\"wan1\"}. No incluir secretos."
           },
           {
             "macro": "{$ZFG.VPN.ALWAYS.UP}",

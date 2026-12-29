@@ -1,5 +1,7 @@
 # ZabbixFGT Enterprise – SNMP Edition
 
+[IP y comentarios WAN · SNMP 3.5.0, SOC + NOC 1.8.0 y Teams Advanced 1.1.0](docs/wan-ip.md)
+
 [Salud de Zabbix 1.0.0 · Dashboard independiente](platform/README.md)
 
 [Retención 3.4.0 y seguimiento diario de capacidad](docs/capacity.md) · [Dashboard independiente de Salud de Zabbix · Demo](docs/demo-platform.png)

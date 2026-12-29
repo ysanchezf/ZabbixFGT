@@ -1,4 +1,4 @@
-# ZabbixFGT Teams Advanced 1.0.0
+# ZabbixFGT Teams Advanced 1.1.0
 
 Opción 3 para Zabbix 8. Una tarjeta al abrir y otra al recuperar, con el mismo número de evento. Hora dominicana (UTC−4). Sin SharePoint ni hilos. El archivo JSON se importa en Zabbix. No lo importes en Power Automate.
 
@@ -6,7 +6,7 @@ Opción 3 para Zabbix 8. Una tarjeta al abrir y otra al recuperar, con el mismo 
 
 1. En Alertas → Acciones → Acciones de disparador, guarda una copia privada de las condiciones, pasos, medios y destinatarios de apertura y recuperación. Conserva habilitado MS Teams Workflow. Comprueba si alguna operación usa todos los medios antes de añadir otro al mismo usuario.
 2. En Alertas → Tipos de medios → Importar, selecciona ZabbixFGT-Teams-Advanced.json. Crea solo el medio nuevo, sin actualizar ni eliminar existentes. Si ya existe ese nombre, detente y revisa su configuración.
-3. Abre ZabbixFGT Teams Advanced. En **workflow** pega localmente la URL completa del desencadenador de Teams del flujo que ya funciona. Se admite HTTPS de api.powerplatform.com y logic.azure.com con sus subdominios. El envío usa la firma de la URL, sin token OAuth adicional. Mantén **frontend** en OFF o indica la URL base HTTPS de Zabbix con certificado válido para habilitar el botón del incidente. Deja **event_id** en {EVENT.ID}. Guarda y habilita el medio nuevo sin asociarlo todavía a usuarios.
+3. Abre ZabbixFGT Teams Advanced 1.1.0. Si ya usabas Advanced 1.0, conserva ese medio mientras verificas el nuevo. En **workflow** pega localmente la URL completa del desencadenador de Teams del flujo que ya funciona. Se admite HTTPS de api.powerplatform.com y logic.azure.com con sus subdominios. El envío usa la firma de la URL, sin token OAuth adicional. Mantén **frontend** en OFF o indica la URL base HTTPS de Zabbix con certificado válido para habilitar el botón del incidente. Deja **event_id** en {EVENT.ID}. Guarda y habilita el medio nuevo sin asociarlo todavía a usuarios.
 4. La URL es secreta y queda como parámetro de texto visible a administradores autorizados. Protege exportaciones y capturas. Usa un canal autorizado para nombres, IP y datos operativos.
 
 ## 2. Probar el flujo antes de asignar destinatarios

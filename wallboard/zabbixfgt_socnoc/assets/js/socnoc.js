@@ -508,7 +508,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 
 	#lookup(controls='') {
 		return `<div class="zw-lookup">
-				<input type="search" data-fleet-q aria-label="Buscar FortiGate" placeholder="Buscar por nombre, IP, localidad o número" value="${this.#esc(this.#fleetQuery)}">
+				<input type="search" data-fleet-q aria-label="Buscar FortiGate" placeholder="${this.#selected==='wan'?'Equipo, IP WAN, localidad, interfaz o comentario':'Buscar por nombre, IP, localidad o número'}" value="${this.#esc(this.#fleetQuery)}">
 				${controls}
 				<div class="zw-result" role="status"></div></div>`;
 	}
@@ -524,6 +524,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 		const matches=hosts.map((h,i)=>({h,n:String(i+1).padStart(2,'0')})).filter(({h,n})=>{
 			if (this.#fleetStatus!=='all' && h.level!==this.#fleetStatus) return false;
 			if (/^#?\d+$/.test(query)) return Number(n)===Number(query.replace('#',''));
+			if (this.#selected==='wan' && h.wan.links?.some(l=>[l.label,l.ip,l.note].some(v=>norm(v).includes(query)))) return true;
 			return [h.name,h.technical,h.site,h.city,h.ip,h.dns].some(v=>norm(v).includes(query));
 		}).sort((a,b)=>rank[a.h.level]-rank[b.h.level]);
 		if (this.#selected==='wan' || this.#selected==='vpn') {
@@ -640,8 +641,13 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 				const color=states[links[0].status][1];
 				const address=h.ip||(h.dns?'DNS · '+h.dns:'Sin IP SNMP');
 				const info=[note,address,h.site||h.city].filter(Boolean).join(' · ');
-				const rows=links.map(({label,status})=>{
+				const rows=links.map(({label,status,ip,note})=>{
 					const [text,tone]=states[status];
+					if (!vpn) {
+						const address=ip?'Última IPv4 WAN · '+ip:'IPv4 WAN sin lectura';
+						return `<button type="button" class="zw-link zw-${tone}" data-open="device-${esc(h.id)}" title="${esc([label,address,note].filter(Boolean).join(' · '))}">
+							<span><b>${esc(label)}</b><small>${esc(address)}</small>${note?`<small>Comentario · ${esc(note)}</small>`:''}</span><strong>${text} ›</strong></button>`;
+					}
 					return `<button type="button" class="zw-link zw-${tone}" data-open="device-${esc(h.id)}" title="${esc(label)}">
 						<span>${esc(label)}</span><strong>${text} ›</strong></button>`;
 				}).join('');

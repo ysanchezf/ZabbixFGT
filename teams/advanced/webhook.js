@@ -5,7 +5,7 @@ if (test) {
     p.event_id='990001'; p.event_value=scenario==='TEST_RECOVERY'?'0':'1';
     p.update=scenario==='TEST_UPDATE'?'1':'0';
     p.host='FGT-LAB'; p.ip='192.0.2.15'; p.severity='4'; p.frontend='OFF';
-    p.title='SD-WAN · Pérdida superior al 30 % en WAN1';
+    p.title='SD-WAN · Pérdida superior al 30 % en WAN1 · WAN IPv4 · 203.0.113.25 (29/12/2026 10:30 RD) · Nota · Fibra 200 Mbps';
     p.detail=p.event_value==='0'?'Pérdida de paquetes 0 %':'Pérdida de paquetes 53 %';
     p.start='1798569120'; p.end='1798571520'; p.changed='1798569300';
     p.duration='40m'; p.actor='Operador de prueba'; p.operation='Reconocido';
@@ -35,6 +35,8 @@ function duration(sec) {
     return Math.floor(sec/3600)+' h '+Math.floor(sec%3600/60)+' min '+sec%60+' s';
 }
 var raw=String(p.title||''), category='Infraestructura', advice='Comprueba el estado del equipo y la última lectura en Zabbix.';
+var wan=raw.match(/^((?:WAN DOWN|ISP DOWN|Sonda SD-WAN DOWN|SD-WAN).*?) · WAN IPv4 · (.*?) · Nota · ([\s\S]*)$/i);
+if (wan) raw=wan[1];
 var rules=[
     [/sin inventario|inventario reciente|sin lecturas|data missing|sin datos|nodata|no data/i,'Recopilación','Comprueba la última lectura y el descubrimiento antes de atribuir una caída.'],
     [/\bips\b|\bwaf\b|anomal[ií]a|intrusion/i,'Seguridad','Revisa la acción registrada y el destino en FortiAnalyzer.'],
@@ -62,7 +64,13 @@ function line(s,c,b,size,space) {
 var host=text(p.host,90),ip=text(p.ip,60),detail=text(p.detail,240),start=dateRD(p.start),end=dateRD(p.end);
 line((test?'PRUEBA · ':'')+label+' · '+category+' · #'+p.event_id,color,true);
 line(text(raw,180)||'Evento de Zabbix','Default',true,'Medium');
-line([host,ip].filter(Boolean).join(' · '),'Default',true);
+line([host,wan && ip?'Gestión '+ip:ip].filter(Boolean).join(' · '),'Default',true);
+if (wan) {
+    var addr=/^[0-9., ]+ \([0-9/: ]+ RD\)$/.test(wan[2])?text(wan[2],280):'';
+    var note=text(wan[3],200);
+    line(addr?(closed?'IPv4 WAN al abrir · ':'Última IPv4 WAN · ')+addr:'IPv4 WAN sin lectura','Accent',true);
+    if (note && note!=='-') line('Comentario · '+note);
+}
 line('Severidad · '+severity);
 if (closed) {
     var elapsed=(start && end && Number(p.end)>=Number(p.start))?duration(Number(p.end)-Number(p.start)):text(p.duration,60);

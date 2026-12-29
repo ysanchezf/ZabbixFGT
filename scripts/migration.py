@@ -52,7 +52,7 @@ def build():
         "guardado mediante Desvincular sin limpiar. No combinar con Standalone. Revise las macros "
         "y los disparadores locales antes de retirar el mantenimiento."
     )
-    template["vendor"]["version"] = "3.4.0"
+    template["vendor"]["version"] = "3.5.0"
     items = {i["key"]: i for i in template["items"]}
     rules = {r["key"]: r for r in template["discovery_rules"]}
 
@@ -118,7 +118,7 @@ def build():
         outage = [tr for tr in p.pop("trigger_prototypes", []) if tr["priority"] == "HIGH"]
         if outage:
             p["trigger_prototypes"] = outage
-    template["macros"] = [x for x in template["macros"] if x["macro"] in ("{$ZFG.UTC.MINUTES}", "{$ZFG.WAN.MONITOR}") or x["macro"].startswith("{$ZFG.VPN.")]
+    template["macros"] = [x for x in template["macros"] if x["macro"] in ("{$ZFG.UTC.MINUTES}", "{$ZFG.WAN.MONITOR}", "{$ZFG.WAN.COMMENT}") or x["macro"].startswith("{$ZFG.VPN.")]
     template["macros"].extend(dict(macro="{$" + k + "}", value=v,
                                    description="Compatibilidad con objetos locales de FortiGate by SNMP 8.0.")
                               for k, v in LEGACY_DEFAULTS.items())

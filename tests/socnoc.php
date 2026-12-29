@@ -41,6 +41,10 @@ $wan=summary([$cpu,metric('net.if.status[ifOperStatus.1]',1,'Interface port1(Fib
 	metric('net.if.adminstatus[ifAdminStatus.2]',2,'Interface wan3(): Admin')]);
 check($wan['wan']['total']===2 && $wan['wan']['up']===2 && $wan['level']==='ok','SD-WAN, aliases and admin down');
 check(count($wan["wan"]["links"])===2 && $wan["wan"]["links"][0]["status"]==="up","WAN rows match counted links");
+$addr=summary([$cpu,metric('net.if.status[ifOperStatus.8]',2,'Interface wan1(): Link'),
+	metric('zfg.wan.ip[if.8,"wan1"]','203.0.113.3 (28/12/2026 12:34 RD)','WAN · wan1 · última IPv4 observada (if 8)',7200),
+	metric('zfg.wan.note[if.8,"wan1"]','Fibra','WAN · wan1 · comentario (if 8)')])['wan']['links'][0];
+check($addr['status']==='down' && str_starts_with($addr['ip'],'203.0.113.3') && $addr['note']==='Fibra','WAN last known address');
 $vpn=[$cpu,metric('zfg.vpn.phase[1]','HQ'),metric('zfg.vpn.phase[2]','HQ'),
 	metric('vpn.tunnel.status[fgVpnTunEntStatus.1]',1)];
 $both=[...$vpn,metric('vpn.tunnel.status[fgVpnTunEntStatus.2]',1)];

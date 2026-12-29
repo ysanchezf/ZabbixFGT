@@ -48,6 +48,12 @@ test('standalone identities, graphs, dependencies, dashboard and OIDs are self-c
 				assert.equal(p.status, 'DISABLED');
 				continue;
 			}
+			if (p.key.startsWith('zfg.wan.')) {
+				assert.equal(p.master_item.key,'zfg.wan.address.walk');
+				assert.equal(p.preprocessing[0].type,'JSONPATH');
+				assert(keys.has(p.master_item.key));
+				continue;
+			}
 			assert.deepEqual(p.master_item,rule.master_item);
 			if (oids && rule.key !== 'zfg.ipsec.discovery') assert(covered(p.preprocessing[0].parameters[0]));
 			if (p.valuemap) assert(template.valuemaps.some((m) => m.name === p.valuemap.name));
@@ -148,4 +154,23 @@ test('both variants detect physical WAN and dead probes independently from loss'
 		assert.match(dead.expression,/last\(.*\)=1 and nodata/);
 		assert.match(dead.recovery_expression,/last\(.*\)=0 and nodata/);
 	}
+});
+
+test('IPv4 owner is ifIndex, not the probe index. Ambiguous aliases and missing addresses are ignored',()=>{
+ const walk=keys.get('zfg.wan.address.walk');
+ const rows=[{name:'wan1',alias:'Fiber',descr:'Principal'},{name:'wan2',alias:'Fiber',descr:'wan2'},{name:'port3',alias:'LTE'}]
+   .map((r,i)=>({...r,'{#SNMPINDEX}':String(i+1)}));
+ const addr=(ip,owner)=>({'{#SNMPINDEX}':ip,owner});
+ const out=JSON.parse(code(walk)(JSON.stringify([...rows,addr('192.0.2.1',2),addr('192.0.2.2',2),addr('0.0.0.0',1),addr('203.0.113.9',3)])));
+ assert.equal(out['n:wan1'].ip,undefined);
+ assert.equal(out['n:wan1'].note,'Principal');
+ assert.equal(out['n:wan2'].note,'-');
+ assert.match(out['n:wan2'].ip,/^192.0.2.1, 192.0.2.2 /);
+ assert.equal(out['n:Fiber'],undefined);
+ assert.equal(out['n:LTE'].ip,out['n:port3'].ip);
+ for(const t of [template,require('../templates/ZabbixFGT-Enterprise-SNMP-Migration.json').zabbix_export.templates[0]]){
+  assert(t.macros.some(x=>x.macro==='{$ZFG.WAN.COMMENT}'));
+  const events=JSON.stringify(t).match(/WAN IPv4 ·/g);
+  assert.equal(events.length,3);
+ }
 });
