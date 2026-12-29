@@ -178,7 +178,10 @@ with sync_playwright() as p:
     page.keyboard.press('Escape')
     assert 'Sin eventos abiertos en Zabbix' in page.locator('.zw-problems').inner_text()
     page.locator('.zw-outage').click()
-    assert 'wan1' in page.locator('.zw-dialog .zw-link').first.inner_text()
+    assert '1 DOWN' in page.locator('.zw-dialog [data-group]').first.inner_text()
+    page.locator('.zw-dialog [data-group]').first.click()
+    assert 'wan1' in page.locator('.zw-dialog .zw-children button:visible').first.inner_text()
+    page.locator('.zw-dialog [data-group]').first.click()
     page.evaluate("""() => {
         window.savedHosts=data.hosts;
         data.hosts=data.hosts.slice(0,21).map(h=>({...h,wan:{...h.wan,total:3,up:h.wan.up+1,
@@ -186,8 +189,16 @@ with sync_playwright() as p:
         w.setContents({socnoc:data});
     }""")
     box=page.locator('.zw-wan-list .zw-scroll')
-    assert box.locator('button').count()==63
+    assert box.locator('[data-group]').count()==21
+    assert box.locator('.zw-children button').count()==63
     assert box.evaluate('e=>Math.abs(e.clientHeight-5*e.firstElementChild.offsetHeight)<3 && e.scrollWidth===e.clientWidth')
+    box.locator('[data-group]').first.click()
+    assert box.locator('.zw-children button:visible').count()==3
+    box.locator('[data-group]').nth(1).click()
+    assert box.locator('[aria-expanded=true]').count()==1
+    assert box.locator('[data-group]').first.get_attribute('aria-expanded')=='false'
+    page.evaluate('w.setContents({socnoc:data})')
+    assert box.locator('[data-group]').nth(1).get_attribute('aria-expanded')=='true'
     box.evaluate('e=>e.scrollTop=e.scrollHeight')
     page.evaluate('w.setContents({socnoc:data})')
     assert box.evaluate('e=>e.scrollTop>0 && e.lastElementChild.getBoundingClientRect().bottom<=e.getBoundingClientRect().bottom+1')
@@ -201,15 +212,24 @@ with sync_playwright() as p:
     }""")
     page.locator('[data-open="vpn"]').first.click()
     box=page.locator('.zw-vpn-list .zw-scroll')
-    assert box.locator('button').count()==113 and not box.locator('img').count()
-    assert 'DOWN' in box.locator('button').first.inner_text()
+    assert box.locator('[data-group]').count()==9
+    assert box.locator('.zw-children button').count()==113 and not box.locator('img').count()
+    assert 'FGT-8' in box.locator('[data-group]').first.inner_text()
     assert box.evaluate('e=>Math.abs(e.clientHeight-5*e.firstElementChild.offsetHeight)<3 && e.scrollWidth===e.clientWidth')
-    box.evaluate('e=>e.scrollTop=e.scrollHeight')
+    box.locator('[data-group]').first.click()
+    assert 'DOWN' in box.locator('.zw-children button:visible').first.inner_text()
+    box.evaluate('e=>e.scrollTop=3*e.firstElementChild.firstElementChild.offsetHeight')
+    pos=box.evaluate('e=>e.scrollTop')
     page.evaluate('w.setContents({socnoc:data})')
-    assert box.evaluate('e=>e.scrollTop>0 && e.lastElementChild.getBoundingClientRect().bottom<=e.getBoundingClientRect().bottom+1')
+    assert pos>0 and box.evaluate('e=>e.scrollTop')==pos
+    assert box.locator('.zw-children button:visible').count()==9
+    box.evaluate('e=>e.scrollTop=e.scrollHeight')
+    assert box.evaluate('e=>e.lastElementChild.getBoundingClientRect().bottom<=e.getBoundingClientRect().bottom+1')
     page.evaluate('data.hosts=data.hosts.slice(0,1);data.hosts[0].vpn.links.length=3;w.setContents({socnoc:data})')
-    assert box.evaluate('e=>e.scrollHeight===e.clientHeight && e.childElementCount===3')
-    box.locator('button').first.click()
+    assert box.evaluate('e=>e.scrollHeight===e.clientHeight && e.childElementCount===1')
+    box.locator('[data-group]').first.click()
+    assert box.locator('.zw-children button:visible').count()==3
+    box.locator('.zw-children button:visible').first.click()
     assert 'HA no aplica' in page.locator('.zw-dialog').inner_text()
     page.keyboard.press('Escape')
     page.evaluate('data.hosts=savedHosts;w.setContents({socnoc:data})')

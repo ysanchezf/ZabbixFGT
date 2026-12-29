@@ -1,4 +1,4 @@
-# ZabbixFGT · Centro de operaciones SOC + NOC 1.7.2
+# ZabbixFGT · Centro de operaciones SOC + NOC 1.7.3
 
 Widget para una pantalla de operaciones en Zabbix 8.0. La captura corresponde al módulo en modo quiosco, con 50 equipos simulados en un laboratorio. El paquete consulta los equipos seleccionados con los permisos de la sesión.
 
@@ -6,16 +6,16 @@ Widget para una pantalla de operaciones en Zabbix 8.0. La captura corresponde al
 
 Para actualizar desde 1.0.0 y conocer los criterios de agrupación, consulta la [guía VPN](vpn-3.1.md).
 
-## 1.7.2 · Enlaces WAN y VPN operativas
+## 1.7.3 · Enlaces WAN y VPN operativas
 
-Ambas listas muestran hasta cinco filas y permiten desplazarse verticalmente. Cada VPN ocupa una fila por equipo, VDOM y fase 1. Aparecen primero las caídas, seguidas de las VPN sin confirmar, parciales y operativas. La lista conserva la posición al actualizar. Para actualizar solo el módulo como root, usa este bloque en lugar del instalador de 1.7.0.
+En WAN y VPN aparece una fila por FortiGate con conexiones, con hasta cinco equipos visibles y desplazamiento vertical. El resumen muestra las conexiones operativas sobre el total y señala caídas, lecturas sin confirmar y VPN parciales. Las VPN parciales siguen contando como operativas. Los equipos con caídas aparecen primero. Selecciona la fila para mostrar u ocultar sus conexiones. Abrir otro equipo cierra el anterior. Selecciona una conexión para ver la ficha del equipo. La actualización automática conserva el grupo abierto y la posición de la lista. Para actualizar solo el módulo como root, usa este bloque en lugar del instalador de 1.7.0.
 
 ```bash
 (
  set -e
  cd "$(mktemp -d /root/zfg-update.XXXXXXXX)"
- curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.7.2.sh
- echo '4fb2fed4ee047244f73a2fe6c8daf69e4a3956900293713ef1ba3e4a33620fdd  actualizar.sh' | sha256sum -c -
+ curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.7.3.sh
+ echo '9fd31bee33a1ba1469e01c25997631911e9daae2d2aab280ddd589721dfb1962  actualizar.sh' | sha256sum -c -
  bash actualizar.sh
 )
 ```

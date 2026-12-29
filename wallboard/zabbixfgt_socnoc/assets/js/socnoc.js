@@ -4,6 +4,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 	#root;
 	#timer;
 	#selected = null;
+	#linkGroup = null;
 	#stamp = 0;
 	#page = 0;
 	#focus;
@@ -76,6 +77,19 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			if (e.target.closest('[data-close]') || e.target.matches('.zw-overlay')) return this.#close();
 			const b=e.target.closest('button');
 			if (!b) return;
+			if (b.dataset.group) {
+				const list=b.closest('.zw-scroll');
+				const previous=list.querySelector('[data-group][aria-expanded="true"]');
+				const expanding=previous!==b;
+				if (previous) previous.setAttribute('aria-expanded','false');
+				this.#linkGroup=expanding?b.dataset.group:null;
+				if (expanding) {
+					b.setAttribute('aria-expanded','true');
+					list.scrollTop+=b.parentElement.getBoundingClientRect().top-list.getBoundingClientRect().top;
+				}
+				else b.scrollIntoView({block:'nearest'});
+				return;
+			}
 			if (b.dataset.open==='threats') {
 				this.#expanded=true;
 				if (!this.#board.threats?.signals?.some(r=>r.kind==='ips'&&r.action!=='detected') && this.#tab==='blocked') {
@@ -100,6 +114,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 				return;
 			}
 			if (b.dataset.open) {
+				this.#linkGroup=null;
 				this.#selected=b.dataset.open;
 				this.#focus=b;
 				this.#detail(true);
@@ -524,16 +539,26 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			const vpn=kind==='vpn';
 			listLabel=vpn?'VPN por equipo y fase 1':'Enlaces WAN por equipo';
 			const states={down:['DOWN','crit',0],pending:['Sin confirmar','warn',1],partial:['Parcial','warn',2],up:['UP','ok',3]};
-			const links=d.hosts.flatMap(h=>(h[kind].links||[]).map(link=>({h,...link})));
-			links.sort((a,b)=>states[a.status][2]-states[b.status][2]);
-			title=(vpn?'VPN por fase 1':'Enlaces WAN')+' · '+links.length;
-			summary='<div class="zw-link-note">'+(vpn
-				?'Solo se confirma una caída con IKE abajo y todas las fases 2 abajo.'
-				:'Lecturas del panel · Selecciona un enlace para ver el equipo.')+'</div>';
-			content=links.map(({h,label,status})=>{
-				const [text,color]=states[status];
-				return `<button type="button" class="zw-link zw-${color}" data-open="device-${esc(h.id)}" title="${esc(h.name+' · '+label)}">
-					<span><b>${esc(h.name)}</b><small>${esc(label)}</small></span><strong>${text} ›</strong></button>`;
+			const groups=d.hosts.filter(h=>h[kind].links?.length).map(h=>{
+				const links=[...h[kind].links].sort((a,b)=>states[a.status][2]-states[b.status][2]);
+				return {h,links,rank:states[links[0].status][2]};
+			}).sort((a,b)=>a.rank-b.rank);
+			if (!groups.some(({h})=>String(h.id)===this.#linkGroup)) this.#linkGroup=null;
+			title=(vpn?'VPN por fase 1':'Enlaces WAN')+' · '+groups.length+' FortiGate';
+			summary='<div class="zw-link-note">Selecciona un equipo para ver sus '+(vpn?'VPN.':'enlaces WAN.')+'</div>';
+			content=groups.map(({h,links})=>{
+				const v=h[kind], open=String(h.id)===this.#linkGroup;
+				const note=[v.down.length && v.down.length+' DOWN',v.pending && v.pending+' sin confirmar',
+					v.partial && v.partial+(v.partial===1?' parcial':' parciales')].filter(Boolean).join(' · ')||'Operativo';
+				const color=states[links[0].status][1];
+				const rows=links.map(({label,status})=>{
+					const [text,tone]=states[status];
+					return `<button type="button" class="zw-link zw-${tone}" data-open="device-${esc(h.id)}" title="${esc(label)}">
+						<span>${esc(label)}</span><strong>${text} ›</strong></button>`;
+				}).join('');
+				return `<div class="zw-group"><button type="button" class="zw-link zw-${color}" data-group="${esc(h.id)}"
+					aria-expanded="${open}" title="${esc(h.name+' · '+note)}"><span><b>${esc(h.name)}</b><small>${note}</small></span>
+					<strong>${v.up} / ${v.total}</strong></button><div class="zw-children">${rows}</div></div>`;
 			}).join('')||`<div class="zw-link-note">${vpn?'Sin VPN asociadas a fase 1.':'Sin enlaces disponibles.'}</div>`;
 		}
 		else return;

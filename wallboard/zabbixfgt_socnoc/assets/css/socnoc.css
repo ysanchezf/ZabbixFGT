@@ -276,8 +276,8 @@ div.dashboard-widget-zabbixfgt_socnoc { padding:0; overflow:hidden }
 	.zwn .zx-ranks,.zwn .zx-details {grid-template-columns:1fr 1fr}
 }
 
-/* WAN and VPN: keep the header visible and scroll only the five-link list. */
-.zwn .zw-link-list .zw-scroll { max-height:calc(5 * var(--row)); scrollbar-gutter:stable }
+/* WAN and VPN: keep the header visible and scroll only the five-device list. */
+.zwn .zw-link-list .zw-scroll { max-height:calc(5 * var(--row)); scrollbar-gutter:stable; scroll-snap-type:none }
 .zwn .zw-link-note { color:#bad6ea; padding-bottom:.6em; font-size:.91em }
 .zwn .zw-link-list .zw-scroll .zw-link {
 	display:flex; align-items:center; height:var(--row); gap:.6em; padding:.2em .5em;
@@ -290,3 +290,16 @@ div.dashboard-widget-zabbixfgt_socnoc { padding:0; overflow:hidden }
 .zwn .zw-link-list .zw-link small { color:#bad6ea; font-size:.89em }
 .zwn .zw-link-list .zw-link strong { flex:none; color:var(--c); font-size:.92em }
 .zwn .zw-link-list .zw-link:is(:hover,:focus-visible) { background:#163c53 }
+
+.zwn .zw-group [aria-expanded="false"] + .zw-children { display:none }
+.zwn .zw-group [data-group]::after { content:'▸'; color:#add2e8; font-size:1.15em }
+.zwn .zw-group [aria-expanded="true"]::after { content:'▾' }
+.zwn .zw-group [aria-expanded="true"] {
+	position:sticky; top:0; z-index:1; background:#163c53; box-shadow:inset 3px 0 var(--c)
+}
+.zwn .zw-group [data-group] small { color:var(--c) }
+.zwn .zw-children { background:#071a29 }
+.zwn .zw-link-list .zw-children .zw-link {
+	padding-left:1.35em; font-size:.94em; scroll-margin-top:var(--row)
+}
+.zwn .zw-children span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
