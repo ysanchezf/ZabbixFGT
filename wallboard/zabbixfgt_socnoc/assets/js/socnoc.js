@@ -134,7 +134,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			}
 			if (b.dataset.open) {
 				this.#linkGroup=null;
-				if (b.dataset.open==='fleet') {
+				if (['fleet','wan','vpn'].includes(b.dataset.open)) {
 					this.#fleetQuery='';
 					this.#fleetStatus='all';
 				}
@@ -506,6 +506,13 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 		message.textContent='IP seleccionada · Pulsa Ctrl+C para copiar';
 	}
 
+	#lookup(controls='') {
+		return `<div class="zw-lookup">
+				<input type="search" data-fleet-q aria-label="Buscar FortiGate" placeholder="Buscar por nombre, IP, localidad o número" value="${this.#esc(this.#fleetQuery)}">
+				${controls}
+				<div class="zw-result" role="status"></div></div>`;
+	}
+
 	#filterFleet() {
 		const root=this.#root.querySelector('.zw-lookup');
 		const list=root.nextElementSibling;
@@ -519,6 +526,20 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			if (/^#?\d+$/.test(query)) return Number(n)===Number(query.replace('#',''));
 			return [h.name,h.technical,h.site,h.city,h.ip,h.dns].some(v=>norm(v).includes(query));
 		}).sort((a,b)=>rank[a.h.level]-rank[b.h.level]);
+		if (this.#selected==='wan' || this.#selected==='vpn') {
+			const ids=new Set(matches.map(({h})=>String(h.id)));
+			const groups=list.querySelectorAll('.zw-group');
+			let shown=0;
+			for (const group of groups) {
+				group.hidden=!ids.has(group.firstElementChild.dataset.group);
+				if (!group.hidden) shown++;
+			}
+			root.querySelector('.zw-result').textContent=shown
+				? shown+' de '+groups.length+' equipos · Selecciona un equipo para ver sus '+(this.#selected==='wan'?'enlaces WAN':'VPN')
+				: groups.length?'Sin coincidencias · Prueba otro nombre, IP o localidad':'';
+			list.scrollTop=0;
+			return;
+		}
 		root.querySelectorAll('[data-level]').forEach(b=>b.setAttribute('aria-pressed',String(this.#fleetStatus===b.dataset.level)));
 		root.querySelector('.zw-result').textContent=matches.length
 			? matches.length+' de '+hosts.length+' equipos':'Sin coincidencias · Cambia la búsqueda o el estado';
@@ -549,10 +570,7 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 				const n=d.hosts.filter(h=>key==='all'||h.level===key).length;
 				return `<button type="button" data-level="${key}" class="zw-${key}">${label} · ${n}</button>`;
 			}).join('');
-			summary=`<div class="zw-lookup">
-				<input type="search" data-fleet-q aria-label="Buscar FortiGate" placeholder="Buscar por nombre, IP, localidad o número" value="${esc(this.#fleetQuery)}">
-				<div class="zw-levels">${buttons}</div>
-				<div class="zw-result" role="status"></div></div>`;
+			summary=this.#lookup(`<div class="zw-levels">${buttons}</div>`);
 			content=' ';
 		}
 		else if (kind==='device') {
@@ -614,19 +632,21 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			}).sort((a,b)=>a.rank-b.rank);
 			if (!groups.some(({h})=>String(h.id)===this.#linkGroup)) this.#linkGroup=null;
 			title=(vpn?'VPN por fase 1':'Enlaces WAN')+' · '+groups.length+' FortiGate';
-			summary='<div class="zw-link-note">Selecciona un equipo para ver sus '+(vpn?'VPN.':'enlaces WAN.')+'</div>';
+			summary=this.#lookup();
 			content=groups.map(({h,links})=>{
 				const v=h[kind], open=String(h.id)===this.#linkGroup;
 				const note=[v.down.length && v.down.length+' DOWN',v.pending && v.pending+' sin confirmar',
 					v.partial && v.partial+(v.partial===1?' parcial':' parciales')].filter(Boolean).join(' · ')||'Operativo';
 				const color=states[links[0].status][1];
+				const address=h.ip||(h.dns?'DNS · '+h.dns:'Sin IP SNMP');
+				const info=[note,address,h.site||h.city].filter(Boolean).join(' · ');
 				const rows=links.map(({label,status})=>{
 					const [text,tone]=states[status];
 					return `<button type="button" class="zw-link zw-${tone}" data-open="device-${esc(h.id)}" title="${esc(label)}">
 						<span>${esc(label)}</span><strong>${text} ›</strong></button>`;
 				}).join('');
 				return `<div class="zw-group"><button type="button" class="zw-link zw-${color}" data-group="${esc(h.id)}"
-					aria-expanded="${open}" title="${esc(h.name+' · '+note)}"><span><b>${esc(h.name)}</b><small>${note}</small></span>
+					aria-expanded="${open}" title="${esc(h.name+' · '+info)}"><span><b>${esc(h.name)}</b><small>${esc(info)}</small></span>
 					<strong>${v.up} / ${v.total}</strong></button><div class="zw-children">${rows}</div></div>`;
 			}).join('')||`<div class="zw-link-note">${vpn?'Sin VPN asociadas a fase 1.':'Sin enlaces disponibles.'}</div>`;
 		}
@@ -636,9 +656,9 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 		overlay.className='zw-overlay';
 		overlay.innerHTML=`<div class="zw-dialog${kind==='wan'||kind==='vpn'?' zw-alerts zw-link-list zw-'+kind+'-list':compact?' zw-alerts':''}" role="dialog" aria-label="Detalle"><div class="zw-head"><h3 title="${title}">${title}</h3><button type="button" data-close>Cerrar ×</button></div>${summary}<div class="zw-scroll"${compact&&content?` tabindex="0" aria-label="${listLabel}"`:''}>${content}</div></div>`;
 		this.#root.appendChild(overlay);
-		if (kind==='fleet') {
+		if (overlay.querySelector('[data-fleet-q]')) {
 			this.#filterFleet();
-			if (focus) overlay.querySelector('[data-fleet-q]').focus({preventScroll:true});
+			if (focus || !this.#focus?.isConnected) overlay.querySelector('[data-fleet-q]').focus({preventScroll:true});
 			return;
 		}
 		if (focus || !this.#focus?.isConnected) overlay.querySelector('[data-close]').focus({preventScroll:true});

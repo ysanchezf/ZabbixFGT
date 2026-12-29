@@ -1,4 +1,4 @@
-# ZabbixFGT · Centro de operaciones SOC + NOC 1.7.4
+# ZabbixFGT · Centro de operaciones SOC + NOC 1.7.5
 
 Widget para una pantalla de operaciones en Zabbix 8.0. La captura corresponde al módulo en modo quiosco, con 50 equipos simulados en un laboratorio. El paquete consulta los equipos seleccionados con los permisos de la sesión.
 
@@ -16,14 +16,18 @@ Pulsa Estado de FortiGate. La lista muestra hasta cinco equipos, primero los cr�
 
 ![Lista con 32 equipos simulados](fleet-1.7.4.png)
 
+## 1.7.5 · Buscar equipos en WAN y VPN
+
+En Enlaces WAN y VPN operativas puedes filtrar por nombre, IP SNMP, DNS, localidad o número de cuadrícula. El buscador acepta coincidencias parciales de texto sin distinguir tildes ni mayúsculas. Cada sección cuenta solo los equipos con conexiones en esa lista. La búsqueda conserva la agrupación por FortiGate y se mantiene al actualizar. Al cerrar la ventana se restablece para la siguiente apertura.
+
 Para actualizar solo el módulo como root, usa este bloque en lugar del instalador de 1.7.0.
 
 ```bash
 (
  set -e
  cd "$(mktemp -d /root/zfg-update.XXXXXXXX)"
- curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.7.4.sh
- echo 'e186bcd39e1b49810a3d16d2815994ede96bd7445a4596841821ea82301b9759  actualizar.sh' | sha256sum -c -
+ curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.7.5.sh
+ echo '17a6688469d883a9e561590579ec8df312d53ea20545aad5558d00b7844246eb  actualizar.sh' | sha256sum -c -
  bash actualizar.sh
 )
 ```

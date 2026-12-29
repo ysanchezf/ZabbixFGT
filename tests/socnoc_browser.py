@@ -30,7 +30,7 @@ with sync_playwright() as p:
         const now=Math.floor(Date.now()/1000);
         const hosts=Array.from({length:50},(_,i)=>({
             id:String(i+1), name:i?'FGT-'+i:'FGT <img src=x>', fresh:true, clock:now,
-            ip:'192.0.2.'+(i+1),site:i===40?'Elías_Piña':'',cpu:4, ram:32, ha:'Individual · HA no aplica', notes:[],
+            ip:'192.0.2.'+(i+1),site:i===40?'Elías_Piña':i===2?'San_José':'',city:i===4?'La Vega':'',cpu:4, ram:32, ha:'Individual · HA no aplica', notes:[],
             level:i===0?'crit':[23,36].includes(i)?'warn':'ok',
             wan:{total:2,up:i?2:1,down:i?[]:['wan1'],pending:0,links:[{label:'wan1',status:i?'up':'down'},{label:'wan2',status:'up'}]},
             vpn:{total:13,up:i===23?12:13,down:i===23?['Central']:[],pending:0,unmapped:0,partial:0}
@@ -207,7 +207,25 @@ with sync_playwright() as p:
             links:[...h.wan.links,{label:'ISP '.repeat(70),status:'up'}]}}));
         w.setContents({socnoc:data});
     }""")
+    def check_link_search(box):
+        field=page.locator('[data-fleet-q]')
+        assert field.input_value()==''
+        for query,ip in [('FGT-2','192.0.2.3'),('san jose','192.0.2.3'),('vega','192.0.2.5'),('192.0.2.4','192.0.2.4'),('#03','192.0.2.3')]:
+            field.fill(query)
+            assert ip in box.locator('[data-group]:visible').first.inner_text()
+        assert box.locator('[data-group]:visible').count()==1
+        box.locator('[data-group]:visible').click()
+        field.focus()
+        page.evaluate('w.setContents({socnoc:data})')
+        assert field.input_value()=='#03' and field.evaluate('e=>e===document.activeElement')
+        assert box.locator('[aria-expanded=true]:visible').count()==1
+        box.locator('[data-group]:visible').click()
+        field.fill('nada-xyz')
+        assert 'Sin coincidencias' in page.locator('.zw-result').inner_text()
+        assert not box.locator('[data-group]:visible').count()
+        field.fill('')
     box=page.locator('.zw-wan-list .zw-scroll')
+    check_link_search(box)
     assert box.locator('[data-group]').count()==21
     assert box.locator('.zw-children button').count()==63
     assert box.evaluate('e=>Math.abs(e.clientHeight-5*e.firstElementChild.offsetHeight)<3 && e.scrollWidth===e.clientWidth')
@@ -231,6 +249,7 @@ with sync_playwright() as p:
     }""")
     page.locator('[data-open="vpn"]').first.click()
     box=page.locator('.zw-vpn-list .zw-scroll')
+    check_link_search(box)
     assert box.locator('[data-group]').count()==9
     assert box.locator('.zw-children button').count()==113 and not box.locator('img').count()
     assert 'FGT-8' in box.locator('[data-group]').first.inner_text()
