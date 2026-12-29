@@ -1,4 +1,4 @@
-# ZabbixFGT · Centro de operaciones SOC + NOC 1.7.3
+# ZabbixFGT · Centro de operaciones SOC + NOC 1.7.4
 
 Widget para una pantalla de operaciones en Zabbix 8.0. La captura corresponde al módulo en modo quiosco, con 50 equipos simulados en un laboratorio. El paquete consulta los equipos seleccionados con los permisos de la sesión.
 
@@ -8,14 +8,22 @@ Para actualizar desde 1.0.0 y conocer los criterios de agrupación, consulta la 
 
 ## 1.7.3 · Enlaces WAN y VPN operativas
 
-En WAN y VPN aparece una fila por FortiGate con conexiones, con hasta cinco equipos visibles y desplazamiento vertical. El resumen muestra las conexiones operativas sobre el total y señala caídas, lecturas sin confirmar y VPN parciales. Las VPN parciales siguen contando como operativas. Los equipos con caídas aparecen primero. Selecciona la fila para mostrar u ocultar sus conexiones. Abrir otro equipo cierra el anterior. Selecciona una conexión para ver la ficha del equipo. La actualización automática conserva el grupo abierto y la posición de la lista. Para actualizar solo el módulo como root, usa este bloque en lugar del instalador de 1.7.0.
+En WAN y VPN aparece una fila por FortiGate con conexiones, con hasta cinco equipos visibles y desplazamiento vertical. El resumen muestra las conexiones operativas sobre el total y señala caídas, lecturas sin confirmar y VPN parciales. Las VPN parciales siguen contando como operativas. Los equipos con caídas aparecen primero. Selecciona la fila para mostrar u ocultar sus conexiones. Abrir otro equipo cierra el anterior. Selecciona una conexión para ver la ficha del equipo. La actualización automática conserva el grupo abierto y la posición de la lista.
+
+## 1.7.4 · Buscador de FortiGate
+
+Pulsa Estado de FortiGate. La lista muestra hasta cinco equipos, primero los críticos. Busca por nombre visible o técnico, dirección SNMP parcial, localidad (macro de sede o ciudad del inventario) o número de la cuadrícula. Una entrada solo numérica busca el número exacto. Combina con filtros de estado. Si la interfaz SNMP principal usa DNS aparece su nombre. El botón de copia requiere un contexto seguro para la copia automática. Si el navegador la bloquea, selecciona la IP para copiar con Ctrl+C.
+
+![Lista con 32 equipos simulados](fleet-1.7.4.png)
+
+Para actualizar solo el módulo como root, usa este bloque en lugar del instalador de 1.7.0.
 
 ```bash
 (
  set -e
  cd "$(mktemp -d /root/zfg-update.XXXXXXXX)"
- curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.7.3.sh
- echo '9fd31bee33a1ba1469e01c25997631911e9daae2d2aab280ddd589721dfb1962  actualizar.sh' | sha256sum -c -
+ curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.7.4.sh
+ echo 'e186bcd39e1b49810a3d16d2815994ede96bd7445a4596841821ea82301b9759  actualizar.sh' | sha256sum -c -
  bash actualizar.sh
 )
 ```

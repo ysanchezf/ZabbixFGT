@@ -30,7 +30,7 @@ with sync_playwright() as p:
         const now=Math.floor(Date.now()/1000);
         const hosts=Array.from({length:50},(_,i)=>({
             id:String(i+1), name:i?'FGT-'+i:'FGT <img src=x>', fresh:true, clock:now,
-            cpu:4, ram:32, ha:'Individual · HA no aplica', notes:[],
+            ip:'192.0.2.'+(i+1),site:i===40?'Elías_Piña':'',cpu:4, ram:32, ha:'Individual · HA no aplica', notes:[],
             level:i===0?'crit':[23,36].includes(i)?'warn':'ok',
             wan:{total:2,up:i?2:1,down:i?[]:['wan1'],pending:0,links:[{label:'wan1',status:i?'up':'down'},{label:'wan2',status:'up'}]},
             vpn:{total:13,up:i===23?12:13,down:i===23?['Central']:[],pending:0,unmapped:0,partial:0}
@@ -144,7 +144,7 @@ with sync_playwright() as p:
     def check_list():
         box=page.locator('.zw-alerts .zw-scroll')
         assert box.evaluate("""el=>Math.abs(el.getBoundingClientRect().height-
-            6*el.firstElementChild.getBoundingClientRect().height)<1 &&
+            (el.querySelector(".zw-unit")?5:6)*el.firstElementChild.getBoundingClientRect().height)<1 &&
             el.scrollHeight>el.clientHeight && el.clientWidth===el.scrollWidth""")
         box.evaluate('el=>{el.scrollTop=el.scrollHeight}')
         assert box.evaluate('el=>el.lastElementChild.getBoundingClientRect().bottom<=el.getBoundingClientRect().bottom+1')
@@ -158,7 +158,26 @@ with sync_playwright() as p:
             check_list()
     page.locator('.zw-fleet-open').click()
     assert page.locator('.zw-unit').count()==50
-    page.locator('.zw-unit').nth(40).click()
+    assert page.locator('.zw-unit b').first.inner_text()=='01'
+    q=page.locator('[data-fleet-q]')
+    q.fill('192.0.2.41')
+    assert page.locator('.zw-address').all_inner_texts()==['192.0.2.41']
+    page.evaluate('w.setContents({socnoc:data})')
+    assert q.input_value()=='192.0.2.41' and q.evaluate('e=>e===document.activeElement')
+    q.fill('elias pina')
+    assert page.locator('.zw-unit b').all_inner_texts()==['41']
+    q.fill('29')
+    assert page.locator('.zw-unit b').all_inner_texts()==['29']
+    page.locator('[data-level="warn"]').click()
+    assert 'Sin coincidencias' in page.locator('.zw-result').inner_text()
+    q.fill('')
+    page.evaluate('w.setContents({socnoc:data})')
+    assert page.locator('.zw-unit b').all_inner_texts()==['24','37']
+    page.locator('[data-level="all"]').click()
+    q.fill('fgt-40')
+    page.locator('[data-copy-ip]').click()
+    assert 'Ctrl+C' in page.locator('.zw-result').inner_text()
+    page.locator('.zw-unit-main').click()
     assert page.locator('.zw-dialog h3').inner_text()=='FGT-40'
     assert page.locator('.zw-fields>div').count()==6
     assert page.locator('.zw-dialog .zw-scroll').evaluate('el=>el.clientHeight===0')

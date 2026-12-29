@@ -7,7 +7,7 @@ class_alias(Modules\ObserniaFortiGateOverview\Includes\SiteConfig::class,Modules
 class_alias(Modules\ZabbixFgtSecurity\Includes\Events::class,Modules\ZabbixFgtSocNoc\Includes\Events::class);
 foreach (['Device','Series','Threats','Board'] as $class) require __DIR__."/../wallboard/zabbixfgt_socnoc/includes/$class.php";
 
-const EVENT_SOURCE_TRIGGERS=0, EVENT_OBJECT_TRIGGER=0, NOW=200000;
+const INTERFACE_TYPE_SNMP=2, EVENT_SOURCE_TRIGGERS=0, EVENT_OBJECT_TRIGGER=0, NOW=200000;
 function check(bool $test,string $reason): void {
 	if (!$test) throw new RuntimeException($reason);
 }
@@ -69,7 +69,11 @@ class API {
 	public function __construct(private string $name) {}
 	public function get(array $opt): array {
 		switch ($this->name) {
-			case 'Host': return [['hostid'=>'1','name'=>'A','maintenance_status'=>0]];
+			case 'Host':
+				check(!in_array('details',$opt['selectInterfaces'],true),'Never request SNMP credentials');
+				return [['hostid'=>'1','name'=>'A','maintenance_status'=>0,'inventory'=>['location_city'=>'Santiago'],
+					'interfaces'=>[['type'=>1,'main'=>1],['type'=>2,'main'=>0],
+						['type'=>'2','main'=>'1','useip'=>'1','ip'=>'192.0.2.42']]]];
 			case 'UserMacro': return [];
 			case 'Item': return self::$items;
 			case 'Trigger': return self::$triggers;
@@ -92,6 +96,7 @@ API::$events=[['eventid'=>'100','objectid'=>'2','name'=>'HA issue','severity'=>4
 API::$triggers=[2=>['hosts'=>[['hostid'=>'1'],['hostid'=>'99']],'items'=>[['key_'=>$sync['key_']]]]];
 $read=fn()=>(new Board(NOW))->read(['groupids'=>['22']]);
 $result=$read();
+check($result['hosts'][0]['ip']==='192.0.2.42' && $result['hosts'][0]['city']==='Santiago','Primary SNMP IP and city');
 check(!$result['issues'] && $result['hosts'][0]['level']==='ok' && $result['hosts'][0]['haExcluded']===1,'HA event exclusion');
 API::$items=[$cpu,$sync,metric($mode,3)];
 check($read()['hosts'][0]['level']==='crit','Cluster problem still visible');

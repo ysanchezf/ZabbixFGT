@@ -14,11 +14,22 @@ final class Board {
 		foreach (['hostids','groupids'] as $scope) {
 			if (empty($fields[$scope])) continue;
 			$rows = API::Host()->get([$scope=>$fields[$scope],'monitored_hosts'=>true,
-				'output'=>['hostid','name','maintenance_status'],'limit'=>self::MAX_HOSTS+1]);
+				'selectInterfaces'=>['type','main','useip','ip','dns'],'selectInventory'=>['location_city'],
+				'output'=>['hostid','name','host','maintenance_status'],'limit'=>self::MAX_HOSTS+1]);
 			if (!is_array($rows)) throw new \RuntimeException('Host selection unavailable');
 			foreach ($rows as $host) {
 				$id = (string)$host['hostid'];
-				$hosts[$id] = ['id'=>$id,'name'=>$host['name'],'maintenance'=>(bool)$host['maintenance_status']];
+				$ip=$dns='';
+				foreach ($host['interfaces'] ?? [] as $iface) {
+					if ((int)$iface['type']!==INTERFACE_TYPE_SNMP || !(int)$iface['main']) continue;
+					if ((int)$iface['useip']) {
+						$ip=filter_var($iface['ip'],FILTER_VALIDATE_IP) ?: '';
+					}
+					else $dns=trim($iface['dns']);
+					break;
+				}
+				$hosts[$id] = ['id'=>$id,'name'=>$host['name'],'maintenance'=>(bool)$host['maintenance_status'],
+					'ip'=>$ip,'dns'=>$dns,'technical'=>$host['host'] ?? '','city'=>$host['inventory']['location_city'] ?? ''];
 			}
 		}
 		if (!$hosts) return ['error'=>'Seleccione equipos o grupos con FortiGate monitorizados y accesibles.'];
@@ -45,6 +56,7 @@ final class Board {
 				$series->links($h['wan']['traffic']);
 				$ports += $h['wan']['total'];
 				unset($h['wan']['traffic']);
+				$hosts[$id]['site']=$config[$id]['site'] ?? '';
 				$hosts[$id] += $h;
 			}
 			unset($items);

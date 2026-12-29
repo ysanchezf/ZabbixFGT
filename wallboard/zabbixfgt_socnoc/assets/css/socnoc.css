@@ -303,3 +303,39 @@ div.dashboard-widget-zabbixfgt_socnoc { padding:0; overflow:hidden }
 	padding-left:1.35em; font-size:.94em; scroll-margin-top:var(--row)
 }
 .zwn .zw-children span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+
+/* Device lookup keeps the search and status controls above the five-row list. */
+.zwn .zw-lookup { flex:none; display:grid; gap:.55em; margin-bottom:.35em }
+.zwn .zw-lookup input {
+	box-sizing:border-box; width:100%; background:#061928; color:white; font:inherit;
+	border:1px solid #507994; border-radius:.4em; height:2.45em; padding:0 .7em;
+}
+.zwn .zw-lookup input::placeholder { color:#acc5d7 }
+.zwn .zw-lookup input:focus { outline:2px solid #64bdff; outline-offset:1px }
+.zwn .zw-levels { display:flex; flex-wrap:wrap; gap:.35em }
+.zwn .zw-levels button {
+	color:var(--c,#e3f3ff); font-size:.88em; padding:.38em .65em; background:#122f45;
+	border:1px solid transparent; border-radius:.5em;
+}
+.zwn .zw-levels button[aria-pressed=true] { border-color:currentColor; background:#20455f }
+.zwn .zw-result { color:#bad6ea; font-size:.9em }
+.zwn .zw-alerts .zw-lookup + .zw-scroll { max-height:calc(5 * var(--row)); scrollbar-gutter:stable }
+.zwn .zw-unit {
+	display:flex; align-items:center; height:var(--row); scroll-snap-align:start;
+	border-bottom:1px solid #244355;
+}
+.zwn .zw-unit:hover { background:#163c53 }
+.zwn .zw-scroll .zw-unit-main {
+	display:flex; align-items:center; flex:1; gap:.8em; padding:.18em .5em; height:100%;
+}
+.zwn .zw-unit-main span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.zwn .zw-unit-main>span { flex:1; font-weight:bold }
+.zwn .zw-address { font-size:.88em; color:#acd2ec; font-weight:normal; user-select:text }
+.zwn .zw-unit-main small { flex:none }
+.zwn .zw-scroll [data-copy-ip] { color:#a7d7fa; font-size:1.25em; padding:.3em .55em }
+@container (width < 480px) {
+	.zwn .zw-scroll .zw-unit-main { gap:.35em; padding-inline:.1em }
+	.zwn .zw-unit strong { min-width:0 }
+	.zwn .zw-lookup input { font-size:13px }
+	.zwn .zw-levels button { padding:.28em .42em }
+}

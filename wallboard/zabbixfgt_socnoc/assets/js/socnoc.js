@@ -5,6 +5,8 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 	#timer;
 	#selected = null;
 	#linkGroup = null;
+	#fleetQuery = '';
+	#fleetStatus = 'all';
 	#stamp = 0;
 	#page = 0;
 	#focus;
@@ -50,6 +52,8 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 		const offset=oldList?.scrollTop||0;
 		const field=this.#root?.querySelector('[data-filter]:focus');
 		const control=this.#root?.querySelector('[data-sec]:focus')?.dataset.sec;
+		const fleetField=this.#root?.querySelector('[data-fleet-q]:focus');
+		const caret=fleetField && [fleetField.selectionStart,fleetField.selectionEnd];
 		const selection=field?.selectionStart;
 		const position=this.#root?.querySelector('.zw-alerts .zw-scroll')?.scrollTop || 0;
 		super.setContents(response);
@@ -62,6 +66,10 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			return;
 		}
 		this.#root.oninput=e=>{
+			if (e.target.hasAttribute('data-fleet-q')) {
+				this.#fleetQuery=e.target.value;
+				return this.#filterFleet();
+			}
 			if (e.target.dataset.filter==='q') {
 				this.#filters.q=e.target.value;
 				this.#refreshExplorer(true);
@@ -77,6 +85,17 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			if (e.target.closest('[data-close]') || e.target.matches('.zw-overlay')) return this.#close();
 			const b=e.target.closest('button');
 			if (!b) return;
+			if (b.dataset.level) {
+				this.#fleetStatus=b.dataset.level;
+				return this.#filterFleet();
+			}
+			if (b.dataset.copyIp) {
+				const msg=this.#root.querySelector('.zw-result');
+				navigator.clipboard?.writeText && window.isSecureContext
+					? navigator.clipboard.writeText(b.dataset.copyIp).then(()=>msg.textContent='IP copiada',()=>this.#selectIp(b,msg))
+					: this.#selectIp(b,msg);
+				return;
+			}
 			if (b.dataset.group) {
 				const list=b.closest('.zw-scroll');
 				const previous=list.querySelector('[data-group][aria-expanded="true"]');
@@ -115,6 +134,10 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			}
 			if (b.dataset.open) {
 				this.#linkGroup=null;
+				if (b.dataset.open==='fleet') {
+					this.#fleetQuery='';
+					this.#fleetStatus='all';
+				}
 				this.#selected=b.dataset.open;
 				this.#focus=b;
 				this.#detail(true);
@@ -133,6 +156,11 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 		this.#render();
 		const list=this.#root.querySelector('.zw-alerts .zw-scroll');
 		if (list) list.scrollTop=position;
+		if (caret) {
+			const input=this.#root.querySelector('[data-fleet-q]');
+			input?.focus({preventScroll:true});
+			input?.setSelectionRange(...caret);
+		}
 		const updated=this.#root.querySelector('.zx-scroll');
 		if (updated) updated.scrollTop=offset;
 		if (control) this.#root.querySelector('[data-sec="'+control+'"]')?.focus({preventScroll:true});
@@ -469,6 +497,45 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 		if (this.#focus?.isConnected) this.#focus.focus({preventScroll:true});
 	}
 
+	#selectIp(button,message) {
+		const range=document.createRange();
+		range.selectNodeContents(button.closest('.zw-unit').querySelector('.zw-address'));
+		const selection=window.getSelection();
+		selection.removeAllRanges();
+		selection.addRange(range);
+		message.textContent='IP seleccionada · Pulsa Ctrl+C para copiar';
+	}
+
+	#filterFleet() {
+		const root=this.#root.querySelector('.zw-lookup');
+		const list=root.nextElementSibling;
+		const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[_-]+/g,' ');
+		const query=norm(this.#fleetQuery.trim());
+		const labels={crit:'Crítico',warn:'Aviso',unknown:'Sin datos',ok:'Normal'};
+		const rank={crit:0,warn:1,unknown:2,ok:3};
+		const hosts=this.#board.hosts;
+		const matches=hosts.map((h,i)=>({h,n:String(i+1).padStart(2,'0')})).filter(({h,n})=>{
+			if (this.#fleetStatus!=='all' && h.level!==this.#fleetStatus) return false;
+			if (/^#?\d+$/.test(query)) return Number(n)===Number(query.replace('#',''));
+			return [h.name,h.technical,h.site,h.city,h.ip,h.dns].some(v=>norm(v).includes(query));
+		}).sort((a,b)=>rank[a.h.level]-rank[b.h.level]);
+		root.querySelectorAll('[data-level]').forEach(b=>b.setAttribute('aria-pressed',String(this.#fleetStatus===b.dataset.level)));
+		root.querySelector('.zw-result').textContent=matches.length
+			? matches.length+' de '+hosts.length+' equipos':'Sin coincidencias · Cambia la búsqueda o el estado';
+		list.innerHTML=matches.map(({h,n})=>{
+			const name=this.#esc(h.name)+(h.maintenance?' · Mantenimiento':'');
+			const address=this.#esc(h.ip||(h.dns?'DNS · '+h.dns:'Sin IP SNMP'));
+			const wan=h.wan.total?h.wan.up+' / '+h.wan.total:'—';
+			return `<div class="zw-unit zw-${h.level}">
+				<button type="button" class="zw-unit-main" data-open="device-${this.#esc(h.id)}" title="${name} · ${address}">
+					<b>${n}</b><span>${name}<span class="zw-address">${address}</span></span>
+					<small>WAN ${wan}</small><strong>${labels[h.level]} ›</strong></button>
+				${h.ip?`<button type="button" data-copy-ip="${address}" aria-label="Copiar IP de ${name}" title="Copiar IP">⧉</button>`:''}
+			</div>`;
+		}).join('');
+		list.scrollTop=0;
+	}
+
 	#detail(focus) {
 		const d=this.#board, [kind,id]=this.#selected.split('-');
 		const esc=x=>this.#esc(x);
@@ -477,14 +544,16 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			compact=true;
 			listLabel='Lista de equipos';
 			title='Estado de '+d.hosts.length+' FortiGate';
-			const labels={ok:'Normal',crit:'Crítico',warn:'Aviso',unknown:'Sin datos'};
-			content=d.hosts.map((h,i)=>{
-				const number=String(i+1).padStart(2,'0');
-				const wan=h.wan.total?h.wan.up+' / '+h.wan.total:'—';
-				return `<button type="button" class="zw-event zw-unit zw-${h.level}" data-open="device-${h.id}" title="${esc(h.name)}">
-					<b>${number}</b><span>${esc(h.name)}${h.maintenance?' · Mantenimiento':''}</span>
-					<small>WAN ${wan}</small><strong>${labels[h.level]} ›</strong></button>`;
+			const levels={all:'Todos',ok:'Normales',warn:'Avisos',crit:'Críticos',unknown:'Sin datos'};
+			const buttons=Object.entries(levels).map(([key,label])=>{
+				const n=d.hosts.filter(h=>key==='all'||h.level===key).length;
+				return `<button type="button" data-level="${key}" class="zw-${key}">${label} · ${n}</button>`;
 			}).join('');
+			summary=`<div class="zw-lookup">
+				<input type="search" data-fleet-q aria-label="Buscar FortiGate" placeholder="Buscar por nombre, IP, localidad o número" value="${esc(this.#fleetQuery)}">
+				<div class="zw-levels">${buttons}</div>
+				<div class="zw-result" role="status"></div></div>`;
+			content=' ';
 		}
 		else if (kind==='device') {
 			compact=true;
@@ -567,6 +636,11 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 		overlay.className='zw-overlay';
 		overlay.innerHTML=`<div class="zw-dialog${kind==='wan'||kind==='vpn'?' zw-alerts zw-link-list zw-'+kind+'-list':compact?' zw-alerts':''}" role="dialog" aria-label="Detalle"><div class="zw-head"><h3 title="${title}">${title}</h3><button type="button" data-close>Cerrar ×</button></div>${summary}<div class="zw-scroll"${compact&&content?` tabindex="0" aria-label="${listLabel}"`:''}>${content}</div></div>`;
 		this.#root.appendChild(overlay);
+		if (kind==='fleet') {
+			this.#filterFleet();
+			if (focus) overlay.querySelector('[data-fleet-q]').focus({preventScroll:true});
+			return;
+		}
 		if (focus || !this.#focus?.isConnected) overlay.querySelector('[data-close]').focus({preventScroll:true});
 	}
 }
