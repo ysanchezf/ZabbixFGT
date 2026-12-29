@@ -52,6 +52,9 @@ $mix=summary([...$vpn,metric('vpn.tunnel.status[fgVpnTunEntStatus.2]',2)]);
 check($mix['vpn']['partial']===1 && $mix['vpn']['up']===1 && $mix['level']==='ok','Partial is not down');
 
 $port=metric('net.if.status[ifOperStatus.1]',1,'Interface port1(Fiber): Link');
+check($mix['vpn']['links']===[['label'=>'HQ','status'=>'partial']], 'One row per phase, not selector');
+check(summary($both)['vpn']['links'][0]['status']==='pending','Unconfirmed row');
+check(summary([...$both,$ike])['vpn']['links'][0]['status']==='down','Confirmed outage row');
 $loss=fn($v,$age=1)=>metric('sdwan_health.loss[fgVWLHealthCheckLinkPacketLoss.1.1]',$v,'SD-WAN [Google]:[Fiber]: Pérdida',$age);
 foreach ([$loss(30),$loss(31,181),$loss(101),$loss('')] as $reading) {
 	check(summary([$cpu,$port,$reading],['wan'=>'port1'])['wan']['up']===1,'Ignore expired or invalid readings and 30%');

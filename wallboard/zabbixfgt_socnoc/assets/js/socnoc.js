@@ -519,33 +519,28 @@ class WidgetZabbixFgtSocNoc extends CWidget {
 			content=d.ips.actions?`Registros Syslog o FortiAnalyzer. Equipos con fuente configurada · ${d.ips.sources}/${d.hosts.length}. Solo cuentan como bloqueos las acciones explícitas.${d.ips.limited?' Muestra limitada o registros inválidos.':''}`:
 				`Tasas SNMP integradas durante los intervalos observados. Cobertura de bloqueos · ${Math.round(100*d.ips.coverage)} %. El detalle de ataques se consulta en Amenazas de seguridad con registros de FortiAnalyzer.`;
 		}
-		else if (kind==='wan') {
+		else if (kind==='wan' || kind==='vpn') {
 			compact=true;
-			listLabel='Enlaces WAN por equipo';
-			const states={down:['DOWN','crit',0],pending:['Sin confirmar','warn',1],up:['UP','ok',2]};
-			const links=d.hosts.flatMap(h=>(h.wan.links||[]).map(link=>({h,...link})));
+			const vpn=kind==='vpn';
+			listLabel=vpn?'VPN por equipo y fase 1':'Enlaces WAN por equipo';
+			const states={down:['DOWN','crit',0],pending:['Sin confirmar','warn',1],partial:['Parcial','warn',2],up:['UP','ok',3]};
+			const links=d.hosts.flatMap(h=>(h[kind].links||[]).map(link=>({h,...link})));
 			links.sort((a,b)=>states[a.status][2]-states[b.status][2]);
-			title='Enlaces WAN · '+links.length;
-			summary='<div class="zw-wan-note">Lecturas del panel · Selecciona un enlace para ver el equipo.</div>';
+			title=(vpn?'VPN por fase 1':'Enlaces WAN')+' · '+links.length;
+			summary='<div class="zw-link-note">'+(vpn
+				?'Solo se confirma una caída con IKE abajo y todas las fases 2 abajo.'
+				:'Lecturas del panel · Selecciona un enlace para ver el equipo.')+'</div>';
 			content=links.map(({h,label,status})=>{
 				const [text,color]=states[status];
 				return `<button type="button" class="zw-link zw-${color}" data-open="device-${esc(h.id)}" title="${esc(h.name+' · '+label)}">
 					<span><b>${esc(h.name)}</b><small>${esc(label)}</small></span><strong>${text} ›</strong></button>`;
-			}).join('')||'<div class="zw-wan-note">Sin enlaces disponibles.</div>';
+			}).join('')||`<div class="zw-link-note">${vpn?'Sin VPN asociadas a fase 1.':'Sin enlaces disponibles.'}</div>`;
 		}
-		else {
-			title='VPN por fase 1';
-			content='Solo se confirma una caída con IKE abajo y todas las fases 2 abajo.';
-			const ordered=d.hosts;
-			content+=ordered.map(h=>{
-				const v=h[kind];
-				return `<button type="button" class="zw-link" data-open="device-${h.id}"><b>${esc(h.name)}</b> · ${v.total?v.up+' / '+v.total:'Sin datos'} ${esc((v.outages?.length?v.outages:v.down).join(', '))}${v.pending?' · '+v.pending+' sin confirmar':''}</button>`;
-			}).join('');
-		}
+		else return;
 		this.#root.querySelector('.zw-overlay')?.remove();
 		const overlay=document.createElement('div');
 		overlay.className='zw-overlay';
-		overlay.innerHTML=`<div class="zw-dialog${kind==='wan'?' zw-alerts zw-wan-list':compact?' zw-alerts':''}" role="dialog" aria-label="Detalle"><div class="zw-head"><h3 title="${title}">${title}</h3><button type="button" data-close>Cerrar ×</button></div>${summary}<div class="zw-scroll"${compact&&content?` tabindex="0" aria-label="${listLabel}"`:''}>${content}</div></div>`;
+		overlay.innerHTML=`<div class="zw-dialog${kind==='wan'||kind==='vpn'?' zw-alerts zw-link-list zw-'+kind+'-list':compact?' zw-alerts':''}" role="dialog" aria-label="Detalle"><div class="zw-head"><h3 title="${title}">${title}</h3><button type="button" data-close>Cerrar ×</button></div>${summary}<div class="zw-scroll"${compact&&content?` tabindex="0" aria-label="${listLabel}"`:''}>${content}</div></div>`;
 		this.#root.appendChild(overlay);
 		if (focus || !this.#focus?.isConnected) overlay.querySelector('[data-close]').focus({preventScroll:true});
 	}

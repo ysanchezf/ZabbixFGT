@@ -1,4 +1,4 @@
-# ZabbixFGT · Centro de operaciones SOC + NOC 1.7.1
+# ZabbixFGT · Centro de operaciones SOC + NOC 1.7.2
 
 Widget para una pantalla de operaciones en Zabbix 8.0. La captura corresponde al módulo en modo quiosco, con 50 equipos simulados en un laboratorio. El paquete consulta los equipos seleccionados con los permisos de la sesión.
 
@@ -6,16 +6,16 @@ Widget para una pantalla de operaciones en Zabbix 8.0. La captura corresponde al
 
 Para actualizar desde 1.0.0 y conocer los criterios de agrupación, consulta la [guía VPN](vpn-3.1.md).
 
-## 1.7.1 · Enlaces WAN
+## 1.7.2 · Enlaces WAN y VPN operativas
 
-Hasta cinco enlaces visibles, ordenados por estado. La lista conserva la posición al actualizar. Para actualizar solo el módulo como root, usa este bloque en lugar del instalador de 1.7.0.
+Ambas listas muestran hasta cinco filas y permiten desplazarse verticalmente. Cada VPN ocupa una fila por equipo, VDOM y fase 1. Aparecen primero las caídas, seguidas de las VPN sin confirmar, parciales y operativas. La lista conserva la posición al actualizar. Para actualizar solo el módulo como root, usa este bloque en lugar del instalador de 1.7.0.
 
 ```bash
 (
  set -e
  cd "$(mktemp -d /root/zfg-update.XXXXXXXX)"
- curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.7.1.sh
- echo 'd4d5cf7eb9d2ba7e323c6760bc1ea065dd7c9365ce631b677d159ed8fc1608cc  actualizar.sh' | sha256sum -c -
+ curl -fsSL --retry 2 -o actualizar.sh https://raw.githubusercontent.com/ysanchezf/ZabbixFGT/main/scripts/update-socnoc-1.7.2.sh
+ echo '4fb2fed4ee047244f73a2fe6c8daf69e4a3956900293713ef1ba3e4a33620fdd  actualizar.sh' | sha256sum -c -
  bash actualizar.sh
 )
 ```

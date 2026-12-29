@@ -193,6 +193,26 @@ with sync_playwright() as p:
     assert box.evaluate('e=>e.scrollTop>0 && e.lastElementChild.getBoundingClientRect().bottom<=e.getBoundingClientRect().bottom+1')
     page.evaluate('data.hosts=savedHosts;w.setContents({socnoc:data})')
     page.keyboard.press('Escape')
+    page.evaluate("""() => {
+        data.hosts=savedHosts.slice(0,9).map((h,i)=>({...h,vpn:{...h.vpn,links:
+            Array.from({length:i===8?9:13},(_,j)=>({label:'Fase '+i+' / '+j+' <img src=x> '+'VPN'.repeat(80),
+            status:i===8&&j===8?'down':j===1?'partial':j===2?'pending':'up'}))}}));
+        w.setContents({socnoc:data});
+    }""")
+    page.locator('[data-open="vpn"]').first.click()
+    box=page.locator('.zw-vpn-list .zw-scroll')
+    assert box.locator('button').count()==113 and not box.locator('img').count()
+    assert 'DOWN' in box.locator('button').first.inner_text()
+    assert box.evaluate('e=>Math.abs(e.clientHeight-5*e.firstElementChild.offsetHeight)<3 && e.scrollWidth===e.clientWidth')
+    box.evaluate('e=>e.scrollTop=e.scrollHeight')
+    page.evaluate('w.setContents({socnoc:data})')
+    assert box.evaluate('e=>e.scrollTop>0 && e.lastElementChild.getBoundingClientRect().bottom<=e.getBoundingClientRect().bottom+1')
+    page.evaluate('data.hosts=data.hosts.slice(0,1);data.hosts[0].vpn.links.length=3;w.setContents({socnoc:data})')
+    assert box.evaluate('e=>e.scrollHeight===e.clientHeight && e.childElementCount===3')
+    box.locator('button').first.click()
+    assert 'HA no aplica' in page.locator('.zw-dialog').inner_text()
+    page.keyboard.press('Escape')
+    page.evaluate('data.hosts=savedHosts;w.setContents({socnoc:data})')
     page.evaluate('data.issues=window.original; w.setContents({socnoc:data})')
     page.locator('.zw-cell').first.click()
     assert 'HA no aplica' in page.locator('.zw-dialog').inner_text()

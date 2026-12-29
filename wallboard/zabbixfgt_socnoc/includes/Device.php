@@ -168,7 +168,7 @@ final class Device {
 
 	private static function vpn(array $states, array $phases, array $ike, array $config): array {
 		$groups = $counts = [];
-		$vpn = ['total'=>0,'up'=>0,'pending'=>0,'down'=>[],'unmapped'=>0,'partial'=>0,'index'=>[]];
+		$vpn = ['total'=>0,'up'=>0,'pending'=>0,'down'=>[],'unmapped'=>0,'partial'=>0,'index'=>[],'links'=>[]];
 		foreach ($states as $index=>[$status,$name]) {
 			$phase = $phases[$index] ?? $config['phase1'][$name] ?? '';
 			$vpn['index'][$index] = [$status,null];
@@ -193,10 +193,18 @@ final class Device {
 			$down = count(array_filter($g['states'],fn($n)=>$n===1.0));
 			if ($up && $signal!==0.0) {
 				$vpn['up']++;
-				if ($up<count($g['states'])) $vpn['partial']++;
+				$status = $up<count($g['states']) ? 'partial' : 'up';
+				if ($status==='partial') $vpn['partial']++;
 			}
-			elseif ($signal===0.0 && $down===count($g['states'])) $vpn['down'][] = $g['name'];
-			else $vpn['pending']++;
+			elseif ($signal===0.0 && $down===count($g['states'])) {
+				$status = 'down';
+				$vpn['down'][] = $g['name'];
+			}
+			else {
+				$status = 'pending';
+				$vpn['pending']++;
+			}
+			$vpn['links'][] = ['label'=>$g['name'],'status'=>$status];
 		}
 		return $vpn;
 	}
